@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-11-20T10:27:05Z",
+  "generated_at": "2026-11-23T19:54:22Z",
   "source": "BonusRadar scraper v1",
-  "count": 67,
+  "count": 58,
   "stats": {
-    "bonuses": 67,
-    "active": 67,
-    "sources": 38
+    "bonuses": 58,
+    "active": 58,
+    "sources": 22
   },
   "sources": [
     {
       "name": "incentivi.gov.it",
-      "url": "https://incentivi.gov.it/",
+      "url": "https://www.incentivi.gov.it/",
       "scope": "Incentivi nazionali per imprese e cittadini"
     },
     {
@@ -24,6 +24,11 @@
       "scope": "Detrazioni e agevolazioni fiscali"
     },
     {
+      "name": "Invitalia",
+      "url": "https://www.invitalia.it/per-le-imprese/incentivi-e-strumenti",
+      "scope": "Bandi e agevolazioni per imprese"
+    },
+    {
       "name": "Comune di Genova",
       "url": "https://www.comune.genova.it/novita/avvisi",
       "scope": "Avvisi e bandi comunali"
@@ -34,9 +39,14 @@
       "scope": "Bandi e avvisi regionali"
     },
     {
-      "name": "Invitalia",
-      "url": "https://www.invitalia.it/per-le-imprese/incentivi-e-strumenti",
-      "scope": "Bandi e agevolazioni per imprese"
+      "name": "INPS — Prestazioni e sussidi",
+      "url": "https://www.inps.it/",
+      "scope": "Bandi e agevolazioni per persone"
+    },
+    {
+      "name": "Agenzia delle Entrate — Agevolazioni casa",
+      "url": "https://www.agenziaentrate.gov.it/portale/aree-tematiche/casa",
+      "scope": "Bandi e agevolazioni per persone e imprese"
     },
     {
       "name": "MASE",
@@ -59,6 +69,11 @@
       "scope": "Bandi e agevolazioni per imprese"
     },
     {
+      "name": "INAIL",
+      "url": "https://www.inail.it/cs/news",
+      "scope": "Bandi e agevolazioni per persone e imprese"
+    },
+    {
       "name": "Ministero del Lavoro",
       "url": "https://www.lavoro.gov.it/strumenti-e-servizi/Pagine/default.aspx",
       "scope": "Bandi e agevolazioni per persone e imprese"
@@ -67,11 +82,6 @@
       "name": "Cliclavoro",
       "url": "https://www.cliclavoro.gov.it/",
       "scope": "Bandi e agevolazioni per persone e imprese"
-    },
-    {
-      "name": "INAIL",
-      "url": "https://www.inail.it/cs/news",
-      "scope": "Bandi e agevolazioni per imprese e persone"
     },
     {
       "name": "Regione Toscana",
@@ -104,99 +114,9 @@
       "scope": "Bandi e agevolazioni per professionisti"
     },
     {
-      "name": "Comune di Firenze — Novità e avvisi",
-      "url": "https://www.comune.firenze.it/novita",
-      "scope": "Avvisi e bandi comunali"
-    },
-    {
       "name": "Regione Friuli Venezia Giulia",
-      "url": "https://www.regione.fvg.it/rafvg/cms/RAFVG/MODULI/bandi_avvisi",
+      "url": "https://www.regione.fvg.it/",
       "scope": "Bandi e agevolazioni per imprese e artigiani"
-    },
-    {
-      "name": "INPS — Bonus e agevolazioni famiglie",
-      "url": "https://www.inps.it/it/it/sostegni-sussidi-indennita/per-genitori.html",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "Ministero del Lavoro — Bonus occupazione",
-      "url": "https://www.lavoro.gov.it/temi-e-priorita/occupazione/focus/pagine/incentivi-alloccupazione",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "Regione Toscana — Contributi famiglie",
-      "url": "https://www.regione.toscana.it/famiglia-e-minori",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "Comune di Milano — Agevolazioni",
-      "url": "https://www.comune.milano.it/argomenti/welfare",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "INPS — Prestazioni e sussidi",
-      "url": "https://www.inps.it/",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "INPS — Bonus mamme",
-      "url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.nuovo-bonus-mamme.html",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "Agenzia delle Entrate — Agevolazioni casa",
-      "url": "https://www.agenziaentrate.gov.it/portale/aree-tematiche/casa",
-      "scope": "Bandi e agevolazioni per persone e imprese"
-    },
-    {
-      "name": "INPS — Bonus bebè",
-      "url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.bonus-nuovi-nati.html",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "INPS — Bonus psicologo",
-      "url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.contributo-per-sostenere-le-spese-relative-a-sessioni-di-psicoterapia-bonus-psicologo.html",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "INPS — Contributo caregivers",
-      "url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.hcp-assistenza-domiciliare-per-persone-non-autosufficienti-home-care-premium--50014.hcp-assistenza-domiciliare-per-persone-non-autosufficienti-home-care-premium-domanda-e-gestione-benefici.html",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "Agenzia delle Entrate — Bonus affitto giovani",
-      "url": "https://infoprecompilata.agenziaentrate.gov.it/portale/w/faq-sono-inquilino-in-un-contratto-di-locazione-di-un-immobile-adibito-ad-abitazione-principale-ho-diritto-alla-detrazione-cosa-trovero-nella-mia-dich",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "Agenzia delle Entrate — Detrazioni figli",
-      "url": "https://infoprecompilata.agenziaentrate.gov.it/portale/familiari",
-      "scope": "Bandi e agevolazioni per persone"
-    },
-    {
-      "name": "INPS — NASpI",
-      "url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50593.naspi-indennit-mensile-di-disoccupazione.html",
-      "scope": "Disoccupazione e ammortizzatori sociali"
-    },
-    {
-      "name": "INPS — Indennità di accompagnamento",
-      "url": "https://www.inps.it/it/it/dettaglio-approfondimento.schede-informative.indennit-di-accompagnamento-agli-invalidi-civili.html",
-      "scope": "Invalidità civile e non autosufficienza"
-    },
-    {
-      "name": "INPS — Assegno ordinario di invalidità",
-      "url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-ordinario-di-invalidit-per-persone-con-capacit-lavorativa-ridotta-50294.assegno-ordinario-di-invalidit-per-persone-con-capacit-lavorativa-ridotta.html",
-      "scope": "Invalidità e capacità lavorativa ridotta"
-    },
-    {
-      "name": "Agenzia delle Entrate — Detrazione spese sanitarie",
-      "url": "https://infoprecompilata.agenziaentrate.gov.it/portale/spese-sanitarie",
-      "scope": "Detrazioni fiscali sulle spese sanitarie"
-    },
-    {
-      "name": "ARERA — Bonus sociale luce, gas e acqua",
-      "url": "https://www.arera.it/consumatori/bonus-sociale",
-      "scope": "Bonus per disagio economico e fisico"
     }
   ],
   "bonuses": [
@@ -225,47 +145,16 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:22:26Z",
+      "detail_fetched_at": "2026-11-23T19:49:30Z",
       "source_excerpts": {
         "requirements": "Aliquote e contributi artigiani",
         "documents": "L’Estratto conto contributivo è il documento che elenca i contributi registrati in favore del lavoratore e che illustra i contributi da lavoro, figurativi, volontari e da riscatto, in base alla gestione pensionistica d'a"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "unknown",
       "gate_reason": "evidenze: requisiti, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-e0fd2d87b168",
-      "title": "Avviso all'utenza",
-      "authority": "Comune di Genova",
-      "category": "casa",
-      "amount": "",
-      "deadline": "11 Gennaio 2027",
-      "summary": "Avviso pubblicato su Comune di Genova: apri la fonte per i dettagli.",
-      "requirements": [
-        "Residenza nel Comune di Genova"
-      ],
-      "required_documents": [],
-      "source_url": "https://www.comune.genova.it/novita/avvisi/avviso-allutenza",
-      "source_name": "Comune di Genova",
-      "target": [
-        "persona",
-        "impresa"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:22:37Z",
-      "source_excerpts": {
-        "deadline": "scadenza 11 Gennaio 2027 Tempo di lettura Condividi Facebook Linkedin Whatsapp Vedi azioni Stampa Invia Argo"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "open",
-      "gate_reason": "evidenze: scadenza",
-      "discovered_at": "2026-11-20T10:27:05Z"
+      "discovered_at": "2026-11-23T19:54:22Z"
     },
     {
       "id": "scr-6cd57382c738",
@@ -289,17 +178,17 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:22:42Z",
+      "detail_fetched_at": "2026-11-23T19:50:03Z",
       "source_excerpts": {
         "deadline": "chiusura 20/1/2027 Compila la domanda Sezione dedicata sul sito del Mimit Incentivi e strumenti per le impre",
         "amount": "Le agevolazioni sono concesse nella forma del contributo a fondo perduto , fino al 50% delle spese ammissibili. Il contributo non può superare, in ogni caso, l’importo di 20.000 euro",
         "documents": "essere in possesso di un’identità digitale (SPID, CNS, CIE)"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
+      "discovered_at": "2026-11-23T19:54:22Z"
     },
     {
       "id": "scr-0e3dae2d1f29",
@@ -319,28 +208,146 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:22:42Z",
+      "detail_fetched_at": "2026-11-23T19:49:55Z",
       "source_excerpts": {
         "deadline": "chiusura 28/11/2026 Presenta la domanda Incentivi e strumenti per le imprese Stato incentivo o strumento Att",
         "amount": "Contributo in conto capitale fino a 300.000 euro e non superiore al 100% delle spese ammesse, sostenute tra l’8 maggio 2024 e il 31 dicembre 2028, per l'acquisto di macchinari, impianti, arredi, attrezzature nuovi di fab"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo",
-      "discovered_at": "2026-11-20T10:27:05Z"
+      "discovered_at": "2026-11-23T19:54:22Z"
     },
     {
-      "id": "scr-540230ba5dea",
-      "title": "ADI, a disposizione 234 milioni di euro per il contributo straordinario",
+      "id": "scr-78272df3e744",
+      "title": "Assegno unico e universale per i figli a carico",
+      "authority": "INPS",
+      "category": "famiglia",
+      "amount": "46.582,71 euro",
+      "deadline": "",
+      "summary": "Il servizio permette di richiedere l’Assegno unico per figli a carico fino a 21 anni, o senza limiti di età se disabili, in base alle nuove regole su residenza, lavoratori non residenti e figli residenti in altri Stati UE.",
+      "requirements": [
+        "figli",
+        "Il servizio permette di richiedere l’Assegno unico per figli a carico fino a 21 anni, o senza limiti di età se disabili, in base alle nuove regole su residenza, lavoratori non residenti e figli residenti in altri Stati U",
+        "senza limiti di età per i figli disabili",
+        "alla condizione economica del nucleo familiare sulla base di ISEE valido al momento della domanda",
+        "È universale , perché garantito in misura minima a tutte le famiglie con figli a carico, anche in assenza di ISEE o con ISEE superiore alla soglia massima rivalutata annualmente: 46.582,71 per il 2026"
+      ],
+      "required_documents": [
+        "FAQ - Maggiorazione Assegno unico e universale"
+      ],
+      "source_url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-unico-e-universale-per-i-figli-a-carico-55984.assegno-unico-e-universale-per-i-figli-a-carico.html",
+      "source_name": "INPS — Prestazioni e sussidi",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:50:21Z",
+      "source_excerpts": {
+        "amount": "una quota variabile progressiva in relazione alle soglie ISEE rivalutate annualmente ( da un massimo di 203,8 euro per ciascun figlio minore con ISEE fino a 17.468,51 euro a un minimo di 58,3 euro per ciascun figlio mino",
+        "requirements": "Il servizio permette di richiedere l’Assegno unico per figli a carico fino a 21 anni, o senza limiti di età se disabili, in base alle nuove regole su residenza, lavoratori non residenti e figli residenti in altri Stati U",
+        "documents": "FAQ - Maggiorazione Assegno unico e universale PDF, 127.3 Kb"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "status": "unknown",
+      "gate_reason": "evidenze: url_ufficiale, importo, requisiti, documenti",
+      "discovered_at": "2026-11-23T19:54:22Z"
+    },
+    {
+      "id": "scr-a097045913e8",
+      "title": "Assegno di Inclusione (ADI)",
+      "authority": "INPS",
+      "category": "famiglia",
+      "amount": "",
+      "deadline": "",
+      "summary": "Il servizio consente di richiedere un sostegno economico per gli utenti in condizioni di fragilità e l’inserimento in percorsi di formazione e di politica attiva del lavoro.",
+      "requirements": [
+        "con disabilità, come definita ai sensi del regolamento di cui al decreto del Presidente del Consiglio dei ministri 5 dicembre 2013, n. 159",
+        "Requisiti di cittadinanza, soggiorno e residenza",
+        "Il richiedente, al momento della presentazione della domanda, deve essere residente in Italia da almeno cinque anni, di cui gli ultimi due in modo continuativo",
+        "Il nucleo familiare del richiedente deve possedere i seguenti requisiti economici"
+      ],
+      "required_documents": [
+        "un valore del reddito familiare inferiore a 10.140 euro nei casi in cui il nucleo familiare risiede in abitazione in locazione, secondo quanto risulta dalla Dichiarazione Sostitutiva Unica resa ai fini dell’ISEE",
+        "7.500 euro per ogni componente presente nel nucleo in condizione di disabilità grave o di non autosufficienza, come definita ai fini ISEE",
+        "Allegato Istruzioni per la gestione della domanda",
+        "Validazione delle certificazioni ADI"
+      ],
+      "source_url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-di-inclusione-adi.html",
+      "source_name": "INPS — Prestazioni e sussidi",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:50:26Z",
+      "source_excerpts": {
+        "requirements": "con disabilità, come definita ai sensi del regolamento di cui al decreto del Presidente del Consiglio dei ministri 5 dicembre 2013, n. 159",
+        "documents": "un valore del reddito familiare inferiore a 10.140 euro nei casi in cui il nucleo familiare risiede in abitazione in locazione, secondo quanto risulta dalla Dichiarazione Sostitutiva Unica resa ai fini dell’ISEE"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "status": "unknown",
+      "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
+      "discovered_at": "2026-11-23T19:54:22Z"
+    },
+    {
+      "id": "scr-f3dfd02639cd",
+      "title": "Agevolazioni per le ristrutturazioni edilizie",
+      "authority": "Agenzia delle Entrate",
+      "category": "casa",
+      "amount": "96.000 euro",
+      "deadline": "31/12/2033",
+      "summary": "Aree tematiche - Agevolazioni per le ristrutturazioni edilizie - Agenzia delle Entrate",
+      "requirements": [
+        "essere contribuenti soggetti all'Irpef",
+        "sostenere spese per ristrutturazioni di abitazioni e parti comuni di edifici residenziali"
+      ],
+      "required_documents": [],
+      "source_url": "https://www.agenziaentrate.gov.it/portale/aree-tematiche/casa/agevolazioni/agevolazioni-per-le-ristrutturazioni-edilizie",
+      "source_name": "Agenzia delle Entrate — Agevolazioni casa",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:50:32Z",
+      "source_excerpts": {
+        "amount": "Tuttavia, per le spese sostenute nel 2026 sono prorogate le stesse condizioni previste per l’anno 2025: la detrazione spetta nella misura del 36% (50% in caso di abitazione principale) su un massimo di 96.000 euro per un",
+        "deadline": "Per le spese sostenute dal 1° gennaio 2025 al 31 dicembre 2033 l'aliquota di detrazione è ridotta al 30%",
+        "requirements": "L’agevolazione è rivolta ai contribuenti soggetti all’Irpef, residenti o meno nel territorio dello Stato, che sostengono le spese di ristrutturazione."
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "status": "open",
+      "gate_reason": "evidenze: url_ufficiale, scadenza, importo, requisiti",
+      "discovered_at": "2026-11-23T19:54:22Z"
+    },
+    {
+      "id": "scr-50619a687c77",
+      "title": "Piattaforma Multifondo: nuova funzionalità per la gestione dei quesiti sul Fondo Povertà",
       "authority": "Ministero del Lavoro e delle Politiche Sociali",
       "category": "lavoro",
-      "amount": "500 euro",
+      "amount": "",
       "deadline": "",
-      "summary": "ADI, a disposizione 234 milioni di euro per il contributo straordinario",
-      "requirements": [],
-      "required_documents": [],
-      "source_url": "https://www.lavoro.gov.it/notizie/pagine/adi-disposizione-234-milioni-di-euro-il-contributo-straordinario",
+      "summary": "Piattaforma Multifondo: nuova funzionalità per la gestione dei quesiti sul Fondo Povertà",
+      "requirements": [
+        "recapito telefonico",
+        "annualità di riferimento",
+        "obiettivo di riferimento",
+        "testo del quesito",
+        "indirizzo e-mail istituzionale al quale saranno inviate le notifiche"
+      ],
+      "required_documents": [
+        "manuale operativo"
+      ],
+      "source_url": "https://www.lavoro.gov.it/notizie/pagine/piattaforma-multifondo-nuova-funzionalita-la-gestione-dei-quesiti-sul-fondo-poverta",
       "source_name": "Ministero del Lavoro",
       "target": [
         "impresa",
@@ -349,72 +356,16 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:40Z",
+      "detail_fetched_at": "2026-11-23T19:52:17Z",
       "source_excerpts": {
-        "amount": "Le stime indicano in 506mila i nuclei familiari che fino a fine anno sono potenziali destinatari di contributo massimo di 500 euro . Si ricorda che l’ADI, in presenza di minori nel nucleo familiare è incrementato dall’As"
+        "requirements": "Per ciascun quesito devono essere indicati: recapito telefonico; annualità di riferimento; obiettivo di riferimento; testo del quesito; indirizzo e-mail istituzionale al quale saranno inviate le notifiche relative alla g",
+        "documents": "Nella sezione “Supporto” della Piattaforma Multifondo è disponibile, per ogni quota, il manuale operativo con le indicazioni dettagliate per l’utilizzo della funzionalità."
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "unknown",
-      "gate_reason": "evidenze: importo",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-414ee40872db",
-      "title": "Agricoltura 4.0: Fondi e incentivi per lo sviluppo e la digitalizzazione del comparto agricolo",
-      "authority": "Ministero del Lavoro e delle Politiche Sociali",
-      "category": "impresa",
-      "amount": "",
-      "deadline": "30 novembre 2026",
-      "summary": "Agricoltura 4.0: Fondi e incentivi per lo sviluppo e la digitalizzazione del comparto agricolo Tra incentivi nazionali e bandi regionali, si punta all’ innovazione tecnologica, sostenibilità e imprenditoria giovanile",
-      "requirements": [],
-      "required_documents": [],
-      "source_url": "https://www.cliclavoro.gov.it/news/trend-interviste/agricoltura-40-fondi-e-incentivi-per-lo-sviluppo-e-la-digitalizzazione-del?language_content_entity=it",
-      "source_name": "Cliclavoro",
-      "target": [
-        "impresa"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:43Z",
-      "source_excerpts": {
-        "deadline": "Per agevolare la crescita di questo settore, tra la fine del 2026 e il 2028 sono previste una serie di agevolazioni per incentivare la crescita non solo del settore agricolo in sé, ma anche i suoi diversi settori, come q"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "open",
-      "gate_reason": "evidenze: scadenza",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-5fba267abe7e",
-      "title": "Piemonte: contributi per iniziative di comunicazione e promo per manifestazioni ed eventi",
-      "authority": "Ministero del Lavoro e delle Politiche Sociali",
-      "category": "lavoro",
-      "amount": "",
-      "deadline": "24 novembre 2026",
-      "summary": "Piemonte: contributi per iniziative di comunicazione e promo per manifestazioni ed eventi I sostegni riguardano gli eventi di rilevanza locale, regionale, nazionale e internazionale Alessandria, Asti, Biella, Cuneo, Novara, Torino, Verbano-Cusio-Ossola, Vercelli",
-      "requirements": [],
-      "required_documents": [],
-      "source_url": "https://www.cliclavoro.gov.it/news/news-eventi/piemonte-contributi-per-iniziative-di-comunicazione-e-promo-per-manifestazioni-ed?language_content_entity=it",
-      "source_name": "Cliclavoro",
-      "target": [
-        "persona",
-        "impresa"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:43Z",
-      "source_excerpts": {
-        "deadline": "Le domande devono essere presentate tramite la piattaforma FINDOM , entro le ore 12:00 del 24 novembre 2026"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "open",
-      "gate_reason": "evidenze: scadenza",
-      "discovered_at": "2026-11-20T10:27:05Z"
+      "gate_reason": "evidenze: requisiti, documenti",
+      "discovered_at": "2026-11-23T19:54:22Z"
     },
     {
       "id": "scr-83644461d463",
@@ -438,53 +389,17 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:58Z",
+      "detail_fetched_at": "2026-11-23T19:52:51Z",
       "source_excerpts": {
         "deadline": "Le domande devono essere inviate dalle ore 12.00 del 10 dicembre 2026 ed entro le ore 17.00 del 21 gennaio 2027",
         "amount": "Il contributo è a fondo perduto (sovvenzione diretta in denaro) ed è concesso a titolo di De Minimis. Il contributo concedibile è pari ad euro 15.240,00 euro per ciascuna singola Fiera Internazionale Business to Business",
         "requirements": "1. dimensione internazionale (rapporto tra fatturato estero e fatturato totale)"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-171213fa3702",
-      "title": "Finanziamenti con provvista BEI e contributo in conto interessi",
-      "authority": "Regione Lazio (Lazio Innova)",
-      "category": "impresa",
-      "amount": "100.000 euro",
-      "deadline": "23 novembre 2026",
-      "summary": "Finanziamenti con provvista BEI e contributo in conto interessi",
-      "requirements": [
-        "Sede operativa o residenza nel Lazio",
-        "Destinatari medie imprese piccole imprese"
-      ],
-      "required_documents": [
-        "Prestiti a sostegno di progetti imprenditoriali realizzati da PMI dell’indotto del settore automotive. L’appartenenza all’indotto del settore automotive deve risultare da un attestato rilasciato dal Consorzio Industriale"
-      ],
-      "source_url": "https://www.lazioinnova.it/bandi/finanziamenti-con-provvista-bei-e-contributo-in-conto-interessi/",
-      "source_name": "Lazio Innova",
-      "target": [
-        "impresa"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:58Z",
-      "source_excerpts": {
-        "deadline": "Accesso ai contributi in conto interessi : presentando domanda tramite la piattaforma GeCoWEB Plus a partire dalle ore 12:00 del 23 novembre 2026 e fino alle ore 17:00 del 3 ottobre 2028, salvo chiusura anticipata per es",
-        "amount": "Importo: da 100.000 euro a 10 milioni di euro",
-        "requirements": "Destinatari medie imprese piccole imprese",
-        "documents": "Prestiti a sostegno di progetti imprenditoriali realizzati da PMI dell’indotto del settore automotive. L’appartenenza all’indotto del settore automotive deve risultare da un attestato rilasciato dal Consorzio Industriale"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "open",
-      "gate_reason": "evidenze: scadenza, importo, requisiti, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
+      "discovered_at": "2026-11-23T19:54:22Z"
     },
     {
       "id": "scr-dc72123c2d6c",
@@ -511,7 +426,7 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:58Z",
+      "detail_fetched_at": "2026-11-23T19:52:51Z",
       "source_excerpts": {
         "deadline": "Il procedimento di concessione del contributo è a sportello",
         "amount": "c) il costo per la prima certificazione del bilancio della PMI beneficiaria; è ammissibile solo il costo iniziale (una tantum) e il contributo massimo concedibile con riferimento a questa voce di costo è pari a 7.500,00 ",
@@ -519,10 +434,197 @@
         "documents": "hanno già sostenuto i costi ammissibili oggetto del contributo, con l’eccezione disciplinata nell’Avviso per i costi di prima certificazione del bilancio"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
+      "discovered_at": "2026-11-23T19:54:22Z"
+    },
+    {
+      "id": "scr-ecd208158d33",
+      "title": "Nuovo ecobonus - L’incentivo per la mobilità sostenibile",
+      "authority": "Invitalia",
+      "category": "mobilita",
+      "amount": "",
+      "deadline": "31/12/2026",
+      "summary": "Nuovo ecobonus - L’incentivo per la mobilità sostenibile",
+      "requirements": [
+        "acquisto di un veicolo commerciale nuovo",
+        "installazione impianti a GPL o metano per autotrazione su veicoli di categoria M1"
+      ],
+      "required_documents": [],
+      "source_url": "https://www.invitalia.it/incentivi-e-strumenti/nuovo-ecobonus-lincentivo-la-mobilita-sostenibile",
+      "source_name": "Invitalia — Autoimpiego e nuove imprese",
+      "target": [
+        "impresa"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:52:57Z",
+      "source_excerpts": {
+        "deadline": "chiusura 31/12/2026 Richiedi informazioni Incentivi e strumenti per chi vuole fare impresa Incentivi e strum",
+        "requirements": "L’incentivo è rivolto a chi acquista un veicolo commerciale nuovo e a chi installa impianti a GPL o metano per autotrazione su veicoli di categoria M1."
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "status": "open",
+      "gate_reason": "evidenze: scadenza, requisiti",
+      "discovered_at": "2026-11-23T19:54:22Z"
+    },
+    {
+      "id": "scr-453cda71b70b",
+      "title": "Bando regionale per l’installazione di impianti fotovoltaici sulle coperture dei fabbricati e manufatti rurali - Ampliamento dei termini di proroga per la rendi",
+      "authority": "Regione Autonoma Friuli Venezia Giulia",
+      "category": "energia",
+      "amount": "1.500,00 euro",
+      "deadline": "31 dicembre 2027",
+      "summary": "Bando regionale per l’installazione di impianti fotovoltaici sulle coperture dei fabbricati e manufatti rurali - Ampliamento dei termini di proroga per la rendicontazione dei contributi Proroga approvato dalla Giunta Regionale con Deliberazione n. 1480 del 09.10.2026. Vedi i dettagli.",
+      "requirements": [
+        "Sede operativa o residenza in Friuli Venezia Giulia",
+        "Contributi ai giovani residenti in territorio montano",
+        "Contributi per il sostegno delle Piccole produzioni locali (PPL) a base di carne",
+        "deve essere motivata e presentata dall'impresa beneficiaria",
+        "Si precisa che le fatture o documenti equivalenti devono essere intestati all'impresa"
+      ],
+      "required_documents": [
+        "realizzazione di impianti con pannelli di superficie inferiore a 6 metri quadri per kilowatt di",
+        "Alla domanda di saldo dovrà necessariamente essere allegata la relazione descrittiva degli"
+      ],
+      "source_url": "https://www.regione.fvg.it/rafvg/cms/RAFVG/economia-imprese/agricoltura-foreste/FOGLIA18/articolo.html#id1",
+      "source_name": "Regione Friuli Venezia Giulia",
+      "target": [
+        "impresa"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:53:19Z",
+      "source_excerpts": {
+        "deadline": "Fondo di rotazione in agricoltura con il contributo del FEASR (scadenza 31 dicembre 2027)",
+        "amount": "potenza fino a 50 kWp (elevati a 1.500,00 euro in caso di realizzazione di cabina elettrica) e i",
+        "requirements": "Contributi ai giovani residenti in territorio montano",
+        "documents": "realizzazione di impianti con pannelli di superficie inferiore a 6 metri quadri per kilowatt di"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "status": "open",
+      "gate_reason": "evidenze: scadenza, importo, requisiti, documenti",
+      "discovered_at": "2026-11-23T19:54:22Z"
+    },
+    {
+      "id": "scr-0d3306f85598",
+      "title": "Incentivi per valorizzare iniziative culturali nell’Area interna Valli del Torre e Natisone",
+      "authority": "Regione Autonoma Friuli Venezia Giulia",
+      "category": "altro",
+      "amount": "",
+      "deadline": "",
+      "summary": "Incentivi per valorizzare iniziative culturali nell’Area interna Valli del Torre e Natisone Contributi per società cooperative, enti e istituzioni che riattiveranno i luoghi della cultura, i luoghi e gli spazi pubblici e privati dismessi, trasformandoli in centri o spazi culturali e artistici. Vedi i dettagli.",
+      "requirements": [
+        "Sede operativa o residenza in Friuli Venezia Giulia",
+        "Bando per contributi a imprese",
+        "b) le società cooperative che hanno tra i loro scopi statutari la promozione",
+        "quali università, organismi di ricerca, società di consulenza, di ingegneria, di sviluppo software",
+        "diritti di proprietà intellettuale"
+      ],
+      "required_documents": [
+        "Manifestazioni di divulgazione della cultura scientifica",
+        "b) le società cooperative che hanno tra i loro scopi statutari la promozione",
+        "quali università, organismi di ricerca, società di consulenza, di ingegneria, di sviluppo software",
+        "dell’Amministrazione digitale (SPID-Sistema pubblico di identità digitale, CIE-Carta di identità"
+      ],
+      "source_url": "https://www.regione.fvg.it/rafvg/cms/RAFVG/cultura-sport/attivita-culturali/FOGLIA318/",
+      "source_name": "Regione Friuli Venezia Giulia",
+      "target": [
+        "impresa",
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:53:20Z",
+      "source_excerpts": {
+        "requirements": "Bando per contributi a imprese",
+        "documents": "Manifestazioni di divulgazione della cultura scientifica"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "status": "unknown",
+      "gate_reason": "evidenze: requisiti, documenti",
+      "discovered_at": "2026-11-23T19:54:22Z"
+    },
+    {
+      "id": "scr-c4bce98ceef4",
+      "title": "Termini presentazione domande di contributo al CATA Artigianato FVG",
+      "authority": "Regione Autonoma Friuli Venezia Giulia",
+      "category": "impresa",
+      "amount": "",
+      "deadline": "",
+      "summary": "Termini presentazione domande di contributo al CATA Artigianato FVG",
+      "requirements": [
+        "Sede operativa o residenza in Friuli Venezia Giulia",
+        "f) contributi per le imprese artigiane di piccolissime dimensioni",
+        "g) contributi alle start up artigiane"
+      ],
+      "required_documents": [
+        "citati, e dal sito del CATA. I fac-simile della documentazione che dovrà essere allegata alla"
+      ],
+      "source_url": "https://www.regione.fvg.it/rafvg/cms/RAFVG/hp-new/in-evidenza/ultime/2945_f.html",
+      "source_name": "Regione Friuli Venezia Giulia",
+      "target": [
+        "impresa",
+        "artigiano"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:53:18Z",
+      "source_excerpts": {
+        "requirements": "f) contributi per le imprese artigiane di piccolissime dimensioni",
+        "documents": "citati, e dal sito del CATA. I fac-simile della documentazione che dovrà essere allegata alla"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "status": "unknown",
+      "gate_reason": "evidenze: requisiti, documenti",
+      "discovered_at": "2026-11-23T19:54:22Z"
+    },
+    {
+      "id": "scr-9bc27c26ccc6",
+      "title": "novità dagli uffici",
+      "authority": "Regione Autonoma Friuli Venezia Giulia",
+      "category": "lavoro",
+      "amount": "",
+      "deadline": "",
+      "summary": "Avviso pubblicato su Regione Friuli Venezia Giulia: apri la fonte per i dettagli.",
+      "requirements": [
+        "Sede operativa o residenza in Friuli Venezia Giulia",
+        "Regione Autonoma Friuli Venezia Giulia - AVVISO AL PUBBLICO Provvedimento Autorizzazione Unica del “Parco Agrivoltaico Brancolo” - Società Parco Solare Friulano 7 srl",
+        "AVVISO AL PUBBLICO Provvedimento Autorizzazione Unica del “Parco Agrivoltaico Brancolo” - Società Parco Solare Friulano 7 srl",
+        "D.Lgs. 190/2024, la Società Parco Solare Friulano 7 srl ha presentato istanza per il rilascio del"
+      ],
+      "required_documents": [
+        "Regione Autonoma Friuli Venezia Giulia - AVVISO AL PUBBLICO Provvedimento Autorizzazione Unica del “Parco Agrivoltaico Brancolo” - Società Parco Solare Friulano 7 srl",
+        "AVVISO AL PUBBLICO Provvedimento Autorizzazione Unica del “Parco Agrivoltaico Brancolo” - Società Parco Solare Friulano 7 srl",
+        "D.Lgs. 190/2024, la Società Parco Solare Friulano 7 srl ha presentato istanza per il rilascio del"
+      ],
+      "source_url": "https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/valutazione-ambientale-autorizzazioni-contributi/news/1264.html",
+      "source_name": "Regione Friuli Venezia Giulia",
+      "target": [
+        "impresa"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:53:21Z",
+      "source_excerpts": {
+        "requirements": "Regione Autonoma Friuli Venezia Giulia - AVVISO AL PUBBLICO Provvedimento Autorizzazione Unica del “Parco Agrivoltaico Brancolo” - Società Parco Solare Friulano 7 srl",
+        "documents": "Regione Autonoma Friuli Venezia Giulia - AVVISO AL PUBBLICO Provvedimento Autorizzazione Unica del “Parco Agrivoltaico Brancolo” - Società Parco Solare Friulano 7 srl"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "status": "unknown",
+      "gate_reason": "evidenze: requisiti, documenti",
+      "discovered_at": "2026-11-23T19:54:22Z"
     },
     {
       "id": "scr-ff1578b7f081",
@@ -550,7 +652,7 @@
         "amount": "contributo del 60% a fondo perduto per programmi di investimento che hanno un importo compreso tra 120.000 euro e 200.000 euro",
         "requirements": "L’incentivo è rivolto ai giovani tra i 18 anni compiuti e i 35 anni non ancora compiuti che sono in una condizione di inattività, inoccupazione o disoccupazione, nonché ai disoccupati del Programma GOL (Garanzia di occup"
       },
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
@@ -582,7 +684,7 @@
         "amount": "contributo del 70% a fondo perduto per programmi di investimento che hanno un importo compreso tra 120.000 euro e 200.000 euro",
         "requirements": "L’incentivo è rivolto ai giovani tra i 18 anni compiuti e i 35 anni non ancora compiuti, che sono in una condizione di inattività, inoccupazione o disoccupazione, nonché ai disoccupati del Programma GOL (Garanzia di occu"
       },
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
@@ -617,70 +719,10 @@
         "requirements": "Smart&Start Italia: in quattro anni raccolti 65,8 milioni di euro di capitali privati nelle startup innovative",
         "documents": "La società pugliese è stata finanziata da Invitalia con Smart&Start"
       },
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
       "gate_reason": "evidenze: requisiti, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-d0ddd84fb591",
-      "title": "Contributo familiare caregiver - Anno 2026",
-      "authority": "Comune di Firenze",
-      "category": "altro",
-      "amount": "",
-      "deadline": "",
-      "summary": "Contributo familiare caregiver - Anno 2026 Avviso per l'assegnazione di contributi in favore di persone anziane assistite da familiari caregiver. Il contributo è destinato ad anziani in condizioni di non autosufficienza. Le domande possono essere presentate fino alle ore 12.00 di giovedì 3 dicembre 2026 Leggi sul sito tematico a proposito di Contributo familiare caregiver - Anno 2026",
-      "requirements": [],
-      "required_documents": [
-        "Avviso per l'assegnazione di contributi in favore di persone anziane assistite da familiari caregiver. Il contributo è destinato ad anziani in condizioni di non autosufficienza"
-      ],
-      "source_url": "https://sociale.comune.fi.it/node/266",
-      "source_name": "Comune di Firenze — Novità e avvisi",
-      "target": [
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:24:29Z",
-      "source_excerpts": {
-        "documents": "Avviso per l'assegnazione di contributi in favore di persone anziane assistite da familiari caregiver. Il contributo è destinato ad anziani in condizioni di non autosufficienza"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "unknown",
-      "gate_reason": "evidenze: documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-c04b438e1cbb",
-      "title": "Orti Sociali Quartiere 4",
-      "authority": "Comune di Firenze",
-      "category": "altro",
-      "amount": "",
-      "deadline": "9 dicembre 2026",
-      "summary": "Avviso pubblicato su Comune di Firenze — Novità e avvisi: apri la fonte per i dettagli.",
-      "requirements": [
-        "Il Comune di Firenze concede, a titolo gratuito, appezzamenti di terreno di proprietà comunale ai cittadini residenti, anziani e non, per mantenere gli individui nel loro ambito sociale e favorire attività occupazionali "
-      ],
-      "required_documents": [],
-      "source_url": "https://sociale.comune.fi.it/node/265",
-      "source_name": "Comune di Firenze — Novità e avvisi",
-      "target": [
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:24:31Z",
-      "source_excerpts": {
-        "requirements": "Il Comune di Firenze concede, a titolo gratuito, appezzamenti di terreno di proprietà comunale ai cittadini residenti, anziani e non, per mantenere gli individui nel loro ambito sociale e favorire attività occupazionali "
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "open",
-      "gate_reason": "evidenze: scadenza",
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
@@ -745,7 +787,7 @@
         "deadline": "Al fine di individuare i due membri esterni della Commissione tecnico consultiva VIA di cui all’art. 4, comma 4, lettera f), L.R. 24/2021, le Associazioni di protezione ambientale operanti in Regione Friuli Venezia Giuli",
         "documents": "Allegato 1 [formato .doc]"
       },
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, documenti",
@@ -781,46 +823,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, importo, requisiti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-a097045913e8",
-      "title": "Assegno di Inclusione (ADI)",
-      "authority": "INPS",
-      "category": "famiglia",
-      "amount": "",
-      "deadline": "",
-      "summary": "Il servizio consente di richiedere un sostegno economico per gli utenti in condizioni di fragilità e l’inserimento in percorsi di formazione e di politica attiva del lavoro.",
-      "requirements": [
-        "con disabilità, come definita ai sensi del regolamento di cui al decreto del Presidente del Consiglio dei ministri 5 dicembre 2013, n. 159",
-        "Requisiti di cittadinanza, soggiorno e residenza",
-        "Il richiedente, al momento della presentazione della domanda, deve essere residente in Italia da almeno cinque anni, di cui gli ultimi due in modo continuativo",
-        "Il nucleo familiare del richiedente deve possedere i seguenti requisiti economici"
-      ],
-      "required_documents": [
-        "un valore del reddito familiare inferiore a 10.140 euro nei casi in cui il nucleo familiare risiede in abitazione in locazione, secondo quanto risulta dalla Dichiarazione Sostitutiva Unica resa ai fini dell’ISEE",
-        "7.500 euro per ogni componente presente nel nucleo in condizione di disabilità grave o di non autosufficienza, come definita ai fini ISEE",
-        "Allegato Istruzioni per la gestione della domanda",
-        "Validazione delle certificazioni ADI"
-      ],
-      "source_url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-di-inclusione-adi.html",
-      "source_name": "INPS — Prestazioni e sussidi",
-      "target": [
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:25:32Z",
-      "source_excerpts": {
-        "requirements": "con disabilità, come definita ai sensi del regolamento di cui al decreto del Presidente del Consiglio dei ministri 5 dicembre 2013, n. 159",
-        "documents": "un valore del reddito familiare inferiore a 10.140 euro nei casi in cui il nucleo familiare risiede in abitazione in locazione, secondo quanto risulta dalla Dichiarazione Sostitutiva Unica resa ai fini dell’ISEE"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
@@ -976,70 +979,6 @@
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
-      "id": "scr-78272df3e744",
-      "title": "Assegno unico e universale per i figli a carico",
-      "authority": "INPS",
-      "category": "famiglia",
-      "amount": "46.582,71 euro",
-      "deadline": "",
-      "summary": "Il servizio permette di richiedere l’Assegno unico per figli a carico fino a 21 anni, o senza limiti di età se disabili, in base alle nuove regole su residenza, lavoratori non residenti e figli residenti in altri Stati UE.",
-      "requirements": [
-        "figli",
-        "Il servizio permette di richiedere l’Assegno unico per figli a carico fino a 21 anni, o senza limiti di età se disabili, in base alle nuove regole su residenza, lavoratori non residenti e figli residenti in altri Stati U",
-        "senza limiti di età per i figli disabili",
-        "alla condizione economica del nucleo familiare sulla base di ISEE valido al momento della domanda",
-        "È universale , perché garantito in misura minima a tutte le famiglie con figli a carico, anche in assenza di ISEE o con ISEE superiore alla soglia massima rivalutata annualmente: 46.582,71 per il 2026"
-      ],
-      "required_documents": [],
-      "source_url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-unico-e-universale-per-i-figli-a-carico-55984.assegno-unico-e-universale-per-i-figli-a-carico.html",
-      "source_name": "INPS — Prestazioni e sussidi",
-      "target": [
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:25:31Z",
-      "source_excerpts": {
-        "amount": "una quota variabile progressiva in relazione alle soglie ISEE rivalutate annualmente ( da un massimo di 203,8 euro per ciascun figlio minore con ISEE fino a 17.468,51 euro a un minimo di 58,3 euro per ciascun figlio mino",
-        "requirements": "Il servizio permette di richiedere l’Assegno unico per figli a carico fino a 21 anni, o senza limiti di età se disabili, in base alle nuove regole su residenza, lavoratori non residenti e figli residenti in altri Stati U"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, importo, requisiti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-f3dfd02639cd",
-      "title": "Agevolazioni per le ristrutturazioni edilizie",
-      "authority": "Agenzia delle Entrate",
-      "category": "casa",
-      "amount": "96.000 euro",
-      "deadline": "",
-      "summary": "Aree tematiche - Agevolazioni per le ristrutturazioni edilizie - Agenzia delle Entrate",
-      "requirements": [],
-      "required_documents": [],
-      "source_url": "https://www.agenziaentrate.gov.it/portale/aree-tematiche/casa/agevolazioni/agevolazioni-per-le-ristrutturazioni-edilizie",
-      "source_name": "Agenzia delle Entrate — Agevolazioni casa",
-      "target": [
-        "persona",
-        "impresa"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:25:39Z",
-      "source_excerpts": {
-        "amount": "Tuttavia, per le spese sostenute nel 2026 sono prorogate le stesse condizioni previste per l’anno 2025: la detrazione spetta nella misura del 36% (50% in caso di abitazione principale) su un massimo di 96.000 euro per un"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, importo",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
       "id": "scr-00da843bdc16",
       "title": "Contributo per sostenere le spese relative a sessioni di psicoterapia",
       "authority": "INPS",
@@ -1079,7 +1018,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, importo, requisiti, documenti",
+      "gate_reason": "evidenze: importo, requisiti, documenti",
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
@@ -1121,34 +1060,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-56255d7110e3",
-      "title": "Detrazione canoni di locazione (bonus affitto giovani under 31)",
-      "authority": "Agenzia delle Entrate",
-      "category": "casa",
-      "amount": "",
-      "deadline": "",
-      "summary": "FAQ: Sono inquilino in un contratto di locazione di un immobile adibito ad abitazione principale, ho diritto alla detrazione? Cosa troverò nella mia dichiarazione precompilata? - Dichiarazione precompilata Info e assistenza",
-      "requirements": [
-        "nazionale"
-      ],
-      "required_documents": [],
-      "source_url": "https://infoprecompilata.agenziaentrate.gov.it/portale/w/faq-sono-inquilino-in-un-contratto-di-locazione-di-un-immobile-adibito-ad-abitazione-principale-ho-diritto-alla-detrazione-cosa-trovero-nella-mia-dich",
-      "source_name": "Agenzia delle Entrate — Bonus affitto giovani",
-      "target": [
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:25:47Z",
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale",
+      "gate_reason": "evidenze: requisiti, documenti",
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
@@ -1186,7 +1098,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
+      "gate_reason": "evidenze: requisiti, documenti",
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
@@ -1221,7 +1133,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, importo, requisiti",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
@@ -1257,7 +1169,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, importo, requisiti, documenti",
+      "gate_reason": "evidenze: importo, requisiti, documenti",
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
@@ -1297,69 +1209,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-2c1440c6882f",
-      "title": "Detrazione delle spese sanitarie",
-      "authority": "Agenzia delle Entrate",
-      "category": "salute",
-      "amount": "",
-      "deadline": "",
-      "summary": "Spese sanitarie - Dichiarazione precompilata Info e assistenza",
-      "requirements": [
-        "nazionale"
-      ],
-      "required_documents": [
-        "l'acquisto di farmaci presso farmacie e parafarmacie",
-        "certificazioni mediche",
-        "La data di emissione del documento",
-        "Il soggetto che ha emesso il documento di spesa"
-      ],
-      "source_url": "https://infoprecompilata.agenziaentrate.gov.it/portale/spese-sanitarie",
-      "source_name": "Agenzia delle Entrate — Detrazione spese sanitarie",
-      "target": [
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:25:58Z",
-      "source_excerpts": {
-        "documents": "l'acquisto di farmaci presso farmacie e parafarmacie"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
-    },
-    {
-      "id": "scr-817d412ce842",
-      "title": "Bonus sociale per luce, gas e acqua",
-      "authority": "ARERA",
-      "category": "energia",
-      "amount": "",
-      "deadline": "",
-      "summary": "Scopri le informazioni per accedere ai bonus sociali per i nuclei familiari in condizioni di disagio economico o fisico.",
-      "requirements": [
-        "nazionale"
-      ],
-      "required_documents": [],
-      "source_url": "https://www.arera.it/consumatori/bonus-sociale",
-      "source_name": "ARERA — Bonus sociale luce, gas e acqua",
-      "target": [
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:26:02Z",
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "status": "unknown",
-      "gate_reason": "evidenze: url_ufficiale",
+      "gate_reason": "evidenze: requisiti, documenti",
       "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
@@ -1469,13 +1319,13 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "unknown",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
     {
       "id": "inc-bcdb6b3045cf",
-      "title": "Sostegno alle imprese: contributi regionali per la stipula di contratti di solidarietà - Regione autonoma Friuli Venezia Giulia",
+      "title": "Sostegno alle imprese: contributi regionali per la stipula di contratti di solidarietà",
       "authority": "REGIONE AUTONOMA FRIULI VENEZIA GIULIA - DIREZIONE CENTRALE LAVORO, FORMAZIONE, ISTRUZIONE E FAMIGLIA",
       "category": "lavoro",
       "amount": "Dotazione: € 5.344.602",
@@ -1506,7 +1356,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -1542,7 +1392,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "unknown",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -1578,13 +1428,13 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "unknown",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
     {
       "id": "inc-7581f9f7cb4e",
-      "title": "Fondo comuni marginali: annualità 2022 - comune di Santa Elisabetta",
+      "title": "Fondo comuni marginali: annualità 2022",
       "authority": "COMUNE DI SANTA ELISABETTA",
       "category": "impresa",
       "amount": "Dotazione: € 53.844",
@@ -1614,13 +1464,13 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "unknown",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
     {
       "id": "inc-1f927f440f0d",
-      "title": "Contributi per l'imboschimento dei terreni agricoli - Regione Autonoma Friuli-Venezia Giulia - Annualità 2022",
+      "title": "Contributi per l'imboschimento dei terreni agricoli",
       "authority": "Regione Autonoma Friuli-Venezia Giulia",
       "category": "mobilita",
       "amount": "Dotazione: € 150.000",
@@ -1651,7 +1501,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "unknown",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -1689,13 +1539,13 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
     {
       "id": "inc-5979226d3b0d",
-      "title": "Contributi a valere sul Fondo comuni marginali - Comune di Camastra",
+      "title": "Contributi a valere sul Fondo comuni marginali",
       "authority": "Comune di Camastra",
       "category": "impresa",
       "amount": "Dotazione: € 176.463",
@@ -1727,13 +1577,13 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
     {
       "id": "inc-3615e97811c2",
-      "title": "Interventi per la riqualificazione e riconversione produttiva sostenibile - Regione autonoma Friuli Venezia Giulia",
+      "title": "Interventi per la riqualificazione e riconversione produttiva sostenibile",
       "authority": "Regione Autonoma Friuli-Venezia Giulia",
       "category": "casa",
       "amount": "Dotazione: € 5.285.000",
@@ -1764,7 +1614,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -1800,7 +1650,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -1837,7 +1687,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -1873,13 +1723,13 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "unknown",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
     {
       "id": "inc-fc9b86c5fcec",
-      "title": "Fondo Imprese Femminili - FIF - Regione Calabria",
+      "title": "Fondo Imprese Femminili - FIF",
       "authority": "Regione Calabria",
       "category": "impresa",
       "amount": "Dotazione: € 6.000.000",
@@ -1910,82 +1760,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "unknown",
-      "gate_reason": "import open data MIMIT",
-      "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
-    },
-    {
-      "id": "inc-91c7f773abc0",
-      "title": "Comune di Padria - Contributi De Minimis 2026",
-      "authority": "Comune di Padria",
-      "category": "lavoro",
-      "amount": "Dotazione: € 2.000",
-      "deadline": "2026-12-31",
-      "summary": "Cos'è L'incentivo consiste nella concessione dei contributi a nuove imprese e/o allo sviluppo di quelle preesistenti, nell’ambito del programma comunale degli investimenti finalizzati all’occupazione ed allo sviluppo produttivo locale. A chi si rivolge I soggetti beneficiari sono individuati nelle PMI (piccole e medie imprese), secondo la definizione del Decreto Ministeriale 18 aprile 2005, già…",
-      "description": "Cos'è L'incentivo consiste nella concessione dei contributi a nuove imprese e/o allo sviluppo di quelle preesistenti, nell’ambito del programma comunale degli investimenti finalizzati all’occupazione ed allo sviluppo produttivo locale. A chi si rivolge I soggetti beneficiari sono individuati nelle PMI (piccole e medie imprese), secondo la definizione del Decreto Ministeriale 18 aprile 2005, già costituite o da costituirsi nelle more dell’approvazione e finanziamento del progetto. Possono essere concessi contributi esclusivamente alle imprese che presentino la forma giuridica delle ditte individuali, delle libere professioni, società di persone, società di capitali e società cooperative. Sono escluse tutte le altre forme giuridiche comprese le Onlus, le Associazioni in genere. Nel caso di ditte individuali e libere professioni, i titolari devono essere residenti nel Comune di Padria da almeno due anni dalla data di pubblicazione del presente bando. E’ ammessa a contributo una sola idea imprenditoriale. Cosa prevede Ai soggetti risultanti beneficiari sarà erogato un contributo a fondo perduto in regime di De Minimis. L'agevolazione concedibile è costituita da un contributo a fondo perduto nella misura del 50% della spesa effettivamente sostenuta, al netto dell’IVA, nel rispetto dell’art. 8 del presente avviso, sia per le nuove attività che per il consolidamento e lo sviluppo di quelle esistenti, nel limite massimo di € 1.000,00 per ditta beneficiaria.",
-      "requirements": [
-        "Destinatari: Cittadino, Impresa, Professionista, Impresa - SU/PMI innovativa, Impresa - prevalenza giovanile, Impresa - prevalenza femminile, Impresa da costituire - Giovanile, Impresa da costituire - Femminile, Impresa da costituire - Altro",
-        "Regioni: Sardegna",
-        "Forma dell'agevolazione: ['Contributo/Fondo perduto']"
-      ],
-      "required_documents": [],
-      "source_url": "https://comune.padria.ss.it/it/",
-      "source_name": "MIMIT — Incentivi Italia",
-      "target": [
-        "persona",
-        "impresa",
-        "professionista"
-      ],
-      "opening_date": "2026-01-01",
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:27:05Z",
-      "source_excerpts": {
-        "requirements": "Destinatari: Cittadino, Impresa, Professionista, Impresa - SU/PMI innovativa, Impresa - prevalenza giovanile, Impresa - prevalenza femminile, Impresa da costituire - Giovanile, Impresa da costituire - Femminile, Impresa da costituire - Altro | Regioni: Sardegna | Forma dell'agevolazione: ['Contributo/Fondo perduto']",
-        "documents": ""
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:27:05Z",
-      "status": "open",
-      "gate_reason": "import open data MIMIT",
-      "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
-    },
-    {
-      "id": "inc-bb986bbeb15d",
-      "title": "Comune di Morano Calabro - Fondo di sostegno ai Comuni marginali",
-      "authority": "Comune di Morano Calabro",
-      "category": "impresa",
-      "amount": "Dotazione: € 58.462",
-      "deadline": "",
-      "summary": "Cos'è Il bando del Comune di Morano Calabro prevede contributi a valere sul Fondo di sostegno ai Comuni marginali. Il Fondo di sostegno ai Comuni marginali é finalizzato a favorire la coesione sociale e lo sviluppo economico nei comuni particolarmente colpiti dal fenomeno dello spopolamento e per i quali si riscontrano rilevanti carenze di attrattività per la ridotta offerta di servizi material…",
-      "description": "Cos'è Il bando del Comune di Morano Calabro prevede contributi a valere sul Fondo di sostegno ai Comuni marginali. Il Fondo di sostegno ai Comuni marginali é finalizzato a favorire la coesione sociale e lo sviluppo economico nei comuni particolarmente colpiti dal fenomeno dello spopolamento e per i quali si riscontrano rilevanti carenze di attrattività per la ridotta offerta di servizi materiali e immateriali alle persone e alle attività' economiche, nel rispetto della complementarità con la strategia nazionale per le aree interne. Normativa: DPCM 30 settembre 2021. A chi si rivolge Il bando è rivolto rispettivamente a persone fisiche identificate con codice fiscale e persone fisiche/giuridiche titolari di partita iva. Cosa prevede L'agevolazione consiste nella concessione di un contributo per persone fisiche che spostano la residenza nel comune di Morano Calabro e la concessione di un contributo per persone fisiche/giuridiche che avviano nuove attività imprenditoriali nel Comune di Morano Calabro.",
-      "requirements": [
-        "Destinatari: Cittadino, Impresa",
-        "Regioni: Calabria",
-        "Forma dell'agevolazione: ['Contributo/Fondo perduto']"
-      ],
-      "required_documents": [],
-      "source_url": "https://www.comunemoranocalabro.it/",
-      "source_name": "MIMIT — Incentivi Italia",
-      "target": [
-        "persona",
-        "impresa"
-      ],
-      "opening_date": "",
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:27:05Z",
-      "source_excerpts": {
-        "requirements": "Destinatari: Cittadino, Impresa | Regioni: Calabria | Forma dell'agevolazione: ['Contributo/Fondo perduto']",
-        "documents": ""
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:27:05Z",
-      "status": "unknown",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2022,7 +1797,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2058,7 +1833,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2094,7 +1869,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2130,7 +1905,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2168,7 +1943,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "unknown",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2204,7 +1979,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2241,7 +2016,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2278,13 +2053,13 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
     {
       "id": "inc-307ed7abe34f",
-      "title": "Bando Natalinsieme 2025 - Comune di San Donà di Piave",
+      "title": "Bando Natalinsieme 2025",
       "authority": "Comune di San Dona' di Piave",
       "category": "altro",
       "amount": "Dotazione: € 4.000",
@@ -2315,81 +2090,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
-      "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
-    },
-    {
-      "id": "inc-cd7ae610b8da",
-      "title": "Comune di Alzano Lombardo - Contributi Start-Up 2025",
-      "authority": "Comune di Alzano Lombardo",
-      "category": "altro",
-      "amount": "Dotazione: € 2.201",
-      "deadline": "2026-12-31",
-      "summary": "Cos'è L'incentivo del comune di Alzano Lombardo riguarda l'erogazione di contributi Start-Up 2025. A chi si rivolge L'agevolazione è rivolta a cittadini e imprese. Cosa prevede E' prevista l'erogazione di un contributo, come da regolamento per i negozi start-up.",
-      "description": "Cos'è L'incentivo del comune di Alzano Lombardo riguarda l'erogazione di contributi Start-Up 2025. A chi si rivolge L'agevolazione è rivolta a cittadini e imprese. Cosa prevede E' prevista l'erogazione di un contributo, come da regolamento per i negozi start-up.",
-      "requirements": [
-        "Destinatari: Cittadino, Impresa, Istituto finanziario",
-        "Regioni: Lombardia",
-        "Forma dell'agevolazione: ['Contributo/Fondo perduto']"
-      ],
-      "required_documents": [],
-      "source_url": "https://www.comune.alzano.bg.it/",
-      "source_name": "MIMIT — Incentivi Italia",
-      "target": [
-        "persona",
-        "impresa"
-      ],
-      "opening_date": "2026-01-01",
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:27:05Z",
-      "source_excerpts": {
-        "requirements": "Destinatari: Cittadino, Impresa, Istituto finanziario | Regioni: Lombardia | Forma dell'agevolazione: ['Contributo/Fondo perduto']",
-        "documents": ""
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:27:05Z",
-      "status": "open",
-      "gate_reason": "import open data MIMIT",
-      "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
-    },
-    {
-      "id": "inc-75c5c953f3ff",
-      "title": "Comune di Africo - Fondo di sostegno ai comuni marginali - Annualità 2021/2022/2023",
-      "authority": "Comune di Africo",
-      "category": "altro",
-      "amount": "Dotazione: € 146.586",
-      "deadline": "2026-12-31",
-      "summary": "Cos'è BANDO FONDO COMUNI MARGINALI ANNUALITA 2021/22/23 A chi si rivolge CITTADINI IMPRESE Cosa prevede SOSTEGNO ECONOMICO ALLE IMPRESE E ALLE NUOVE ATTIVITà PRODUTTIVE",
-      "description": "Cos'è BANDO FONDO COMUNI MARGINALI ANNUALITA 2021/22/23 A chi si rivolge CITTADINI IMPRESE Cosa prevede SOSTEGNO ECONOMICO ALLE IMPRESE E ALLE NUOVE ATTIVITà PRODUTTIVE",
-      "requirements": [
-        "Destinatari: Cittadino, Impresa",
-        "Regioni: Calabria",
-        "Forma dell'agevolazione: ['Contributo/Fondo perduto', 'Contributo/Fondo perduto']"
-      ],
-      "required_documents": [],
-      "source_url": "https://www.comune.africo.rc.it/it",
-      "source_name": "MIMIT — Incentivi Italia",
-      "target": [
-        "persona",
-        "impresa"
-      ],
-      "opening_date": "2025-12-11",
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:27:05Z",
-      "source_excerpts": {
-        "requirements": "Destinatari: Cittadino, Impresa | Regioni: Calabria | Forma dell'agevolazione: ['Contributo/Fondo perduto', 'Contributo/Fondo perduto']",
-        "documents": ""
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:27:05Z",
-      "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2425,7 +2126,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2462,7 +2163,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
@@ -2499,13 +2200,13 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     },
     {
       "id": "inc-907f7f1f7ffc",
-      "title": "Finanziamento di percorsi formativi in materia di formazione obbligatoria per lo svolgimento dell’attività professionale di operatrice/operatore forestale - Regione Toscana",
+      "title": "Finanziamento di percorsi formativi in materia di formazione obbligatoria per lo svolgimento dell’attività professionale di operatrice/operatore forestale",
       "authority": "Regione Toscana",
       "category": "lavoro",
       "amount": "Dotazione: € 400.000",
@@ -2536,43 +2237,7 @@
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:27:05Z",
       "status": "open",
-      "gate_reason": "import open data MIMIT",
-      "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
-    },
-    {
-      "id": "inc-0ddb5877c896",
-      "title": "Programma Nazionale (PN) Metro Plus e Città Medie Sud 2021- 2027 – Piano Operativo Città di Cagliari – Priorità 4 “Servizi per l'inclusione e l'innovazione sociale” – Obiettivo specifico ESO4.11 - Azione 4.4.11.2 Operazione CA 4.4.11.2A – Cagliari Città A",
-      "authority": "Comune di Cagliari",
-      "category": "altro",
-      "amount": "Dotazione: € 1.364.700",
-      "deadline": "2026-11-22",
-      "summary": "Cos'è Il presente avviso è finalizzato a sovvenzionare, mediante contributi a fondo perduto, la realizzazione di progetti di partecipazione socio-culturale promossi da soggetti del Terzo Settore ed Enti no profit, singoli o riuniti in partenariato. A chi si rivolge ETS e soggetti no profit. Cosa prevede Finanziamenti di spese correnti per la realizzazione delle attività previste nei progetti. E…",
-      "description": "Cos'è Il presente avviso è finalizzato a sovvenzionare, mediante contributi a fondo perduto, la realizzazione di progetti di partecipazione socio-culturale promossi da soggetti del Terzo Settore ed Enti no profit, singoli o riuniti in partenariato. A chi si rivolge ETS e soggetti no profit. Cosa prevede Finanziamenti di spese correnti per la realizzazione delle attività previste nei progetti. Erogazione di sovvenzioni per la realizzazione di attività e progetti culturali e artistici nel quartiere della Marina a Cagliari.",
-      "requirements": [
-        "Destinatari: Cittadino, Cooperative/Associazioni Non Profit",
-        "Regioni: Sardegna",
-        "Forma dell'agevolazione: ['Contributo/Fondo perduto', 'Contributo/Fondo perduto']"
-      ],
-      "required_documents": [],
-      "source_url": "https://www.comune.cagliari.it/portale/page/it/progetto_marea_cagliari_citta_aperta_multiculturale_e_dinamica",
-      "source_name": "MIMIT — Incentivi Italia",
-      "target": [
-        "persona"
-      ],
-      "opening_date": "2026-10-06",
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:27:05Z",
-      "source_excerpts": {
-        "requirements": "Destinatari: Cittadino, Cooperative/Associazioni Non Profit | Regioni: Sardegna | Forma dell'agevolazione: ['Contributo/Fondo perduto', 'Contributo/Fondo perduto']",
-        "documents": ""
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:27:05Z",
-      "status": "open",
-      "gate_reason": "import open data MIMIT",
+      "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia"
     }
@@ -2601,13 +2266,42 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:22:31Z",
+      "detail_fetched_at": "2026-11-23T19:49:50Z",
       "source_excerpts": {
         "documents": "Cittadini - Canone TV - Dichiarazione sostitutiva (invio online) - Agenzia delle Entrate"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
+    },
+    {
+      "id": "scr-e0fd2d87b168",
+      "title": "Avviso all'utenza",
+      "authority": "Comune di Genova",
+      "category": "casa",
+      "amount": "",
+      "deadline": "11 Gennaio 2027",
+      "summary": "Avviso pubblicato su Comune di Genova: apri la fonte per i dettagli.",
+      "requirements": [
+        "Residenza nel Comune di Genova"
+      ],
+      "required_documents": [],
+      "source_url": "https://www.comune.genova.it/novita/avvisi/avviso-allutenza",
+      "source_name": "Comune di Genova",
+      "target": [
+        "persona",
+        "impresa"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:50:07Z",
+      "source_excerpts": {
+        "deadline": "scadenza 11 Gennaio 2027 Tempo di lettura Condividi Facebook Linkedin Whatsapp Vedi azioni Stampa Invia Argo"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: scadenza"
     },
     {
       "id": "scr-d6c55d360de0",
@@ -2628,7 +2322,7 @@
       "eligibility_reason": "",
       "is_new": true,
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: nessuna scadenza né importo"
     },
     {
@@ -2655,12 +2349,12 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:22:46Z",
+      "detail_fetched_at": "2026-11-23T19:50:39Z",
       "source_excerpts": {
         "documents": "Fondo Nazionale Efficienza Energetica - Ministero dell'Ambiente e della Sicurezza energetica"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
     },
     {
@@ -2688,26 +2382,26 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:22:48Z",
+      "detail_fetched_at": "2026-11-23T19:50:41Z",
       "source_excerpts": {
         "requirements": "ENEA INTRAENEA (area riservata ai dipendenti dell'Agenzia)",
         "documents": "Dipartimento Unità per l'Efficienza Energetica"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
+      "last_seen_at": "2026-11-23T19:53:22Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
     },
     {
-      "id": "scr-97b946ec73c2",
-      "title": "Avviso: cessazione dell’Anagrafe delle Onlus dal primo gennaio 2026",
+      "id": "scr-540230ba5dea",
+      "title": "ADI, a disposizione 234 milioni di euro per il contributo straordinario",
       "authority": "Ministero del Lavoro e delle Politiche Sociali",
       "category": "lavoro",
-      "amount": "",
+      "amount": "500 euro",
       "deadline": "",
-      "summary": "Avviso: cessazione dell’Anagrafe delle Onlus dal primo gennaio 2026",
+      "summary": "ADI, a disposizione 234 milioni di euro per il contributo straordinario",
       "requirements": [],
       "required_documents": [],
-      "source_url": "https://www.lavoro.gov.it/notizie/pagine/cessazione-dellanagrafe-delle-onlus-dal-primo-gennaio-2026",
+      "source_url": "https://www.lavoro.gov.it/notizie/pagine/adi-disposizione-234-milioni-di-euro-il-contributo-straordinario",
       "source_name": "Ministero del Lavoro",
       "target": [
         "impresa",
@@ -2716,10 +2410,13 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:40Z",
+      "detail_fetched_at": "2026-11-23T19:52:16Z",
+      "source_excerpts": {
+        "amount": "Le stime indicano in 506mila i nuclei familiari che fino a fine anno sono potenziali destinatari di contributo massimo di 500 euro . Si ricorda che l’ADI, in presenza di minori nel nucleo familiare è incrementato dall’As"
+      },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: nessuna scadenza né importo"
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: importo"
     },
     {
       "id": "scr-12de7fe5c5b8",
@@ -2732,7 +2429,9 @@
       "requirements": [
         "Attraverso il Sistema, datori di lavoro e intermediari possono consultare i benefici contributivi disponibili, simulare quelli applicabili in relazione alle caratteristiche dell’impresa, del lavoratore e della posizione "
       ],
-      "required_documents": [],
+      "required_documents": [
+        "flusso UNIEMENS"
+      ],
       "source_url": "https://www.lavoro.gov.it/notizie/pagine/bonus-assunzioni-e-siisl-firmato-il-decreto-attuativo",
       "source_name": "Ministero del Lavoro",
       "target": [
@@ -2742,44 +2441,21 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:40Z",
+      "detail_fetched_at": "2026-11-23T19:52:16Z",
       "source_excerpts": {
-        "requirements": "Attraverso il Sistema, datori di lavoro e intermediari possono consultare i benefici contributivi disponibili, simulare quelli applicabili in relazione alle caratteristiche dell’impresa, del lavoratore e della posizione "
+        "requirements": "Attraverso il Sistema, datori di lavoro e intermediari possono consultare i benefici contributivi disponibili, simulare quelli applicabili in relazione alle caratteristiche dell’impresa, del lavoratore e della posizione ",
+        "documents": "l’identificativo della posizione deve essere indicato nel flusso UNIEMENS"
       },
       "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: nessuna scadenza né importo"
-    },
-    {
-      "id": "scr-50619a687c77",
-      "title": "Piattaforma Multifondo: nuova funzionalità per la gestione dei quesiti sul Fondo Povertà",
-      "authority": "Ministero del Lavoro e delle Politiche Sociali",
-      "category": "lavoro",
-      "amount": "",
-      "deadline": "",
-      "summary": "Piattaforma Multifondo: nuova funzionalità per la gestione dei quesiti sul Fondo Povertà",
-      "requirements": [],
-      "required_documents": [],
-      "source_url": "https://www.lavoro.gov.it/notizie/pagine/piattaforma-multifondo-nuova-funzionalita-la-gestione-dei-quesiti-sul-fondo-poverta",
-      "source_name": "Ministero del Lavoro",
-      "target": [
-        "impresa",
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:23:40Z",
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: nessuna scadenza né importo"
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
     },
     {
       "id": "scr-3fbb07414f85",
       "title": "Brevetti+, Disegni+ e Marchi+: le misure a sostegno di proprietà intellettuale e creatività",
       "authority": "Ministero del Lavoro e delle Politiche Sociali",
       "category": "impresa",
-      "amount": "",
+      "amount": "32 milioni di euro",
       "deadline": "",
       "summary": "Brevetti+, Disegni+ e Marchi+: le misure a sostegno di proprietà intellettuale e creatività Rappresentano una concreta opportunità di crescita e di sviluppo industriale APPROFONDISCI",
       "requirements": [
@@ -2794,13 +2470,280 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:52:22Z",
+      "source_excerpts": {
+        "requirements": "La misura si rivolge alle PMI che intendono tutelare i propri segni distintivi attraverso le procedure previste presso l’EUIPO, l’Ufficio dell’Unione europea per la proprietà intellettuale. In questo caso la dotazione am",
+        "amount": "l'iniziativa può contare su una dotazione finanziaria pari a 32 milioni di euro, suddivisi per ciascuna delle aree interessate."
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "gate_reason": "nessun segnale di bando"
+    },
+    {
+      "id": "scr-414ee40872db",
+      "title": "Agricoltura 4.0: Fondi e incentivi per lo sviluppo e la digitalizzazione del comparto agricolo",
+      "authority": "Ministero del Lavoro e delle Politiche Sociali",
+      "category": "impresa",
+      "amount": "",
+      "deadline": "30 novembre 2026",
+      "summary": "Agricoltura 4.0: Fondi e incentivi per lo sviluppo e la digitalizzazione del comparto agricolo Tra incentivi nazionali e bandi regionali, si punta all’ innovazione tecnologica, sostenibilità e imprenditoria giovanile",
+      "requirements": [],
+      "required_documents": [],
+      "source_url": "https://www.cliclavoro.gov.it/news/trend-interviste/agricoltura-40-fondi-e-incentivi-per-lo-sviluppo-e-la-digitalizzazione-del?language_content_entity=it",
+      "source_name": "Cliclavoro",
+      "target": [
+        "impresa"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:52:21Z",
+      "source_excerpts": {
+        "deadline": "Per agevolare la crescita di questo settore, tra la fine del 2026 e il 2028 sono previste una serie di agevolazioni per incentivare la crescita non solo del settore agricolo in sé, ma anche i suoi diversi settori, come q"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: scadenza"
+    },
+    {
+      "id": "scr-17bf87f3ab5b",
+      "title": "FORUM FONDOPROFESSIONI",
+      "authority": "Fondoprofessioni",
+      "category": "altro",
+      "amount": "",
+      "deadline": "",
+      "summary": "Avviso pubblicato su Fondoprofessioni: apri la fonte per i dettagli.",
+      "requirements": [],
+      "required_documents": [
+        "Scarica il documento"
+      ],
+      "source_url": "https://www.fondoprofessioni.it/microlearning-e-microcredenziali/",
+      "source_name": "Fondoprofessioni",
+      "target": [
+        "impresa",
+        "artigiano"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:53:12Z",
+      "source_excerpts": {
+        "documents": "Scarica il documento"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
+    },
+    {
+      "id": "scr-32bd55e4f856",
+      "title": "Secondo avviso di pubblicazione dell’elenco degli incarichi vacanti di medico del ruolo unico di assistenza primaria per l’anno 2026",
+      "authority": "Regione Autonoma Friuli Venezia Giulia",
+      "category": "salute",
+      "amount": "",
+      "deadline": "",
+      "summary": "Secondo avviso di pubblicazione dell’elenco degli incarichi vacanti di medico del ruolo unico di assistenza primaria per l’anno 2026 Pubblicato sul BUR n. 44 del 4.11.2026 il Decreto che approva il secondo avviso per l’anno 2026, unitamente ai modelli di domanda. Vedi i dettagli.",
+      "requirements": [
+        "Sede operativa o residenza in Friuli Venezia Giulia"
+      ],
+      "required_documents": [
+        "Allegato 1 - Incarichi vacanti [formato .pdf]",
+        "Allegato 2 - Domanda di trasferimento [formato .pdf]",
+        "Allegato 3 - Domanda graduatoria [formato .pdf]",
+        "Allegato 4 - Domanda diploma [formato .pdf]"
+      ],
+      "source_url": "https://www.regione.fvg.it/rafvg/cms/RAFVG/MODULI/bandi_avvisi/BANDI/9160.html",
+      "source_name": "Regione Friuli Venezia Giulia",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-23T19:53:19Z",
+      "source_excerpts": {
+        "documents": "Allegato 1 - Incarichi vacanti [formato .pdf]"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-23T19:53:22Z",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
+    },
+    {
+      "id": "scr-5fba267abe7e",
+      "title": "Piemonte: contributi per iniziative di comunicazione e promo per manifestazioni ed eventi",
+      "authority": "Ministero del Lavoro e delle Politiche Sociali",
+      "category": "lavoro",
+      "amount": "",
+      "deadline": "24 novembre 2026",
+      "summary": "Piemonte: contributi per iniziative di comunicazione e promo per manifestazioni ed eventi I sostegni riguardano gli eventi di rilevanza locale, regionale, nazionale e internazionale Alessandria, Asti, Biella, Cuneo, Novara, Torino, Verbano-Cusio-Ossola, Vercelli",
+      "requirements": [],
+      "required_documents": [],
+      "source_url": "https://www.cliclavoro.gov.it/news/news-eventi/piemonte-contributi-per-iniziative-di-comunicazione-e-promo-per-manifestazioni-ed?language_content_entity=it",
+      "source_name": "Cliclavoro",
+      "target": [
+        "persona",
+        "impresa"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
       "detail_fetched_at": "2026-11-20T10:23:43Z",
       "source_excerpts": {
-        "requirements": "La misura si rivolge alle PMI che intendono tutelare i propri segni distintivi attraverso le procedure previste presso l’EUIPO, l’Ufficio dell’Unione europea per la proprietà intellettuale. In questo caso la dotazione am"
+        "deadline": "Le domande devono essere presentate tramite la piattaforma FINDOM , entro le ore 12:00 del 24 novembre 2026"
+      },
+      "miss_streak": 1,
+      "last_seen_at": "2026-11-20T10:26:03Z",
+      "status": "open",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: scadenza",
+      "discovered_at": "2026-11-20T10:27:05Z"
+    },
+    {
+      "id": "scr-d0ddd84fb591",
+      "title": "Contributo familiare caregiver - Anno 2026",
+      "authority": "Comune di Firenze",
+      "category": "altro",
+      "amount": "",
+      "deadline": "",
+      "summary": "Contributo familiare caregiver - Anno 2026 Avviso per l'assegnazione di contributi in favore di persone anziane assistite da familiari caregiver. Il contributo è destinato ad anziani in condizioni di non autosufficienza. Le domande possono essere presentate fino alle ore 12.00 di giovedì 3 dicembre 2026 Leggi sul sito tematico a proposito di Contributo familiare caregiver - Anno 2026",
+      "requirements": [],
+      "required_documents": [
+        "Avviso per l'assegnazione di contributi in favore di persone anziane assistite da familiari caregiver. Il contributo è destinato ad anziani in condizioni di non autosufficienza"
+      ],
+      "source_url": "https://sociale.comune.fi.it/node/266",
+      "source_name": "Comune di Firenze — Novità e avvisi",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-20T10:24:29Z",
+      "source_excerpts": {
+        "documents": "Avviso per l'assegnazione di contributi in favore di persone anziane assistite da familiari caregiver. Il contributo è destinato ad anziani in condizioni di non autosufficienza"
       },
       "miss_streak": 0,
       "last_seen_at": "2026-11-20T10:26:03Z",
-      "gate_reason": "nessun segnale di bando"
+      "status": "unknown",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti",
+      "discovered_at": "2026-11-20T10:27:05Z"
+    },
+    {
+      "id": "scr-c04b438e1cbb",
+      "title": "Orti Sociali Quartiere 4",
+      "authority": "Comune di Firenze",
+      "category": "altro",
+      "amount": "",
+      "deadline": "9 dicembre 2026",
+      "summary": "Avviso pubblicato su Comune di Firenze — Novità e avvisi: apri la fonte per i dettagli.",
+      "requirements": [
+        "Il Comune di Firenze concede, a titolo gratuito, appezzamenti di terreno di proprietà comunale ai cittadini residenti, anziani e non, per mantenere gli individui nel loro ambito sociale e favorire attività occupazionali "
+      ],
+      "required_documents": [],
+      "source_url": "https://sociale.comune.fi.it/node/265",
+      "source_name": "Comune di Firenze — Novità e avvisi",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-20T10:24:31Z",
+      "source_excerpts": {
+        "requirements": "Il Comune di Firenze concede, a titolo gratuito, appezzamenti di terreno di proprietà comunale ai cittadini residenti, anziani e non, per mantenere gli individui nel loro ambito sociale e favorire attività occupazionali "
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-20T10:26:03Z",
+      "status": "open",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: scadenza",
+      "discovered_at": "2026-11-20T10:27:05Z"
+    },
+    {
+      "id": "scr-56255d7110e3",
+      "title": "Detrazione canoni di locazione (bonus affitto giovani under 31)",
+      "authority": "Agenzia delle Entrate",
+      "category": "casa",
+      "amount": "",
+      "deadline": "",
+      "summary": "FAQ: Sono inquilino in un contratto di locazione di un immobile adibito ad abitazione principale, ho diritto alla detrazione? Cosa troverò nella mia dichiarazione precompilata? - Dichiarazione precompilata Info e assistenza",
+      "requirements": [
+        "nazionale"
+      ],
+      "required_documents": [],
+      "source_url": "https://infoprecompilata.agenziaentrate.gov.it/portale/w/faq-sono-inquilino-in-un-contratto-di-locazione-di-un-immobile-adibito-ad-abitazione-principale-ho-diritto-alla-detrazione-cosa-trovero-nella-mia-dich",
+      "source_name": "Agenzia delle Entrate — Bonus affitto giovani",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-20T10:25:47Z",
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-20T10:26:03Z",
+      "status": "unknown",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: nessuna scadenza né importo",
+      "discovered_at": "2026-11-20T10:27:05Z"
+    },
+    {
+      "id": "scr-2c1440c6882f",
+      "title": "Detrazione delle spese sanitarie",
+      "authority": "Agenzia delle Entrate",
+      "category": "salute",
+      "amount": "",
+      "deadline": "",
+      "summary": "Spese sanitarie - Dichiarazione precompilata Info e assistenza",
+      "requirements": [
+        "nazionale"
+      ],
+      "required_documents": [
+        "l'acquisto di farmaci presso farmacie e parafarmacie",
+        "certificazioni mediche",
+        "La data di emissione del documento",
+        "Il soggetto che ha emesso il documento di spesa"
+      ],
+      "source_url": "https://infoprecompilata.agenziaentrate.gov.it/portale/spese-sanitarie",
+      "source_name": "Agenzia delle Entrate — Detrazione spese sanitarie",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-20T10:25:58Z",
+      "source_excerpts": {
+        "documents": "l'acquisto di farmaci presso farmacie e parafarmacie"
+      },
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-20T10:26:03Z",
+      "status": "unknown",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti",
+      "discovered_at": "2026-11-20T10:27:05Z"
+    },
+    {
+      "id": "scr-817d412ce842",
+      "title": "Bonus sociale per luce, gas e acqua",
+      "authority": "ARERA",
+      "category": "energia",
+      "amount": "",
+      "deadline": "",
+      "summary": "Scopri le informazioni per accedere ai bonus sociali per i nuclei familiari in condizioni di disagio economico o fisico.",
+      "requirements": [
+        "nazionale"
+      ],
+      "required_documents": [],
+      "source_url": "https://www.arera.it/consumatori/bonus-sociale",
+      "source_name": "ARERA — Bonus sociale luce, gas e acqua",
+      "target": [
+        "persona"
+      ],
+      "eligibility": "unknown",
+      "eligibility_reason": "",
+      "is_new": true,
+      "detail_fetched_at": "2026-11-20T10:26:02Z",
+      "miss_streak": 0,
+      "last_seen_at": "2026-11-20T10:26:03Z",
+      "status": "unknown",
+      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: nessuna scadenza né importo",
+      "discovered_at": "2026-11-20T10:27:05Z"
     },
     {
       "id": "scr-3df33a7c0d4d",
@@ -2828,7 +2771,7 @@
       "source_excerpts": {
         "requirements": "Si comunica l’esaurimento delle risorse destinate ai contributi a fondo perduto di \"ON - Oltre Nuove imprese a tasso zero\". Per le domande presentate dal 1° luglio 2026 le agevolazioni verranno quindi concesse nella sola"
       },
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: requisiti"
     },
@@ -2857,7 +2800,7 @@
       "source_excerpts": {
         "requirements": "L’iniziativa, al fine di raggiungere in modo più ampio e consistente gli obiettivi prefissati, è attuata con partner istituzionali tra cui Unioncamere , Società italiana di management , Ufficio Italiano Brevetti e Marchi"
       },
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: requisiti"
     },
@@ -2886,7 +2829,7 @@
       "source_excerpts": {
         "documents": "“Economia circolare” è l’incentivo che sostiene la transizione delle attività economiche verso un modello di economia circolare e favorisce la riconversione produttiva per un uso più efficiente e sostenibile delle risors"
       },
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
     },
@@ -2909,7 +2852,7 @@
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: nessuna scadenza né importo"
     },
@@ -3049,7 +2992,7 @@
       "eligibility_reason": "",
       "is_new": true,
       "detail_fetched_at": "2026-11-20T10:24:47Z",
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: nessuna scadenza né importo"
     },
@@ -3079,7 +3022,7 @@
       "source_excerpts": {
         "documents": "Modulo di domanda [formato .doc]"
       },
-      "miss_streak": 0,
+      "miss_streak": 1,
       "last_seen_at": "2026-11-20T10:26:03Z",
       "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
     },
@@ -3111,41 +3054,6 @@
       "eligibility_reason": "",
       "is_new": true,
       "detail_fetched_at": "2026-11-20T10:24:57Z",
-      "source_excerpts": {
-        "documents": "SPID è il sistema di accesso che consente di utilizzare, con un'identità digitale unica"
-      },
-      "miss_streak": 0,
-      "last_seen_at": "2026-11-20T10:26:03Z",
-      "gate_reason": "parla di bandi ma senza scadenza/importo/requisiti: evidenze insufficienti: documenti"
-    },
-    {
-      "id": "scr-ce1568f52766",
-      "title": "Bonus nuovi nati - 2025",
-      "authority": "INPS",
-      "category": "altro",
-      "amount": "",
-      "deadline": "",
-      "summary": "Avviso pubblicato su INPS — Bonus e agevolazioni famiglie: apri la fonte per i dettagli.",
-      "requirements": [
-        "nazionale"
-      ],
-      "required_documents": [
-        "SPID è il sistema di accesso che consente di utilizzare, con un'identità digitale unica",
-        "Nota: si informa che non è consentito l'accesso mediante credenziali SPID, CIE, CNS o eIDAS intestate",
-        "Maggiori informazioni su SPID",
-        "Entra con SPID"
-      ],
-      "source_url": "https://servizi2.inps.it/servizi/HUBPNPInternet/prestazione/49",
-      "source_name": "INPS — Bonus e agevolazioni famiglie",
-      "target": [
-        "impresa",
-        "professionista",
-        "persona"
-      ],
-      "eligibility": "unknown",
-      "eligibility_reason": "",
-      "is_new": true,
-      "detail_fetched_at": "2026-11-20T10:25:03Z",
       "source_excerpts": {
         "documents": "SPID è il sistema di accesso che consente di utilizzare, con un'identità digitale unica"
       },
@@ -3499,53 +3407,43 @@
       "source_name": "Agenzia delle Entrate",
       "source_url": "https://www.agenziaentrate.gov.it/portale/aree-tematiche/casa",
       "reason": "comunicato («tutto quello che c'è da sapere»)"
-    },
-    {
-      "title": "Avviso pubblicazione progetto per la richiesta di concessione per derivare acqua mediante opere di presa da falda sotterranea in comune di Gorizia da parte dell",
-      "source_name": "Regione Friuli Venezia Giulia",
-      "source_url": "https://www.regione.fvg.it/rafvg/cms/RAFVG/MODULI/bandi_avvisi/BANDI/9148.html",
-      "reason": "atto amministrativo/gara («concessione per derivare»)"
     }
   ],
   "quality": {
-    "verified": 36,
-    "open": 15,
-    "unknown_deadline": 21,
-    "expired": 9,
-    "quarantine": 35,
-    "news": 2,
+    "verified": 58,
+    "open": 31,
+    "unknown_deadline": 27,
+    "expired": 7,
+    "quarantine": 43,
+    "news": 1,
     "fill": {
-      "deadline_pct": 41.7,
-      "amount_pct": 47.2,
-      "requirements_pct": 77.8,
-      "documents_pct": 58.3
+      "deadline_pct": 53.4,
+      "amount_pct": 72.4,
+      "requirements_pct": 94.8,
+      "documents_pct": 41.4
     },
     "by_source": {
       "INPS": 1,
-      "Comune di Genova": 1,
       "Invitalia": 2,
-      "Ministero del Lavoro": 1,
-      "Cliclavoro": 2,
-      "Lazio Innova": 3,
-      "Invitalia — Autoimpiego e nuove imprese": 3,
-      "Comune di Firenze — Novità e avvisi": 3,
-      "Regione Friuli Venezia Giulia": 1,
-      "INPS — Bonus bebè": 1,
       "INPS — Prestazioni e sussidi": 2,
+      "Agenzia delle Entrate — Agevolazioni casa": 1,
+      "Ministero del Lavoro": 1,
+      "Lazio Innova": 2,
+      "Invitalia — Autoimpiego e nuove imprese": 4,
+      "Regione Friuli Venezia Giulia": 5,
+      "Comune di Firenze — Novità e avvisi": 1,
+      "INPS — Bonus bebè": 1,
       "INPS — Bonus e agevolazioni famiglie": 1,
       "Comune di Milano — Agevolazioni": 3,
-      "Agenzia delle Entrate — Agevolazioni casa": 1,
       "INPS — Bonus psicologo": 1,
       "INPS — Contributo caregivers": 1,
-      "Agenzia delle Entrate — Bonus affitto giovani": 1,
       "Agenzia delle Entrate — Detrazioni figli": 1,
       "INPS — NASpI": 1,
       "INPS — Indennità di accompagnamento": 1,
       "INPS — Assegno ordinario di invalidità": 1,
-      "Agenzia delle Entrate — Detrazione spese sanitarie": 1,
-      "ARERA — Bonus sociale luce, gas e acqua": 1,
       "Regione Toscana — Contributi famiglie": 1,
-      "Regione Liguria": 1
+      "Regione Liguria": 1,
+      "MIMIT — Incentivi Italia": 26
     }
   }
 }
