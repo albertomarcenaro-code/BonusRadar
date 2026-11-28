@@ -121,7 +121,10 @@ alter table public.bonuses
   add column if not exists gate_status text,
   add column if not exists gate_reason text,
   add column if not exists detail_fetched_at timestamptz,
-  add column if not exists source_excerpts jsonb not null default '{}'::jsonb;
+  add column if not exists source_excerpts jsonb not null default '{}'::jsonb,
+  -- Aggiunta da supabase_catalog_stats.sql: qui solo per rendere la vista
+  -- qui sotto valida qualunque sia l'ordine di esecuzione dei due file.
+  add column if not exists archived_at timestamptz;
 
 do $$
 begin
@@ -168,15 +171,45 @@ update public.bonuses
 -- ------------------------------------------------------------
 -- 6) Vista del solo catalogo verificato (per query e controlli)
 -- ------------------------------------------------------------
-create or replace view public.verified_bonuses as
-  select *
+-- L'opzione sta nella CREATE: `create or replace view` azzera le opzioni
+-- della vista, quindi un ALTER separato si perderebbe a ogni ridescrizione.
+-- La vista deve rispettare i permessi e le RLS di chi interroga, non del
+-- creatore (Supabase segnala le viste SECURITY DEFINER come problema).
+--
+-- Colonne elencate una per una (niente `select *`): lo schema di `bonuses`
+-- può cambiare senza che la vista si rompa o esponga campi nuovi per caso.
+-- La vista si ricrea da zero perché `create or replace view` non consente di
+-- riordinare le colonne di una vista già esistente.
+drop view if exists public.verified_bonuses;
+
+create view public.verified_bonuses
+with (security_invoker = true) as
+  select id,
+         title,
+         norm_title,
+         authority,
+         category,
+         amount,
+         deadline,
+         summary,
+         requirements,
+         required_documents,
+         source_url,
+         source_name,
+         target,
+         eligibility,
+         eligibility_reason,
+         is_new,
+         created_at,
+         is_active,
+         archived_at,
+         gate_status,
+         gate_reason,
+         detail_fetched_at,
+         source_excerpts
     from public.bonuses
    where gate_status = 'bando'
      and is_active is true;
-
--- La vista deve rispettare i permessi e le RLS di chi interroga, non del
--- creatore (Supabase segnala le viste SECURITY DEFINER come problema).
-alter view public.verified_bonuses set (security_invoker = true);
 
 commit;
 
@@ -184,6 +217,13 @@ commit;
 -- Fix mirato per un database che ha già eseguito la migrazione
 -- (risolve l'avviso "view is defined with the SECURITY DEFINER property"):
 --   alter view public.verified_bonuses set (security_invoker = true);
+--
+-- Verifica: la vista deve risultare security_invoker e non più definer
+--   select c.reloptions
+--     from pg_class c
+--     join pg_namespace n on n.oid = c.relnamespace
+--    where n.nspname = 'public' and c.relname = 'verified_bonuses';
+--   -- atteso: {security_invoker=true}
 -- ============================================================
 
 -- ============================================================
