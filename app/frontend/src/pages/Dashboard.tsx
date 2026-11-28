@@ -13,17 +13,19 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { MatchBadge } from "@/components/match";
 import { calculateBonusMatch } from "@/lib/matching";
-import { useBonuses, useDashboard, useProfile, useScanStatus } from "@/lib/queries";
+import { useBonuses, useDashboard, useScanStatus } from "@/lib/queries";
+import { useAuth } from "@/lib/authStore";
 import { kindFromTarget } from "@/lib/userType";
 import { fmtDate, fmtDateTime } from "@/lib/format";
-import type { Bonus, Profile as UserProfile } from "@/lib/types";
+import type { Bonus, UserProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export default function Dashboard() {
   const { data: d } = useDashboard();
   const { data: scan } = useScanStatus();
   const { data: bonuses } = useBonuses(false);
-  const { data: profile } = useProfile();
+  // Profilo e utente arrivano dal Google Drive dell'utente (nessun dato sul server).
+  const { profile, user } = useAuth();
   // Imprese e privati vedono la stessa pagina con contenuti e link diversi.
   const isBusiness = kindFromTarget(profile?.type) === "impresa";
 
@@ -90,7 +92,9 @@ export default function Dashboard() {
         </div>
         <div className="relative max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-            {d?.profile_name ? `Buongiorno, ${d.profile_name.split(" ")[0]}` : "Benvenuto in BonusRadar"}
+            {profile?.full_name || user?.name
+              ? `Buongiorno, ${(profile?.full_name || user?.name || "").split(" ")[0]}`
+              : "Benvenuto in BonusRadar"}
           </p>
           <h1 className="mt-3 font-display text-4xl font-bold leading-[1.05] text-ink sm:text-5xl" data-testid="dashboard-title">
             <span className="text-gradient">
@@ -103,7 +107,7 @@ export default function Dashboard() {
               : "Confrontiamo ogni settimana i requisiti dei bandi con il tuo profilo: qui trovi i bonus più compatibili, i preferiti e le scadenze imminenti."}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-4">
-            {d && !d.has_profile ? (
+            {!profile ? (
               <Link to="/profile" className={buttonVariants({ size: "lg" })} data-testid="cta-start-questionnaire">
                 <UserCheck className="size-4" /> Completa il tuo profilo
               </Link>

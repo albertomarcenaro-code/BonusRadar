@@ -10,7 +10,8 @@ import { calculateBonusMatch, normalizeTarget } from "@/lib/matching";
 import { kindFromTarget } from "@/lib/userType";
 import type { MatchStatus } from "@/lib/matching";
 import { searchLocalBonuses } from "@/lib/webSearch";
-import { useBonuses, useDashboard, useDiscarded, useDocuments, useFavorites, useGenerateDocs, useProfile, useScanStatus, useScraperCatalog, useToggleDiscarded, useToggleFavorite, useWebSearch } from "@/lib/queries";
+import { useBonuses, useDashboard, useDiscarded, useDocuments, useFavorites, useGenerateDocs, useScanStatus, useScraperCatalog, useToggleDiscarded, useToggleFavorite, useWebSearch } from "@/lib/queries";
+import { useAuth } from "@/lib/authStore";
 import { CATEGORY_LABEL, fmtDateTime } from "@/lib/format";
 import type { Bonus, BonusTarget, Profile as UserProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -75,7 +76,8 @@ export default function BonusCatalog() {
   const { data: docs } = useDocuments();
   const { data: favorites } = useFavorites();
   const { data: discarded } = useDiscarded();
-  const { data: profile } = useProfile();
+  // Profilo dal Google Drive dell'utente: il matching e il filtro pubblico lo usano.
+  const { profile } = useAuth();
   const favSet = useMemo(() => new Set(favorites ?? []), [favorites]);
   const discSet = useMemo(() => new Set(discarded ?? []), [discarded]);
   const [filter, setFilter] = useState<"all" | MatchStatus>("all");

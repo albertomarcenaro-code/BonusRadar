@@ -1,29 +1,64 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, LogIn, Radar, ShieldCheck, UserPlus } from "lucide-react";
+import { ArrowRight, Loader2, Radar, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useAuthActions } from "@/lib/queries";
-import { isSupabaseConfigured } from "@/lib/queries";
+import { useAuth } from "@/lib/authStore";
 
 /** Fallback: destinazione dopo il login quando manca il parametro ?returnTo. */
 export const AUTH_FALLBACK = "/dashboard";
 
+/** Marchio Google in SVG: nessuna dipendenza né richiesta esterna. */
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden className="size-4 shrink-0">
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59A14.5 14.5 0 0 1 9.77 24c0-1.6.27-3.14.76-4.59l-7.97-6.19A23.94 23.94 0 0 0 0 24c0 3.88.93 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
+  );
+}
+
 export default function Auth() {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const { signIn, signUp } = useAuthActions();
+  const { signIn, token, profile, isLoading } = useAuth();
+  const [pending, setPending] = useState(false);
   const nav = useNavigate();
   const [params] = useSearchParams();
 
-  const go = () => nav(params.get("returnTo") || AUTH_FALLBACK, { replace: true });
+  const returnTo = params.get("returnTo") || AUTH_FALLBACK;
+  // Senza client ID configurato il pulsante non può aprire il popup: in quel
+  // caso resta l'ingresso in modalità demo (dati solo in questo browser).
+  const googleConfigured = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (mode === "signin") signIn.mutate({ email, password }, { onSuccess: go });
-    else signUp.mutate({ email, password }, { onSuccess: go });
+  // Accesso completato: primo accesso (profilo ancora assente su Drive) → /profile,
+  // altrimenti si prosegue verso la destinazione richiesta.
+  useEffect(() => {
+    if (!token || isLoading) return;
+    nav(profile ? returnTo : "/profile", { replace: true });
+  }, [token, profile, isLoading, nav, returnTo]);
+
+  const handleSignIn = async () => {
+    setPending(true);
+    try {
+      await signIn();
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : "Accesso con Google non riuscito.");
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -38,81 +73,62 @@ export default function Auth() {
         </Link>
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
-          <p className="eyebrow">
-            {mode === "signin" ? "Bentornato" : "Crea il tuo account"}
-          </p>
+          <p className="eyebrow">Bentornato</p>
           <h1 className="mt-2 font-heading text-3xl font-bold text-ink sm:text-4xl" data-testid="auth-title">
-            {mode === "signin" ? "Accedi alla tua radar" : "Registrati in 30 secondi"}
+            Accedi alla tua radar
           </h1>
           <p className="mt-2 text-sm text-muted">
-            {mode === "signin"
-              ? "Ritrova preferiti, pratiche pronte e scadenze monitorate."
-              : "Profila la tua famiglia, scopri i bonus compatibili e prepara le domande."}
+            Il tuo profilo — ISEE, nucleo familiare, residenza — vive nel tuo Google Drive: non viene mai copiato sui
+            nostri server.
           </p>
 
-          <form onSubmit={submit} className="mt-8 flex flex-col gap-4" data-testid="auth-form">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder="mario.rossi@email.it"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-11"
-                data-testid="auth-email"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                minLength={6}
-                autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                placeholder="minimo 6 caratteri"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="h-11"
-                data-testid="auth-password"
-              />
-            </div>
-            <Button type="submit" size="lg" disabled={signIn.isPending || signUp.isPending} data-testid="auth-submit">
-              {mode === "signin" ? (
-                <>
-                  <LogIn className="size-4" /> {signIn.isPending ? "Accesso…" : "Accedi"}
-                </>
-              ) : (
-                <>
-                  <UserPlus className="size-4" /> {signUp.isPending ? "Creazione…" : "Crea account"}
-                </>
-              )}
+          <div className="mt-8 flex flex-col gap-4" data-testid="auth-form">
+            <Button
+              type="button"
+              size="lg"
+              onClick={handleSignIn}
+              disabled={pending || isLoading}
+              className="h-12 gap-3 bg-white text-[#1f1f1f] hover:bg-white/90"
+              data-testid="auth-google"
+            >
+              {pending ? <Loader2 className="size-4 animate-spin" /> : <GoogleMark />}
+              {pending ? "Accesso in corso…" : "Accedi con Google"}
             </Button>
-            {!isSupabaseConfigured && (
-              <Button type="button" variant="outline" size="lg" onClick={go} data-testid="auth-demo-entry">
-                Entra in modalità demo
-              </Button>
+
+            <p className="flex items-start gap-2 text-xs text-muted">
+              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent" />
+              <span>
+                Chiediamo solo l'accesso ai file che BonusRadar crea nella sua cartella privata (<code>appDataFolder</code>
+                ): il resto del tuo Drive non è visibile all'app.
+              </span>
+            </p>
+
+            {!googleConfigured && (
+              <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.07] p-3 text-xs text-amber-200">
+                Accesso con Google non ancora configurato in questo ambiente.
+                <Button type="button" variant="outline" size="lg" className="mt-3 w-full" onClick={() => nav(returnTo)} data-testid="auth-demo-entry">
+                  Entra in modalità demo
+                </Button>
+              </div>
             )}
-          </form>
+          </div>
 
           <p className="mt-6 text-sm text-muted" data-testid="auth-switch">
-            {mode === "signin" ? "Non hai un account?" : "Hai già un account?"}{" "}
-            <button
-              type="button"
-              onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
+            Puoi revocare l'accesso in qualsiasi momento da{" "}
+            <a
+              href="https://myaccount.google.com/permissions"
+              target="_blank"
+              rel="noreferrer noopener"
               className="font-semibold text-accent hover:underline"
-              data-testid="auth-toggle-mode"
             >
-              {mode === "signin" ? "Registrati" : "Accedi"}
-            </button>
+              Sicurezza account Google
+            </a>
+            .
           </p>
         </div>
 
         <p className="flex items-center gap-2 text-xs text-dim">
-          <ShieldCheck className="size-3.5" /> I tuoi dati restano nel tuo profilo protetto. Nessuna condivisione con terze parti.
+          <ShieldCheck className="size-3.5" /> Profilo nel tuo Drive, catalogo pubblico in sola lettura.
         </p>
       </div>
 

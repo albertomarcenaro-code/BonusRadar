@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +10,7 @@ import {
   FolderOpen,
   Home,
   Landmark,
+  Loader2,
   Lock,
   Paperclip,
   Plus,
@@ -29,13 +31,12 @@ import {
   useDocuments,
   useDownloadDoc,
   useOpenAttachment,
-  useProfile,
-  useSaveProfile,
   useUpdateDocStatus,
   useUploadAttachment,
 } from "@/lib/queries";
+import { useAuth } from "@/lib/authStore";
 import { CATEGORY_LABEL, DOC_STATUS_LABEL, EMPLOYMENT_LABEL, fmtDate, fmtDateTime } from "@/lib/format";
-import type { BonusTarget, FamilyMember, Profile, ProfileIn } from "@/lib/types";
+import type { BonusTarget, FamilyMember, ProfileIn, UserProfile } from "@/lib/types";
 import { clearPendingKind, getPendingKind, kindFromTarget, setPendingKind, type UserKind } from "@/lib/userType";
 import { cn } from "@/lib/utils";
 
@@ -112,24 +113,37 @@ const SECTIONS = [
 ] as const;
 
 export default function Profile() {
-  const { data, isLoading } = useProfile();
+  // Il profilo vive nel Drive dell'utente: qui si legge solo dallo stato di accesso.
+  const { profile, isLoading } = useAuth();
   if (isLoading) return <div className="h-96 animate-pulse rounded-2xl bg-white/[0.05]" />;
-  return <ProfileForm key={data?.updated_at ?? "new"} initial={data ?? null} />;
+  return <ProfileForm key={profile?.updated_at ?? "new"} initial={profile} />;
 }
 
-function ProfileForm({ initial }: { initial: Profile | null }) {
+function ProfileForm({ initial }: { initial: UserProfile | null }) {
   // Profilo nuovo: parte dal pubblico scelto nella landing ("Sono un'impresa").
   const [form, setForm] = useState<ProfileIn>(() => {
     if (initial) return { ...EMPTY, ...initial };
     return { ...EMPTY, type: getPendingKind() ?? EMPTY.type };
   });
   const [section, setSection] = useState(0);
-  const save = useSaveProfile();
+  const { updateProfile } = useAuth();
+  const [saving, setSaving] = useState(false);
 
-  // La scelta di ingresso ha fatto il suo lavoro una volta salvato il profilo.
-  useEffect(() => {
-    if (save.isSuccess) clearPendingKind();
-  }, [save.isSuccess]);
+  // Salvataggio nel Google Drive dell'utente: nessun dato personale sul server.
+  const saveNow = async () => {
+    if (!form.full_name.trim()) return;
+    setSaving(true);
+    try {
+      await updateProfile({ ...form, updated_at: new Date().toISOString() });
+      // La scelta di ingresso ha fatto il suo lavoro una volta salvato il profilo.
+      clearPendingKind();
+      toast.success("Profilo salvato nel tuo Google Drive.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Salvataggio non riuscito.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const kind: UserKind = kindFromTarget(form.type) ?? "persona";
   const isBusiness = kind === "impresa";
@@ -189,12 +203,18 @@ function ProfileForm({ initial }: { initial: Profile | null }) {
           </div>
         </div>
         <Button
-          onClick={() => save.mutate(form)}
-          disabled={save.isPending || !form.full_name.trim()}
+          onClick={() => void saveNow()}
+          disabled={saving || !form.full_name.trim()}
           className="h-11 px-6"
           data-testid="btn-save-profile"
         >
-          {save.isPending ? "Salvataggio…" : "Salva profilo"}
+          {saving ? (
+            <>
+              <Loader2 className="size-4 animate-spin" /> Salvataggio…
+            </>
+          ) : (
+            "Salva profilo"
+          )}
         </Button>
       </div>
 
@@ -496,13 +516,13 @@ function ProfileForm({ initial }: { initial: Profile | null }) {
           <Button
             onClick={() => {
               // "Avanti" salva la sezione corrente prima di passare alla successiva.
-              if (form.full_name.trim()) save.mutate(form);
+              if (form.full_name.trim()) void saveNow();
               setSection((s) => Math.min(SECTIONS.length - 1, s + 1));
             }}
             className="h-11 px-6"
             data-testid="btn-next-section"
           >
-            {!form.full_name.trim() ? "Avanti" : save.isPending ? "Salvataggio…" : "Salva e avanti"}{" "}
+            {!form.full_name.trim() ? "Avanti" : saving ? "Salvataggio…" : "Salva e avanti"}{" "}
             <ArrowRight className="size-4" />
           </Button>
         ) : (

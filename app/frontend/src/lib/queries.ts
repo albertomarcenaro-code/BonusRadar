@@ -2,7 +2,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  auth,
   DataError,
   deleteAttachment,
   deleteDocument,
@@ -12,23 +11,21 @@ import {
   getAttachmentUrl,
   getDashboard,
   getFileUrl,
-  getProfile,
   listAttachments,
   listBonuses,
   listDiscarded,
   listDocuments,
   listFavorites,
   listSources,
-  recordQuestionnaire,
-  saveProfile as apiSaveProfile,
   scan,
   toggleDiscarded,
   toggleFavorite,
   updateDocumentStatus,
   uploadAttachment,
 } from "@/lib/api";
-import type { Bonus, DocStatus, ProfileIn } from "@/lib/types";
+import type { Bonus, DocStatus } from "@/lib/types";
 import type { UserAttachment } from "@/lib/api";
+import { useAuth } from "@/lib/authStore";
 import type { WebScanResult } from "@/lib/webSearch";
 import { scanCatalog } from "@/lib/webSearch";
 
@@ -42,9 +39,6 @@ export function errMsg(e: unknown): string {
 
 export const useDashboard = () =>
   useQuery({ queryKey: ["dashboard"], queryFn: getDashboard, retry: false });
-
-export const useProfile = () =>
-  useQuery({ queryKey: ["profile"], queryFn: getProfile, retry: false });
 
 export const useSources = () =>
   useQuery({ queryKey: ["sources"], queryFn: listSources, retry: false });
@@ -125,7 +119,8 @@ export function useToggleDiscarded() {
  */
 export function useWebSearch() {
   const { data: bonuses } = useBonuses(false);
-  const { data: profile } = useProfile();
+  // Contesto della scansione: il profilo vive nel Drive dell'utente.
+  const { profile } = useAuth();
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState<WebScanResult | null>(null);
   const [lastQuery, setLastQuery] = useState("");
@@ -181,10 +176,6 @@ export const useScanStatus = () =>
 export const useAttachments = () =>
   useQuery({ queryKey: ["attachments"], queryFn: listAttachments, retry: false });
 
-/** Utente corrente (Supabase Auth o demo). */
-export const useAuthUser = () =>
-  useQuery({ queryKey: ["auth-user"], queryFn: () => auth.getUser(), staleTime: 60_000 });
-
 export function useUploadAttachment() {
   const inv = useInvalidateAll();
   return useMutation({
@@ -224,51 +215,9 @@ export function useOpenAttachment() {
 export function useInvalidateAll() {
   const qc = useQueryClient();
   return () => {
-    for (const k of ["dashboard", "scan", "bonus", "sources", "documents", "profile", "favorites", "discarded", "attachments", "scraper-catalog", "catalog-stats", "auth-user"]) {
+    for (const k of ["dashboard", "scan", "bonus", "sources", "documents", "favorites", "discarded", "attachments", "scraper-catalog", "catalog-stats"]) {
       qc.invalidateQueries({ queryKey: [k] });
     }
-  };
-}
-
-export function useSaveProfile() {
-  const inv = useInvalidateAll();
-  return useMutation({
-    mutationFn: async (p: ProfileIn) => {
-      const saved = await apiSaveProfile(p);
-      // Audit delle risposte: non blocca il salvataggio del profilo se fallisce.
-      try {
-        await recordQuestionnaire(p);
-      } catch {
-        // best-effort
-      }
-      return saved;
-    },
-    onSuccess: () => {
-      toast.success("Profilo salvato.");
-      inv();
-    },
-    onError: (e) => toast.error(errMsg(e)),
-  });
-}
-
-export function useAuthActions() {
-  const inv = useInvalidateAll();
-  return {
-    signIn: useMutation({
-      mutationFn: ({ email, password }: { email: string; password: string }) => auth.signIn(email, password),
-      onSuccess: () => inv(),
-      onError: (e) => toast.error(errMsg(e)),
-    }),
-    signUp: useMutation({
-      mutationFn: ({ email, password }: { email: string; password: string }) => auth.signUp(email, password),
-      onSuccess: () => inv(),
-      onError: (e) => toast.error(errMsg(e)),
-    }),
-    signOut: useMutation({
-      mutationFn: () => auth.signOut(),
-      onSuccess: () => inv(),
-      onError: (e) => toast.error(errMsg(e)),
-    }),
   };
 }
 

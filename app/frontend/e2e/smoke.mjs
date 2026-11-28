@@ -36,6 +36,34 @@ const SESSION = {
   user: USER,
 };
 
+const GOOGLE_USER = { name: "E2E Utente", email: "e2e@bonusradar.test", picture: "" };
+
+/** Profilo che il finto Drive restituisce (forma di types.Profile). */
+const DRIVE_PROFILE = {
+  full_name: "E2E Utente",
+  fiscal_code: "",
+  birth_date: "",
+  birth_place: "",
+  gender: "",
+  address: "",
+  city: "Genova",
+  province: "GE",
+  region: "Liguria",
+  postal_code: "",
+  phone: "",
+  email: "e2e@bonusradar.test",
+  iban: "",
+  employment_status: "",
+  type: "persona",
+  annual_income: null,
+  isee_value: null,
+  housing: "",
+  family_members: [],
+  interests: [],
+  notes: "",
+  updated_at: new Date().toISOString(),
+};
+
 const pageErrors = [];
 const consoleErrors = [];
 let passed = 0;
@@ -89,11 +117,29 @@ async function supabaseMock(route) {
   return route.fulfill({ status: 404, headers, body: "{}" });
 }
 
+/**
+ * Finto Google: userinfo, elenco file in appDataFolder, contenuto del profilo
+ * e upload. L'accesso vero (popup OAuth) richiede un account reale, quindi il
+ * test inietta la sessione e simula le API Drive, come già fa per Supabase.
+ */
+async function googleMock(route) {
+  const url = route.request().url();
+  const headers = { ...CORS(route.request()), "content-type": "application/json" };
+  const json = (body, status = 200) => route.fulfill({ status, headers, body: JSON.stringify(body) });
+
+  if (url.includes("/oauth2/v3/userinfo")) return json(GOOGLE_USER);
+  if (url.includes("/upload/drive/v3/files")) return json({ id: "e2e-profile" });
+  if (url.includes("alt=media")) return json(DRIVE_PROFILE);
+  if (url.includes("/drive/v3/files")) return json({ files: [{ id: "e2e-profile", name: "bonusradar-profile.json" }] });
+  return route.fulfill({ status: 404, headers, body: "{}" });
+}
+
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await context.route("**/auth/v1/**", supabaseMock);
 await context.route("**/rest/v1/**", supabaseMock);
 await context.route("**/storage/v1/**", supabaseMock);
+await context.route("**/www.googleapis.com/**", googleMock);
 
 const page = await context.newPage();
 page.on("pageerror", (err) => pageErrors.push(String(err)));
@@ -115,12 +161,20 @@ try {
   // Predicate invece di glob: /auth arriva con ?returnTo=…
   await page.waitForURL((u) => u.pathname === "/auth", { timeout: 15000 });
   await page.getByTestId("auth-title").waitFor({ state: "visible" });
-  await page.getByTestId("auth-email").fill("e2e@bonusradar.test");
-  await page.getByTestId("auth-password").fill("password-e2e-1");
-  await page.getByTestId("auth-submit").click();
-  await page.waitForURL((u) => u.pathname === "/dashboard", { timeout: 20000 });
+  check("pagina di accesso con pulsante Google", (await page.getByTestId("auth-google").count()) > 0);
+
+  // Il popup Google non è automatizzabile senza un account reale: si inietta
+  // la sessione (token + utente) e si lascia che il profilo arrivi dal finto Drive.
+  await page.evaluate((u) => {
+    sessionStorage.setItem("br_session", JSON.stringify({ token: "e2e-google-token", user: u }));
+  }, GOOGLE_USER);
+  await page.goto(`${BASE_URL}/dashboard`, { waitUntil: "domcontentloaded" });
   await page.getByTestId("dashboard-title").waitFor({ state: "visible", timeout: 20000 });
-  check("login → /dashboard con dashboard renderizzata", page.url().endsWith("/dashboard"));
+  check("sessione Drive → /dashboard con dashboard renderizzata", page.url().endsWith("/dashboard"));
+  check(
+    "profilo letto dal Drive (niente banner 'completa il profilo')",
+    (await page.getByTestId("dashboard-no-profile-banner").count()) === 0,
+  );
 
   console.log("\n3. Pagine lazy (chunk separati)");
   await page.getByTestId("nav-bonus").click();
@@ -157,6 +211,7 @@ try {
   await page.getByTestId("user-menu-signout").click();
   await page.waitForURL((u) => u.pathname === "/", { timeout: 15000 });
   check("logout → landing", page.url().replace(/\/$/, "") === BASE_URL, page.url());
+  check("token Google rimosso dalla sessione", (await page.evaluate(() => sessionStorage.getItem("br_session"))) === null);
 } catch (err) {
   failed += 1;
   console.log(`  ✗ eccezione: ${err.message}`);

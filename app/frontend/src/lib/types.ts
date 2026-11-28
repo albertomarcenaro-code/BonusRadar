@@ -42,6 +42,12 @@ export interface Profile extends ProfileIn {
   updated_at: string;
 }
 
+/**
+ * Profilo utente come viene salvato: oggi un file JSON nella cartella
+ * privata `appDataFolder` del Drive dell'utente.
+ */
+export type UserProfile = Profile;
+
 export interface SourceIn {
   name: string;
   url: string;
