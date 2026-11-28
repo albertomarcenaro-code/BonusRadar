@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -36,6 +36,7 @@ import {
 } from "@/lib/queries";
 import { CATEGORY_LABEL, DOC_STATUS_LABEL, EMPLOYMENT_LABEL, fmtDate, fmtDateTime } from "@/lib/format";
 import type { BonusTarget, FamilyMember, Profile, ProfileIn } from "@/lib/types";
+import { clearPendingKind, getPendingKind, kindFromTarget, setPendingKind, type UserKind } from "@/lib/userType";
 import { cn } from "@/lib/utils";
 
 const EMPTY: ProfileIn = {
@@ -117,9 +118,21 @@ export default function Profile() {
 }
 
 function ProfileForm({ initial }: { initial: Profile | null }) {
-  const [form, setForm] = useState<ProfileIn>(() => (initial ? { ...EMPTY, ...initial } : EMPTY));
+  // Profilo nuovo: parte dal pubblico scelto nella landing ("Sono un'impresa").
+  const [form, setForm] = useState<ProfileIn>(() => {
+    if (initial) return { ...EMPTY, ...initial };
+    return { ...EMPTY, type: getPendingKind() ?? EMPTY.type };
+  });
   const [section, setSection] = useState(0);
   const save = useSaveProfile();
+
+  // La scelta di ingresso ha fatto il suo lavoro una volta salvato il profilo.
+  useEffect(() => {
+    if (save.isSuccess) clearPendingKind();
+  }, [save.isSuccess]);
+
+  const kind: UserKind = kindFromTarget(form.type) ?? "persona";
+  const isBusiness = kind === "impresa";
 
   const set = <K extends keyof ProfileIn>(k: K, v: ProfileIn[K]) => setForm((f) => ({ ...f, [k]: v }));
   const setMember = (i: number, patch: Partial<FamilyMember>) =>
@@ -155,6 +168,25 @@ function ProfileForm({ initial }: { initial: Profile | null }) {
             Questi dati servono a valutare la compatibilità con i bonus e a precompilare le domande. Restano nel tuo
             profilo protetto.
           </p>
+          <div className="mt-4 inline-flex rounded-lg bg-white/[0.05] p-1" data-testid="profile-kind-switch">
+            {(["persona", "impresa"] as UserKind[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => {
+                  set("type", k);
+                  setPendingKind(k);
+                }}
+                className={cn(
+                  "min-h-9 rounded-md px-3 text-sm transition-colors duration-150",
+                  kind === k ? "bg-white/[0.1] font-semibold text-ink shadow-xs" : "text-muted hover:text-ink",
+                )}
+                data-testid={`profile-kind-${k}`}
+              >
+                {k === "persona" ? "Sono un cittadino" : "Sono un'impresa"}
+              </button>
+            ))}
+          </div>
         </div>
         <Button
           onClick={() => save.mutate(form)}
@@ -190,14 +222,14 @@ function ProfileForm({ initial }: { initial: Profile | null }) {
       {/* Sezione 1: Anagrafica e residenza */}
       {section === 0 && (
         <section className="panel rounded-2xl p-5 sm:p-8" data-testid="profile-section-anagrafica">
-          <h2 className="mb-6 text-xl font-bold">1 · Anagrafica e Residenza</h2>
+          <h2 className="mb-6 text-xl font-bold">{isBusiness ? "1 · Anagrafica e Sede" : "1 · Anagrafica e Residenza"}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {field("full_name", "Nome e cognome *", { required: true, placeholder: "Mario Rossi" })}
             {field("fiscal_code", "Codice fiscale", { placeholder: "RSSMRA80A01H501U", className: " h-11 font-mono uppercase" })}
             {field("birth_date", "Data di nascita", { type: "date" })}
             {field("birth_place", "Luogo di nascita")}
-            {field("address", "Indirizzo di residenza", { placeholder: "Via Roma 1" })}
-            {field("city", "Comune", { placeholder: "Genova" })}
+            {field("address", isBusiness ? "Sede legale (indirizzo)" : "Indirizzo di residenza", { placeholder: "Via Roma 1" })}
+            {field("city", isBusiness ? "Comune sede" : "Comune", { placeholder: "Genova" })}
             {field("province", "Provincia", { placeholder: "GE" })}
             {field("region", "Regione", { placeholder: "Liguria" })}
             {field("postal_code", "CAP")}
@@ -320,7 +352,9 @@ function ProfileForm({ initial }: { initial: Profile | null }) {
       {/* Sezione 3: ISEE e lavoro */}
       {section === 2 && (
         <section className="panel rounded-2xl p-5 sm:p-8" data-testid="profile-section-economia">
-          <h2 className="mb-6 text-xl font-bold">3 · Parametri Economici (ISEE e Lavoro)</h2>
+          <h2 className="mb-6 text-xl font-bold">
+            {isBusiness ? "3 · Dati economici dell'attività" : "3 · Parametri Economici (ISEE e Lavoro)"}
+          </h2>
           <div className="mb-4 flex flex-col gap-1.5">
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted">Soggetto richiedente</Label>
             <Select value={form.type ?? "persona"} onValueChange={(v: string) => set("type", v as BonusTarget)}>
@@ -341,7 +375,7 @@ function ProfileForm({ initial }: { initial: Profile | null }) {
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            {field("isee_value", "Valore ISEE (€)", {
+            {field("isee_value", isBusiness ? "Valore ISEE (se richiesto)" : "Valore ISEE (€)", {
               type: "number",
               min: 0,
               step: "0.01",
@@ -349,7 +383,7 @@ function ProfileForm({ initial }: { initial: Profile | null }) {
               onChange: (e) => set("isee_value", num(e.target.value)),
               placeholder: "es. 18500",
             })}
-            {field("annual_income", "Reddito annuo lordo (€)", {
+            {field("annual_income", isBusiness ? "Fatturato annuo (€)" : "Reddito annuo lordo (€)", {
               type: "number",
               min: 0,
               value: form.annual_income ?? "",

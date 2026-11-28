@@ -14,6 +14,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { MatchBadge } from "@/components/match";
 import { calculateBonusMatch } from "@/lib/matching";
 import { useBonuses, useDashboard, useProfile, useScanStatus } from "@/lib/queries";
+import { kindFromTarget } from "@/lib/userType";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { Bonus, Profile as UserProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ export default function Dashboard() {
   const { data: scan } = useScanStatus();
   const { data: bonuses } = useBonuses(false);
   const { data: profile } = useProfile();
+  // Imprese e privati vedono la stessa pagina con contenuti e link diversi.
+  const isBusiness = kindFromTarget(profile?.type) === "impresa";
 
   /** Matching profilo ↔ catalogo, calcolato una sola volta. */
   const matches = useMemo(() => {
@@ -90,11 +93,14 @@ export default function Dashboard() {
             {d?.profile_name ? `Buongiorno, ${d.profile_name.split(" ")[0]}` : "Benvenuto in BonusRadar"}
           </p>
           <h1 className="mt-3 font-display text-4xl font-bold leading-[1.05] text-ink sm:text-5xl" data-testid="dashboard-title">
-            <span className="text-gradient">Pratiche, preferiti, scadenze.</span>
+            <span className="text-gradient">
+              {isBusiness ? "Incentivi, contributi, scadenze." : "Pratiche, preferiti, scadenze."}
+            </span>
           </h1>
           <p className="mt-4 text-muted">
-            Confrontiamo ogni settimana i requisiti dei bandi con il tuo profilo: qui trovi i bonus più compatibili, i
-            preferiti e le scadenze imminenti.
+            {isBusiness
+              ? "Confrontiamo ogni settimana i bandi per imprese con i dati della tua attività: qui trovi gli incentivi più compatibili, i preferiti e le scadenze imminenti."
+              : "Confrontiamo ogni settimana i requisiti dei bandi con il tuo profilo: qui trovi i bonus più compatibili, i preferiti e le scadenze imminenti."}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-4">
             {d && !d.has_profile ? (
@@ -195,8 +201,9 @@ export default function Dashboard() {
         <section className="mt-6" data-testid="dashboard-no-profile-banner">
           <div className="rounded-2xl border border-signal/30 bg-signal/10 p-4 sm:flex sm:items-center sm:justify-between">
             <p className="text-sm text-signal">
-              Completa il tuo profilo per verificare se hai diritto ai bonus del catalogo: ISEE, residenza e nucleo
-              familiare.
+              {isBusiness
+                ? "Completa il profilo dell'attività per verificare quali incentivi ti spettano: sede, settore e fatturato."
+                : "Completa il tuo profilo per verificare se hai diritto ai bonus del catalogo: ISEE, residenza e nucleo familiare."}
             </p>
             <Link to="/profile" className="mt-3 block shrink-0 text-sm font-semibold text-accent hover:underline sm:mt-0" data-testid="dashboard-link-profile">
               Completa il profilo →
@@ -208,8 +215,12 @@ export default function Dashboard() {
       <section id="in-evidenza" className="mt-8 scroll-mt-24">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-xl font-bold text-ink">In evidenza per te</h2>
-          <Link to="/bonus" className="flex items-center gap-1 text-sm text-accent hover:underline" data-testid="link-all-bonus">
-            Tutto il catalogo <ArrowRight className="size-4" />
+          <Link
+            to={isBusiness ? "/bonus?audience=impresa" : "/bonus"}
+            className="flex items-center gap-1 text-sm text-accent hover:underline"
+            data-testid="link-all-bonus"
+          >
+            {isBusiness ? "Catalogo imprese" : "Tutto il catalogo"} <ArrowRight className="size-4" />
           </Link>
         </div>
         <div className="flex flex-col gap-2" data-testid="dashboard-top-bonus">

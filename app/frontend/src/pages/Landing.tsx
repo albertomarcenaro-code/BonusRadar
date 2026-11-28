@@ -10,6 +10,7 @@ import {
   Search,
   Sparkles,
   UserPlus,
+  UserRound,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ import { useCatalogStats, useScraperCatalog } from "@/lib/queries";
 import type { CatalogSource } from "@/lib/types";
 import { fmtDateTime, fmtDate, hostOf } from "@/lib/format";
 import { usePrefersReducedMotion, useScrollProgress } from "@/hooks/motion";
+import { setPendingKind, type UserKind } from "@/lib/userType";
 import { cn } from "@/lib/utils";
 
 /**
@@ -277,8 +279,48 @@ export default function Landing() {
             )}
           </Reveal>
 
+          {/* Scelta immediata del pubblico: apre il catalogo già filtrato e
+              ricorda la scelta per precompilare il profilo. */}
+          <Reveal delay={320}>
+            <div className="mt-8 grid max-w-xl gap-3 sm:grid-cols-2" data-testid="landing-audience">
+              {(["persona", "impresa"] as UserKind[]).map((kind) => {
+                const Icon = kind === "persona" ? UserRound : Building2;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => {
+                      setPendingKind(kind);
+                      nav(`/bonus?audience=${kind}`);
+                    }}
+                    className="panel interactive group flex h-full items-start gap-3 rounded-2xl p-5 text-left"
+                    data-testid={`landing-audience-${kind}`}
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent/10">
+                      <Icon className="size-5 text-accent" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-display text-base font-bold text-ink">
+                        {kind === "persona" ? "Sono un cittadino" : "Sono un'impresa"}
+                      </span>
+                      <span className="mt-1 block text-sm leading-relaxed text-muted">
+                        {kind === "persona"
+                          ? "Assegno unico, casa, figli e lavoro: i contributi per privati e famiglie."
+                          : "Credito, voucher e contributi per aziende, artigiani e professionisti."}
+                      </span>
+                      <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                        {kind === "persona" ? "Vedi i bandi per privati" : "Vedi i bandi per imprese"}
+                        <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Reveal>
+
           {/* CTA finali dello hero: qui la slide termina (niente statistiche) */}
-          <Reveal delay={340}>
+          <Reveal delay={400}>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link to={`/auth?returnTo=${encodeURIComponent("/dashboard")}&mode=signup`} data-testid="landing-cta-signup">
                 <Button size="lg">

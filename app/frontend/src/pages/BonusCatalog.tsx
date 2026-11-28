@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import PageHeader from "@/components/PageHeader";
 import { MatchBadge, MatchChecks, MatchFallbackCta } from "@/components/match";
 import { calculateBonusMatch, normalizeTarget } from "@/lib/matching";
+import { kindFromTarget } from "@/lib/userType";
 import type { MatchStatus } from "@/lib/matching";
 import { searchLocalBonuses } from "@/lib/webSearch";
 import { useBonuses, useDashboard, useDiscarded, useDocuments, useFavorites, useGenerateDocs, useProfile, useScanStatus, useScraperCatalog, useToggleDiscarded, useToggleFavorite, useWebSearch } from "@/lib/queries";
@@ -45,15 +46,25 @@ function matchesAudience(bonus: Bonus, audience: Audience): boolean {
   return target.includes(audience);
 }
 
-/** Ricerche rapide: avviano subito anche la scansione web on-demand. */
-const QUICK_FILTERS = [
-  { label: "Pannelli solari", q: "pannelli solari" },
-  { label: "Ristrutturazioni", q: "ristrutturazione casa" },
-  { label: "Asilo nido", q: "asilo nido" },
-  { label: "Affitto giovani", q: "affitto giovani" },
-  { label: "Disoccupazione", q: "disoccupazione" },
-  { label: "Mobilità elettrica", q: "mobilità elettrica" },
-];
+/** Ricerche rapide: cambiano con il pubblico scelto, per non mescolare i due mondi. */
+const QUICK_FILTERS: Record<"persona" | "impresa", { label: string; q: string }[]> = {
+  persona: [
+    { label: "Pannelli solari", q: "pannelli solari" },
+    { label: "Ristrutturazioni", q: "ristrutturazione casa" },
+    { label: "Asilo nido", q: "asilo nido" },
+    { label: "Affitto giovani", q: "affitto giovani" },
+    { label: "Disoccupazione", q: "disoccupazione" },
+    { label: "Mobilità elettrica", q: "mobilità elettrica" },
+  ],
+  impresa: [
+    { label: "Digitalizzazione", q: "digitalizzazione imprese" },
+    { label: "Nuove imprese", q: "nuova impresa" },
+    { label: "Credito d'imposta", q: "credito d'imposta" },
+    { label: "Internazionalizzazione", q: "internazionalizzazione" },
+    { label: "Artigianato", q: "artigianato" },
+    { label: "Formazione", q: "formazione professionale" },
+  ],
+};
 
 export default function BonusCatalog() {
   const { data: catalog } = useScraperCatalog();
@@ -69,13 +80,32 @@ export default function BonusCatalog() {
   const discSet = useMemo(() => new Set(discarded ?? []), [discarded]);
   const [filter, setFilter] = useState<"all" | MatchStatus>("all");
   const [category, setCategory] = useState("tutte");
-  // Destinatario: il target arriva dalla fonte del bando (persona/impresa/
-  // artigiani/professionisti). Assente = il bando vale per entrambi.
-  const [audience, setAudience] = useState<Audience>("tutti");
   const [params, setParams] = useSearchParams();
+  // Destinatario: arriva da ?audience= (scelta fatta in landing) oppure dal
+  // pubblico del profilo. Assente = bandi per tutti.
+  const [audience, setAudience] = useState<Audience>(() => normalizeTarget(params.get("audience")) ?? "tutti");
   // La ricerca rapida dalla landing arriva come ?q=...; ?bonus=<id> apre il drawer.
   const [q, setQ] = useState(params.get("q") ?? "");
   const openId = params.get("bonus");
+
+  // Senza indicazione nell'URL il catalogo segue il pubblico del profilo.
+  useEffect(() => {
+    if (params.get("audience")) return;
+    const fromProfile = normalizeTarget(profile?.type);
+    if (fromProfile) setAudience(fromProfile);
+  }, [profile, params]);
+
+  /** Cambio pubblico: aggiorna il filtro e lo riflette nell'URL. */
+  const pickAudience = (value: Audience) => {
+    setAudience(value);
+    const next = new URLSearchParams(params);
+    next.set("audience", value);
+    setParams(next, { replace: true });
+  };
+
+  // Pubblico attivo in forma ridotta (cittadino / impresa) per la copy contestuale.
+  const audienceKind = kindFromTarget(audience);
+  const quickFilters = QUICK_FILTERS[audienceKind ?? "persona"];
 
   // Ricerca locale "intelligente" (scoring con sinonimi, ordinata per rilevanza).
   const localMatches = useMemo(() => searchLocalBonuses(bonuses ?? [], q), [bonuses, q]);
@@ -234,6 +264,19 @@ export default function BonusCatalog() {
           </Link>
         </div>
       )}
+      {/* Pubblico scelto diverso da quello del profilo: la scelta resta
+          esplicita, non riscriviamo il profilo dell'utente. */}
+      {profile && audienceKind && kindFromTarget(profile.type) !== audienceKind && (
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-white/[0.03] p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="bonus-audience-mismatch">
+          <p className="text-sm text-muted">
+            Stai vedendo i bandi per {audienceKind === "persona" ? "privati" : "imprese"}; il tuo profilo è impostato
+            come {kindFromTarget(profile.type) === "impresa" ? "impresa" : "privato"}.
+          </p>
+          <Link to="/profile" className="shrink-0 text-sm font-semibold text-accent hover:underline" data-testid="link-profile-audience">
+            Aggiorna il profilo →
+          </Link>
+        </div>
+      )}
       {running && (
         <div className="mb-6 flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] p-4 text-sm" data-testid="bonus-scan-running">
           <Loader2 className="size-4 animate-spin text-accent" />
@@ -272,7 +315,7 @@ export default function BonusCatalog() {
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="bonus-quick-filters">
           <span className="text-xs text-dim">Ricerche rapide:</span>
-          {QUICK_FILTERS.map((f) => (
+          {quickFilters.map((f) => (
             <button
               key={f.q}
               onClick={() => runQuickFilter(f.q)}
@@ -398,7 +441,7 @@ export default function BonusCatalog() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={audience} onValueChange={(v: string) => setAudience(v as Audience)}>
+        <Select value={audience} onValueChange={(v: string) => pickAudience(v as Audience)}>
           <SelectTrigger className="h-11 w-full lg:w-52" data-testid="bonus-filter-audience-select">
             <SelectValue placeholder="Tutti i destinatari" />
           </SelectTrigger>
