@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Loader2, Radar, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/lib/authStore";
+import { SESSION_EXPIRED_MESSAGE, useAuth } from "@/lib/authStore";
 
 /** Fallback: destinazione dopo il login quando manca il parametro ?returnTo. */
 export const AUTH_FALLBACK = "/dashboard";
@@ -33,7 +33,7 @@ function GoogleMark() {
 }
 
 export default function Auth() {
-  const { signIn, token, profile, isLoading } = useAuth();
+  const { signIn, token, profile, isLoading, sessionExpired } = useAuth();
   const [pending, setPending] = useState(false);
   const nav = useNavigate();
   const [params] = useSearchParams();
@@ -81,6 +81,16 @@ export default function Auth() {
             Il tuo profilo — ISEE, nucleo familiare, residenza — vive nel tuo Google Drive: non viene mai copiato sui
             nostri server.
           </p>
+
+          {sessionExpired && (
+            <div
+              className="mt-6 rounded-lg border border-amber-400/25 bg-amber-400/[0.07] p-3 text-sm text-amber-200"
+              role="status"
+              data-testid="auth-session-expired"
+            >
+              {SESSION_EXPIRED_MESSAGE}.
+            </div>
+          )}
 
           <div className="mt-8 flex flex-col gap-4" data-testid="auth-form">
             <Button

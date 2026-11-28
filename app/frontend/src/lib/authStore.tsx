@@ -6,6 +6,7 @@
  * quindi si perde alla chiusura della scheda (e scade comunque dopo un'ora).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   isGoogleAuthError,
   loadProfile,
@@ -19,6 +20,19 @@ import {
 
 const SESSION_KEY = "br_session";
 
+/** Messaggio unico per il token scaduto (banner in /auth). */
+export const SESSION_EXPIRED_MESSAGE = "Sessione scaduta, effettua di nuovo l'accesso";
+
+/**
+ * Rotte dell'app (dentro AppShell). Solo da qui un token scaduto porta a /auth:
+ * dalla landing o dalla pagina di accesso l'utente non viene spostato.
+ */
+const APP_PREFIXES = ["/dashboard", "/profile", "/bonus"];
+
+function isAppRoute(pathname: string): boolean {
+  return APP_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 /** Token e dati dell'utente: un solo oggetto in sessionStorage. */
 interface StoredSession {
   token: string;
@@ -30,6 +44,8 @@ export interface AuthState {
   token: string | null;
   profile: UserProfile | null;
   isLoading: boolean;
+  /** true quando il token salvato era scaduto: la pagina /auth mostra il banner. */
+  sessionExpired: boolean;
   signIn(): Promise<void>;
   signOut(): void;
   updateProfile(p: UserProfile): Promise<void>;
@@ -70,6 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => readSession()?.token ?? null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(() => Boolean(readSession()));
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const navigate = useNavigate();
 
   // Sessione ripristinata: token in sessionStorage → profilo dal Drive.
   // Token scaduto o revocato: si pulisce tutto e si torna sloggati.
@@ -84,12 +102,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((p) => {
         if (active) setProfile(p);
       })
-      .catch(() => {
+      .catch((e) => {
         if (!active) return;
         clearSession();
         setToken(null);
         setUser(null);
         setProfile(null);
+        // Token scaduto o revocato (401): messaggio esplicito e ritorno
+        // all'accesso. Gli altri errori (Drive irraggiungibile) restano
+        // silenziosi: nessun errore generico all'utente.
+        if (isGoogleAuthError(e)) {
+          setSessionExpired(true);
+          // Il banner resta in /auth: si naviga solo se l'utente era già nell'app.
+          if (isAppRoute(window.location.pathname)) navigate("/auth", { replace: true });
+        }
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -97,10 +123,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [navigate]);
 
   const signIn = useCallback(async () => {
     setIsLoading(true);
+    setSessionExpired(false);
     try {
       const { token: accessToken, user: account } = await signInWithGoogle();
       writeSession({ token: accessToken, user: account });
@@ -117,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     if (token) revokeGoogleToken(token);
     clearSession();
+    setSessionExpired(false);
     setToken(null);
     setUser(null);
     setProfile(null);
@@ -152,8 +180,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AuthState>(
-    () => ({ user, token, profile, isLoading, signIn, signOut, updateProfile }),
-    [user, token, profile, isLoading, signIn, signOut, updateProfile],
+    () => ({ user, token, profile, isLoading, sessionExpired, signIn, signOut, updateProfile }),
+    [user, token, profile, isLoading, sessionExpired, signIn, signOut, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
