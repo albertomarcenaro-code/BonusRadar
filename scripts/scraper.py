@@ -142,6 +142,20 @@ IMPORT_UPDATABLE = (
 # importo, requisiti, documenti) richieste dal gate. Default 2; le fonti
 # istituzionali che pubblicano pagine semplificate possono scendere a 1 senza
 # perdere affidabilità, perché l'ente è la fonte stessa dell'avviso.
+DEFAULT_MIN_EVIDENCE = 2
+
+
+def _min_evidence_for(source: dict | None) -> int:
+    """Evidenze minime richieste dal gate per una fonte.
+
+    `min_evidence` è opzionale in ogni voce di SOURCES: se manca (o è 0) vale
+    DEFAULT_MIN_EVIDENCE. Una fonte può solo alzare o abbassare la soglia, mai
+    scendere sotto 1: una scheda senza nessuna evidenza resta in quarantena.
+    """
+    value = (source or {}).get("min_evidence")
+    return max(1, int(value)) if value else DEFAULT_MIN_EVIDENCE
+
+
 SOURCES: list[dict] = [
     {
         "name": "incentivi.gov.it",
@@ -223,6 +237,9 @@ SOURCES: list[dict] = [
         "authority": "Invitalia — Agenzia nazionale per lo sviluppo d'impresa",
         "list_url": "https://www.invitalia.it/per-le-imprese/incentivi-e-strumenti",
         "base_url": "https://www.invitalia.it/",
+        # Ente che pubblica l'incentivo: le schede hanno spesso solo l'importo
+        # o solo la scadenza, quindi una sola evidenza di campo basta.
+        "min_evidence": 1,
         "target": ("impresa",),
     },
     {
@@ -230,6 +247,9 @@ SOURCES: list[dict] = [
         "authority": "Ministero dell'Ambiente e della Sicurezza Energetica",
         "list_url": "https://www.mase.gov.it/portale/incentivi",
         "base_url": "https://www.mase.gov.it/",
+        # Soglia default (2): l'elenco porta a pagine istituzionali generiche
+        # ("Ecobonus e Superbonus 110%") senza scadenza né importo, dove l'unica
+        # "evidenza" è testo di pagina scambiato per elenco documenti.
         "target": ("impresa",),
     },
     {
@@ -237,6 +257,8 @@ SOURCES: list[dict] = [
         "authority": "ENEA",
         "list_url": "https://www.efficienzaenergetica.enea.it/",
         "base_url": "https://www.efficienzaenergetica.enea.it/",
+        # Soglia default (2): la home linka la sezione "DETRAZIONI FISCALI",
+        # una pagina di servizio senza scadenza né importo.
         "target": ("persona", "impresa"),
     },
     {
@@ -373,6 +395,9 @@ SOURCES: list[dict] = [
         "list_url": "https://www.regione.fvg.it/rafvg/cms/RAFVG/MODULI/bandi_avvisi",
         "base_url": "https://www.regione.fvg.it/",
         "residency": "Sede operativa o residenza in Friuli Venezia Giulia",
+        # Fonte istituzionale regionale: le voci di elenco riportano la
+        # scadenza ma raramente anche importo e requisiti.
+        "min_evidence": 1,
         # Le voci vere contengono "bando"/"contributi": il filtro keyword basta
         # e tiene fuori le voci di menu della pagina.
         "exclude": ("cerca bandi", "parola chiave"),
@@ -429,6 +454,9 @@ SOURCES: list[dict] = [
         "list_url": "https://www.comune.milano.it/argomenti/welfare",
         "base_url": "https://www.comune.milano.it/",
         "residency": "Residenza nel Comune di Milano",
+        # Fonte istituzionale: le schede welfare hanno spesso la sola scadenza
+        # (come Genova, Liguria, Toscana, Firenze).
+        "min_evidence": 1,
         "trusted": False,
         "topics": (
             "contribut", "bonus", "assegno", "voucher", "agevolaz", "sostegno",
@@ -1172,7 +1200,7 @@ def build_bonus(source: dict, url: str, raw_title: str, extra_text: str = "") ->
         "is_new": True,
         # Fonte con URL diretti verificati: il gate è più permissivo.
         "trusted": bool(source.get("trusted")),
-        "min_evidence": int(source.get("min_evidence") or 0),
+        "min_evidence": _min_evidence_for(source),
     }
 
 
@@ -1724,8 +1752,14 @@ def deadline_status(deadline: str, today: datetime | None = None) -> str:
     return "closed" if date < ref else "open"
 
 
-def classify_bonus(bonus: dict) -> tuple[str, str]:
-    """Restituisce (verdetto, motivo): bando | notizia | quarantena."""
+def classify_bonus(bonus: dict, source: dict | None = None) -> tuple[str, str]:
+    """Restituisce (verdetto, motivo): bando | notizia | quarantena.
+
+    `source` è la voce della fonte corrente (SOURCES o `catalog_sources`):
+    da lì si legge `min_evidence`, con DEFAULT_MIN_EVIDENCE come fallback.
+    Senza fonte esplicita si usa il valore che `build_bonus` ha già copiato
+    sulla scheda, che è comunque quello della fonte.
+    """
     title = bonus.get("title") or ""
     low = f"{title} {bonus.get('summary') or ''}".lower()
     if GATE_NOTIZIA_RE.search(title):
@@ -1739,8 +1773,8 @@ def classify_bonus(bonus: dict) -> tuple[str, str]:
     # vero la cui pagina di dettaglio non è tutta parsabile con le regex.
     trusted = bool(bonus.get("trusted"))
     # Fonti istituzionali con pagine semplificate (`min_evidence`: 1): una sola
-    # evidenza di campo basta. Le altre restano a 2.
-    min_evidence = int(bonus.get("min_evidence") or 0)
+    # evidenza di campo basta. Le altre restano al default (2).
+    min_evidence = _min_evidence_for(source if source is not None else bonus)
     if trusted:
         evidence.append("url_ufficiale")
     if (bonus.get("deadline") or "").strip():
@@ -1751,7 +1785,9 @@ def classify_bonus(bonus: dict) -> tuple[str, str]:
         evidence.append("requisiti")
     if bonus.get("required_documents"):
         evidence.append("documenti")
-    if len(evidence) >= (1 if trusted else max(min_evidence, 1) if min_evidence else 2):
+    # Le fonti `trusted` passano con la sola URL ufficiale come evidenza.
+    required = 1 if trusted else min_evidence
+    if len(evidence) >= required:
         return "bando", "evidenze: " + ", ".join(evidence)
     if GATE_BANDO_RE.search(low):
         return "quarantena", (
@@ -2950,6 +2986,28 @@ def write_json(
     )
 
 
+def _merge_source_defaults(from_table: list[dict], fallback: list[dict]) -> list[dict]:
+    """Completa le fonti della tabella con le soglie dichiarate nel codice.
+
+    `catalog_sources` non ha una colonna `min_evidence`: senza questo merge le
+    fonti lette dal database userebbero tutte il default (2) e la soglia più
+    permissiva delle fonti istituzionali non avrebbe effetto in produzione.
+    Il confronto è per nome, come per `EXTRA_LIST_URLS` e i target.
+    """
+    thresholds = {
+        s["name"]: s["min_evidence"] for s in fallback if s.get("min_evidence") is not None
+    }
+    merged: list[dict] = []
+    for source in from_table:
+        row = dict(source)
+        if row.get("min_evidence") is None:
+            threshold = thresholds.get(row.get("name"))
+            if threshold is not None:
+                row["min_evidence"] = threshold
+        merged.append(row)
+    return merged
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Scraper fonti ufficiali BonusRadar")
     ap.add_argument("--json", default=DEFAULT_JSON_PATH, help=f"percorso del file JSON (default: {DEFAULT_JSON_PATH})")
@@ -3003,7 +3061,7 @@ def main() -> int:
     if url and key:
         from_table = supabase_sources(url, key)
         if from_table:
-            sources = from_table
+            sources = _merge_source_defaults(from_table, SOURCES)
             print(f"→ Fonti da catalog_sources: {len(sources)} abilitate su {host}")
         else:
             print(
