@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { CloudOff, LayoutDashboard, Sparkles, UserCheck } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import UserMenu from "@/components/UserMenu";
+import { PROFILE_LOAD_ERROR_MESSAGE, useAuth } from "@/lib/authStore";
 import { isSupabaseConfigured, useScanStatus } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,7 @@ const LINKS = [
  */
 export default function AppShell() {
   const { data: scan } = useScanStatus();
+  const { profileError } = useAuth();
   const demoMode = !isSupabaseConfigured;
   const location = useLocation();
 
@@ -71,6 +73,17 @@ export default function AppShell() {
           <UserMenu />
         </div>
       </header>
+
+      {profileError && (
+        <div
+          className="flex items-center justify-center gap-2 border-b border-amber-400/20 bg-amber-400/[0.07] px-4 py-2.5 text-sm text-amber-200"
+          role="status"
+          data-testid="profile-load-error"
+        >
+          <CloudOff className="size-4 shrink-0" />
+          <span>{PROFILE_LOAD_ERROR_MESSAGE}.</span>
+        </div>
+      )}
 
       {demoMode && (
         <div

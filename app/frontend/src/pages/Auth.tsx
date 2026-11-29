@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Loader2, Radar, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { SESSION_EXPIRED_MESSAGE, useAuth } from "@/lib/authStore";
+import { PROFILE_LOAD_ERROR_MESSAGE, SESSION_EXPIRED_MESSAGE, useAuth } from "@/lib/authStore";
 
 /** Fallback: destinazione dopo il login quando manca il parametro ?returnTo. */
 export const AUTH_FALLBACK = "/dashboard";
@@ -33,7 +33,7 @@ function GoogleMark() {
 }
 
 export default function Auth() {
-  const { signIn, token, profile, isLoading, sessionExpired } = useAuth();
+  const { signIn, token, user, profile, isLoading, sessionExpired, profileError } = useAuth();
   const [pending, setPending] = useState(false);
   const nav = useNavigate();
   const [params] = useSearchParams();
@@ -45,10 +45,12 @@ export default function Auth() {
 
   // Accesso completato: primo accesso (profilo ancora assente su Drive) → /profile,
   // altrimenti si prosegue verso la destinazione richiesta.
+  // Serve anche `user`: con la sessione salvata ma il profilo non ancora letto
+  // (Drive irraggiungibile) l'utente resta qui invece di essere spostato.
   useEffect(() => {
-    if (!token || isLoading) return;
+    if (!token || !user || isLoading) return;
     nav(profile ? returnTo : "/profile", { replace: true });
-  }, [token, profile, isLoading, nav, returnTo]);
+  }, [token, user, profile, isLoading, nav, returnTo]);
 
   const handleSignIn = async () => {
     setPending(true);
@@ -89,6 +91,16 @@ export default function Auth() {
               data-testid="auth-session-expired"
             >
               {SESSION_EXPIRED_MESSAGE}.
+            </div>
+          )}
+
+          {profileError && (
+            <div
+              className="mt-3 rounded-lg border border-amber-400/25 bg-amber-400/[0.07] p-3 text-sm text-amber-200"
+              role="status"
+              data-testid="profile-load-error"
+            >
+              {PROFILE_LOAD_ERROR_MESSAGE}.
             </div>
           )}
 
