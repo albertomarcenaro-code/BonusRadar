@@ -18,8 +18,12 @@ export default defineConfig({
         short_name: "BonusRadar",
         description: "Trova i bonus pubblici che spettano a te",
         lang: "it",
-        theme_color: "#2563eb",
-        background_color: "#f7f8fa",
+        // Coerente con <meta name="theme-color"> di index.html: la UI è
+        // scura, quindi l'app installata non deve avere un chrome blu.
+        theme_color: "#04060d",
+        // Splash dell'app installata: stesso canvas della UI, così non c'è
+        // un lampo chiaro prima del primo paint.
+        background_color: "#04060d",
         display: "standalone",
         start_url: "/",
         icons: [
