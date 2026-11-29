@@ -33,6 +33,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Gli open data MIMIT (Incentivi Italia) alimentano il passo 1d dello
+      # scraper. Scaricarli prima della run rende l'import indipendente dal
+      # refresh CKAN interno: se quello fallisce, il catalogo usa questo file.
+      # `continue-on-error`: la rete non deve fermare il catalogo settimanale.
+      - name: Download incentivitalia open data
+        continue-on-error: true
+        run: |
+          # Senza --url restano gli endpoint di default dello script (https più
+          # fallback http): un 403 o un redirect sul primo non perde il download.
+          python scripts/import_incentivi.py \
+            --out app/frontend/public/data/incentivi_import.json
+
       - name: Esegui scraper
         env:
           # Credenziali Supabase dai secrets del repository.
@@ -52,6 +64,10 @@ jobs:
           git config user.name "bonusradar-scraper-bot"
           git config user.email "bonusradar-scraper-bot@users.noreply.github.com"
           git add app/frontend/public/data/bonuses.json
+          # File generato dal passo open data: al primo giro non è ancora
+          # tracciato, quindi l'add non deve far fallire il commit.
+          git add app/frontend/public/data/incentivi_import.json 2>/dev/null \
+            || echo "incentivi_import.json assente: niente da aggiungere."
           if git diff --cached --quiet; then
             echo "Nessuna modifica al catalogo: nessun commit."
           else
