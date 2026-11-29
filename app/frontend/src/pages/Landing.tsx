@@ -12,6 +12,7 @@ import {
   UserPlus,
   UserRound,
 } from "lucide-react";
+import BrandLockup from "@/components/BrandLockup";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Reveal } from "@/components/Reveal";
@@ -120,11 +121,8 @@ export default function Landing() {
         data-testid="landing-header"
       >
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-8">
-          <a href="#hero" className="flex items-center gap-2.5" data-testid="landing-brand">
-            <span className="flex items-center gap-2 rounded-xl bg-[linear-gradient(180deg,#8bf3ff_0%,#22d3ee_45%,#0ea5e9_100%)] px-3 py-2 text-[#03121b] shadow-[0_10px_30px_-12px_rgba(34,211,238,0.75)]">
-              <img src="/logo/logo-mark-inline.png" alt="" width={28} height={28} className="size-7 shrink-0" />
-              <span className="font-display text-lg font-bold tracking-tight">BonusRadar</span>
-            </span>
+          <a href="#hero" className="flex items-center" data-testid="landing-brand">
+            <BrandLockup />
           </a>
           <nav className="hidden items-center gap-8 text-sm text-muted md:flex" data-testid="landing-nav">
             <a href="#scansione" className="transition-colors hover:text-accent">Scansione</a>
@@ -725,18 +723,13 @@ function Footer() {
             "passarti accanto", il testo resta testo (fuori dal logo). */}
         <Link
           to="/"
-          className="flex shrink-0 items-center gap-3"
+          className="flex shrink-0 flex-col items-start gap-2"
           data-testid="landing-footer-brand"
           aria-label="BonusRadar — home"
         >
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[linear-gradient(100deg,#eaf3ff_0%,#7fe6f5_45%,#4f8bff_100%)] shadow-[0_10px_28px_-14px_rgba(127,230,245,0.7)]">
-            <img src="/logo/logo-mark-inline.png" alt="" width={30} height={30} className="size-[30px]" />
-          </span>
-          <span className="flex flex-col leading-none">
-            <span className="font-display text-base font-bold tracking-tight text-ink">BonusRadar</span>
-            <span className="mt-1.5 text-[0.5625rem] font-semibold uppercase tracking-[0.22em] text-dim">
-              Trova. Confronta. Ottieni.
-            </span>
+          <BrandLockup />
+          <span className="pl-1 text-[0.5625rem] font-semibold uppercase tracking-[0.22em] text-dim">
+            Trova. Confronta. Ottieni.
           </span>
         </Link>
         <div className="flex flex-col items-center gap-1.5 text-center">
