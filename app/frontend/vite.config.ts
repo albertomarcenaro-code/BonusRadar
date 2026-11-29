@@ -2,10 +2,41 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 // Dev proxy: /api → FastAPI su 8001, così il frontend usa lo stesso dominio.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // PWA: manifest, Service Worker e cache offline del catalogo pubblico.
+    VitePWA({
+      registerType: "autoUpdate",
+      includeAssets: ["favicon.ico", "apple-touch-icon.png"],
+      manifest: {
+        name: "BonusRadar",
+        short_name: "BonusRadar",
+        description: "Trova i bonus pubblici che spettano a te",
+        lang: "it",
+        theme_color: "#2563eb",
+        background_color: "#f7f8fa",
+        display: "standalone",
+        start_url: "/",
+        icons: [
+          { src: "icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+        ],
+      },
+      workbox: {
+        // Il catalogo (`data/bonuses.json`) viene precacheato a ogni deploy:
+        // una sola strategia, nessun runtime caching che tenga una copia
+        // parallela e potenzialmente più vecchia.
+        globPatterns: ["**/*.{js,css,html,json}"],
+        // Dati grezzi di import: 686 KB che il frontend non legge mai.
+        globIgnores: ["**/data/incentivi_import.json"],
+      },
+    }),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

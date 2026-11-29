@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { CloudOff, LayoutDashboard, Sparkles, UserCheck } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import UserMenu from "@/components/UserMenu";
+import NewBonusesBanner from "@/components/NewBonusesBanner";
 import { PROFILE_LOAD_ERROR_MESSAGE, useAuth } from "@/lib/authStore";
 import { isSupabaseConfigured, useScanStatus } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -97,6 +98,10 @@ export default function AppShell() {
           </span>
         </div>
       )}
+
+      {/* In flusso, sotto l'header: non copre la navigazione. /auth è fuori
+          da questa shell, quindi lì il banner non compare mai. */}
+      <NewBonusesBanner />
 
       <main className="pb-24 lg:pb-0 lg:pl-64" key={location.pathname}>
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 lg:py-10">
