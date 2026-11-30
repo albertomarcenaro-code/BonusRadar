@@ -25,9 +25,10 @@ Output (entrambi, quando possibile):
      con --json o BONUSES_JSON_PATH): letto dal frontend anche dagli utenti
      NON autenticati (la RLS non permette loro di leggere la tabella).
 
-L'elenco delle fonti è letto dalla tabella Supabase `catalog_sources`
-(solo le righe con `enabled = true`, in ordine di `priority`); se la tabella
-non è leggibile si usa la lista `SOURCES` definita in questo file. Il seed
+L'elenco delle fonti è UNO SOLO: la lista `SOURCES` di questo file. A ogni run
+viene specchiata in `catalog_sources` (upsert per nome, righe non più elencate
+disattivate), così la tabella serve solo ai contatori pubblici e alla RLS e
+non può divergere dal codice. Il seed
 della tabella è in `supabase_catalog_sources.sql`.
 
 Uso:
@@ -68,7 +69,7 @@ import urllib.request
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 # ---------------------------------------------------------------
 # Configurazione
@@ -128,9 +129,10 @@ IMPORT_UPDATABLE = (
     "opening_date",
 )
 
-# Fonti di FALLBACK: usate solo se la tabella `catalog_sources` su Supabase
-# non è leggibile (assente, RLS o rete). L'elenco ufficiale vive nel database
-# (vedi supabase_catalog_sources.sql) e si aggiorna senza toccare il codice.
+# Elenco UNICO delle fonti: è questo, e solo questo, che lo scraper visita.
+# A ogni run viene specchiato nella tabella `catalog_sources` (vedi
+# `sync_catalog_sources`), che serve ai contatori pubblici (`catalog_stats`)
+# e alla RLS: modificare la tabella non cambia più le fonti scansionate.
 # `list_url` è la pagina indice da cui si estraggono i link; `base_url` serve
 # a rendere assoluti i link relativi.
 # `topics` (opzionale): filtro tematico — solo i link il cui testo contiene
@@ -1529,6 +1531,115 @@ def supabase_sources(url: str, key: str) -> list[dict] | None:
             }
         )
     return sources or None
+
+
+def _source_slug(name: str) -> str:
+    """Slug stabile per una fonte nuova (il `slug` è la chiave di tabella)."""
+    base = (
+        name.lower()
+        .replace("—", "-")
+        .replace("à", "a").replace("è", "e").replace("é", "e")
+        .replace("ì", "i").replace("ò", "o").replace("ù", "u")
+    )
+    slug = re.sub(r"[^a-z0-9]+", "-", base).strip("-")
+    return slug or "fonte"
+
+
+def sync_catalog_sources(url: str, key: str, sources: list[dict]) -> None:
+    """Specchia l'elenco del codice in `catalog_sources` (una sola lista).
+
+    Le fonti sono definite in `SOURCES`: questa funzione allinea la tabella a
+    quell'elenco, così i contatori pubblici (`catalog_stats().sources`) e la
+    RLS vedono lo stesso numero che lo scraper visita davvero. Regole:
+
+    - fonte già presente (confronto per `name`): si aggiornano URL, topics,
+      target e priorità, e si riabilita; il campo `note` non viene toccato;
+    - fonte nuova: si inserisce con uno slug derivato dal nome, abilitata;
+    - riga della tabella non più nel codice: si disattiva (mai cancellata),
+      così resta nello storico e sparisce dai contatori.
+
+    Richiede la service role key (la tabella non è scrivibile con la chiave
+    anon). Qualsiasi errore viene riportato e non interrompe la scansione:
+    in caso di problemi si scansiona comunque l'elenco del codice.
+    """
+    base = url.rstrip("/") + "/rest/v1/catalog_sources"
+    headers = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+    }
+
+    def request(url_: str, method: str = "GET", payload: dict | None = None) -> tuple[bool, str]:
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        req = urllib.request.Request(url_, headers=headers, data=data, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+                return True, resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:160]
+            return False, f"HTTP {exc.code} {body}"
+        except Exception as exc:  # rete, DNS, timeout
+            return False, str(exc)
+
+    ok, body = request(base + "?select=slug,name&limit=500")
+    if not ok:
+        print(f"⚠︎ catalog_sources non sincronizzabile: {body}")
+        return
+    try:
+        existing = {
+            row["name"]: row["slug"]
+            for row in json.loads(body or "[]")
+            if isinstance(row, dict) and row.get("name") and row.get("slug")
+        }
+    except ValueError:
+        print("⚠︎ catalog_sources: risposta illeggibile, sincronizzazione saltata")
+        return
+
+    added = updated = failed = 0
+    names = {s["name"] for s in sources}
+    for position, source in enumerate(sources, start=1):
+        payload = {
+            "name": source["name"],
+            "authority": source.get("authority") or source["name"],
+            "url": source.get("url") or source["list_url"],
+            "list_url": source["list_url"],
+            "base_url": source.get("base_url") or source["list_url"],
+            "residency": source.get("residency"),
+            "topics": list(source.get("topics") or ()),
+            "target": list(source.get("target") or ("persona", "impresa")),
+            "mode": source.get("mode") or "list",
+            "direct_urls": list(source.get("direct_urls") or ()),
+            "enabled": True,
+            "priority": position,
+        }
+        slug = existing.get(source["name"])
+        if slug:
+            done, error = request(base + "?slug=eq." + quote(slug), "PATCH", payload)
+            updated += 1 if done else 0
+        else:
+            payload["slug"] = _source_slug(source["name"])
+            done, error = request(base, "POST", payload)
+            added += 1 if done else 0
+        if not done:
+            failed += 1
+            print(f"⚠︎ catalog_sources: {source['name']} non sincronizzata ({error})")
+
+    disabled = 0
+    for name, slug in existing.items():
+        if name in names:
+            continue
+        done, error = request(base + "?slug=eq." + quote(slug), "PATCH", {"enabled": False})
+        if done:
+            disabled += 1
+        else:
+            print(f"⚠︎ catalog_sources: {name} non disattivata ({error})")
+
+    print(
+        f"→ catalog_sources allineata all'elenco del codice: {updated} aggiornate, "
+        f"{added} inserite, {disabled} disattivate"
+        + (f", {failed} errori" if failed else "")
+    )
 
 
 def supabase_snapshot(url: str, key: str) -> set[str] | None:
@@ -2986,28 +3097,6 @@ def write_json(
     )
 
 
-def _merge_source_defaults(from_table: list[dict], fallback: list[dict]) -> list[dict]:
-    """Completa le fonti della tabella con le soglie dichiarate nel codice.
-
-    `catalog_sources` non ha una colonna `min_evidence`: senza questo merge le
-    fonti lette dal database userebbero tutte il default (2) e la soglia più
-    permissiva delle fonti istituzionali non avrebbe effetto in produzione.
-    Il confronto è per nome, come per `EXTRA_LIST_URLS` e i target.
-    """
-    thresholds = {
-        s["name"]: s["min_evidence"] for s in fallback if s.get("min_evidence") is not None
-    }
-    merged: list[dict] = []
-    for source in from_table:
-        row = dict(source)
-        if row.get("min_evidence") is None:
-            threshold = thresholds.get(row.get("name"))
-            if threshold is not None:
-                row["min_evidence"] = threshold
-        merged.append(row)
-    return merged
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description="Scraper fonti ufficiali BonusRadar")
     ap.add_argument("--json", default=DEFAULT_JSON_PATH, help=f"percorso del file JSON (default: {DEFAULT_JSON_PATH})")
@@ -3056,18 +3145,24 @@ def main() -> int:
     host = supabase_host(url) if url else ""
     archive = not args.no_archive
 
-    # 0) elenco fonti: tabella catalog_sources, con fallback al codice
+    # 0) elenco fonti: UNO SOLO, quello di `SOURCES`. La tabella
+    # `catalog_sources` è solo lo specchio che alimenta i contatori pubblici:
+    # si allinea qui, prima di scandire, così non può divergere dal codice.
     sources: list[dict] = SOURCES
-    if url and key:
-        from_table = supabase_sources(url, key)
-        if from_table:
-            sources = _merge_source_defaults(from_table, SOURCES)
-            print(f"→ Fonti da catalog_sources: {len(sources)} abilitate su {host}")
-        else:
+    if url and service_key:
+        sync_catalog_sources(url, service_key, sources)
+        mirror = supabase_sources(url, service_key)
+        if mirror is not None and len(mirror) != len(sources):
             print(
-                f"ℹ︎ Uso l'elenco fonti nel codice ({len(SOURCES)} fonti): "
-                "catalog_sources assente o non leggibile"
+                f"⚠︎ catalog_sources: {len(mirror)} abilitate dopo la sincronizzazione, "
+                f"attese {len(sources)}"
             )
+    elif url and key:
+        print(
+            "ℹ︎ Senza SUPABASE_SERVICE_ROLE_KEY la tabella catalog_sources non si "
+            f"aggiorna: scansiono comunque le {len(sources)} fonti del codice"
+        )
+    print(f"→ Fonti da scansionare: {len(sources)} (elenco del codice)")
 
     sources_count = len(sources)
 

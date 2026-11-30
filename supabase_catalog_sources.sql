@@ -4,6 +4,13 @@
 -- ============================================================
 -- Esegui questo script nell'SQL Editor di Supabase, DOPO supabase_schema.sql.
 --
+-- ATTENZIONE: da questa versione l'elenco delle fonti vive in UN SOLO posto,
+-- la lista `SOURCES` di scripts/scraper.py. Lo scraper allinea questa tabella
+-- a quell'elenco a ogni run (upsert per nome, righe non più elencate
+-- disattivate): modificare `enabled`/`list_url` qui non cambia più le fonti
+-- scansionate, viene sovrascritto. Il seed resta per il primo bootstrap e
+-- come documentazione delle fonti.
+--
 -- Differenza rispetto a `sources` (già presente in supabase_schema.sql):
 --   sources          → una riga per utente, sono le fonti personali
 --   catalog_sources  → catalogo GLOBALE letto dallo scraper (scripts/scraper.py)

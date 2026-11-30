@@ -14,7 +14,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Reveal } from "@/components/Reveal";
 import LiveScan, { demoMatches } from "@/pages/LiveScan";
 import { MatchBadge, MatchChecks } from "@/components/match";
-import { useScraperCatalog } from "@/lib/queries";
+import { useCatalogStats, useScraperCatalog } from "@/lib/queries";
 import type { CatalogSource } from "@/lib/types";
 import { fmtDate } from "@/lib/format";
 import { usePrefersReducedMotion, useScrollProgress } from "@/hooks/motion";
@@ -58,6 +58,12 @@ export default function Landing() {
     () => (catalog?.sources?.length ? catalog.sources : FALLBACK_SOURCES),
     [catalog],
   );
+  // Numeri veri: la RPC `catalog_stats()` legge il database (fonti abilitate in
+  // `catalog_sources`, bandi in `bonuses`) e si rilegge mentre la pagina resta
+  // aperta. Se la RPC non risponde si usa lo snapshot dello scraper.
+  const { data: stats } = useCatalogStats();
+  const portalCount = stats?.sources ?? catalog?.stats?.sources ?? sources.length;
+  const catalogCount = catalog?.stats?.bonuses ?? catalog?.count ?? bonuses.length;
 
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -294,11 +300,11 @@ export default function Landing() {
             </div>
             <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
               {[
-                { value: "1.000+", label: "bandi pubblicati ogni anno tra i portali monitorati" },
-                { value: String(sources.length), label: "portali istituzionali scansionati a ogni ciclo" },
-                { value: "~30′", label: "tempo medio perso a cercarli a mano, ogni volta" },
+                { value: String(catalogCount), label: "bandi nel catalogo adesso" },
+                { value: String(portalCount), label: "portali istituzionali scansionati a ogni ciclo" },
+                { value: fmtDate(catalog?.generated_at), label: "ultima scansione del catalogo" },
               ].map((f, i) => (
-                <Reveal key={f.value} delay={i * 100}>
+                <Reveal key={f.label} delay={i * 100}>
                   <div className="panel flex items-baseline gap-4 px-5 py-4 sm:flex-col sm:items-start sm:gap-1">
                     <span className="font-display text-4xl font-bold text-accent">{f.value}</span>
                     <span className="text-sm text-muted">{f.label}</span>
@@ -364,7 +370,7 @@ export default function Landing() {
             </Reveal>
             <Reveal delay={100}>
               <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
-                Ogni lunedì il terminale parte da solo: {sources.length} portali, deduplica, scadenze, confronto con il
+                Ogni lunedì il terminale parte da solo: {portalCount} portali, deduplica, scadenze, confronto con il
                 profilo. Qui sotto lo vedi girare.
               </p>
             </Reveal>
@@ -390,7 +396,9 @@ export default function Landing() {
                   Compili il profilo una volta sola: da quel momento ogni bando viene valutato contro i tuoi dati reali.
                 </p>
               </Reveal>
-              <div className="mt-8 grid grid-cols-2 gap-3">
+              {/* Valori di esempio, non del visitatore: la slide spiega il filtro. */}
+              <p className="mt-8 text-xs font-semibold uppercase tracking-[0.16em] text-dim">Esempio di profilo</p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
                 {[
                   { k: "ISEE", v: "18.500 €", d: "soglia di accesso a quasi tutti i bonus" },
                   { k: "Nucleo", v: "3 persone · 1 figlio", d: "componenti e carichi a carico" },
