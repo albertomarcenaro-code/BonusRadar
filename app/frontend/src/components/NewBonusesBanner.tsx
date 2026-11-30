@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Sparkles, X } from "lucide-react";
 import { useAuth } from "@/lib/authStore";
 import { useBonuses } from "@/lib/queries";
-import { countNewCompatible, readLastVisit, writeLastVisit } from "@/lib/newBonuses";
+import { countNewCompatible, notifyNewCompatible, readLastVisit, writeLastVisit } from "@/lib/newBonuses";
 
 /**
  * Banner "Ci sono X nuovi bandi…": confronta il catalogo con la data
@@ -26,7 +26,10 @@ export default function NewBonusesBanner() {
     // l'intero catalogo come "nuovo".
     if (since) {
       const nuovi = countNewCompatible(bonuses, profile, since);
-      if (nuovi > 0) setCount(nuovi);
+      if (nuovi > 0) {
+        setCount(nuovi);
+        void notifyNewCompatible(nuovi);
+      }
     }
     writeLastVisit();
   }, [token, profile, bonuses]);
