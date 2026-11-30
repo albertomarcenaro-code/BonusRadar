@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
   ArrowRight,
   Building2,
   LogIn,
-  Search,
   Sparkles,
   UserPlus,
   UserRound,
 } from "lucide-react";
 import BrandLockup from "@/components/BrandLockup";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Reveal } from "@/components/Reveal";
 import LiveScan, { demoMatches } from "@/pages/LiveScan";
 import { MatchBadge, MatchChecks } from "@/components/match";
@@ -47,8 +45,6 @@ const RAIL = [
 ];
 
 export default function Landing() {
-  const [q, setQ] = useState("");
-  const [params] = useSearchParams();
   const nav = useNavigate();
   const reduced = usePrefersReducedMotion();
   const progress = useScrollProgress();
@@ -62,11 +58,6 @@ export default function Landing() {
     () => (catalog?.sources?.length ? catalog.sources : FALLBACK_SOURCES),
     [catalog],
   );
-
-  // Ricerca: il valore iniziale arriva da ?q=
-  useEffect(() => {
-    setQ(params.get("q") ?? "");
-  }, [params]);
 
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -91,14 +82,6 @@ export default function Landing() {
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
-
-  const preview = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return [];
-    return bonuses
-      .filter((b) => [b.title, b.authority, b.category, b.summary].join(" ").toLowerCase().includes(needle))
-      .slice(0, 4);
-  }, [bonuses, q]);
 
   const profileMatches = useMemo(() => demoMatches(bonuses, 3), [bonuses]);
 
@@ -216,55 +199,9 @@ export default function Landing() {
 
           <Reveal delay={180}>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted" data-testid="landing-subtitle">
-              BonusRadar scansiona ogni settimana {sources.length} portali istituzionali — agenzie nazionali, regioni e
-              comuni — filtra i bonus compatibili con il tuo profilo ISEE e prepara le domande precompilate pronte per
-              la firma.
+              BonusRadar scansiona ogni settimana portali istituzionali, agenzie nazionali, regioni e comuni — filtra
+              i bonus compatibili con il tuo profilo ISEE e prepara le domande precompilate pronte per la firma.
             </p>
-          </Reveal>
-
-          {/* Ricerca rapida + anteprima da ?q= */}
-          <Reveal delay={260}>
-            <form
-              className="panel mt-8 flex max-w-xl items-center gap-2 rounded-xl p-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                nav(`/bonus${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
-              }}
-              data-testid="landing-search-form"
-            >
-              <Search className="ml-2 size-5 shrink-0 text-dim" />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Cerca un bonus: nido, casa, ISEE, energia…"
-                className="h-9 border-0 bg-transparent px-1 focus-visible:ring-0"
-                aria-label="Ricerca rapida bonus"
-                data-testid="landing-search-input"
-              />
-              <Button type="submit" className="h-9 shrink-0 px-5" data-testid="landing-search-submit">
-                Cerca <ArrowRight className="size-4" />
-              </Button>
-            </form>
-
-            {preview.length > 0 && (
-              <div className="panel mt-3 max-w-xl rounded-xl p-2" data-testid="landing-search-preview">
-                {preview.map((b) => (
-                  <Link
-                    key={b.id}
-                    to={`/bonus?q=${encodeURIComponent(b.title)}`}
-                    className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150 hover:bg-white/[0.05]"
-                  >
-                    <span className="truncate font-medium text-ink">{b.title}</span>
-                    <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
-                      {b.authority}
-                    </span>
-                  </Link>
-                ))}
-                <p className="px-3 pb-1 pt-1 text-xs text-dim">
-                  Anteprima dell'ultima scansione — accedi per la valutazione completa.
-                </p>
-              </div>
-            )}
           </Reveal>
 
           {/* Scelta immediata del pubblico: apre il catalogo già filtrato e
