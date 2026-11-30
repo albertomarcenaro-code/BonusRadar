@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   Download,
   FileSignature,
   FileText,
@@ -217,6 +218,8 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
           )}
         </Button>
       </div>
+
+      <NotificationsCard />
 
       {/* Navigazione sezioni */}
       <nav className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="profile-sections-nav">
@@ -531,6 +534,51 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
           </Link>
         )}
       </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   Avvisi — il permesso notifiche si chiede solo su gesto esplicito
+   ============================================================ */
+function NotificationsCard() {
+  const supported = "Notification" in window;
+  const [permission, setPermission] = useState<NotificationPermission | null>(
+    supported ? Notification.permission : null,
+  );
+
+  // Nessun supporto o permesso già concesso: niente da chiedere.
+  if (permission === null || permission === "granted") return null;
+
+  const ask = async () => {
+    // Chrome Android mostra il prompt solo dentro un gesto utente: è questo click.
+    const result = await Notification.requestPermission();
+    setPermission(result);
+    if (result === "granted") toast.success("Notifiche attivate: ti avviso quando ci sono nuovi bandi.");
+  };
+
+  return (
+    <div
+      className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-white/[0.03] p-4 sm:flex-row sm:items-center"
+      data-testid="notifications-card"
+    >
+      <Bell className="size-5 shrink-0 text-accent" />
+      <p className="flex-1 text-sm text-muted">
+        {permission === "denied"
+          ? "Le notifiche sono bloccate dal browser: sbloccale dalle impostazioni del sito per riceverle."
+          : "Vuoi un avviso quando il catalogo ha nuovi bandi compatibili con il tuo profilo?"}
+      </p>
+      {permission === "default" && (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 shrink-0"
+          onClick={() => void ask()}
+          data-testid="btn-enable-notifications"
+        >
+          <Bell className="size-4" /> Attiva notifiche
+        </Button>
+      )}
     </div>
   );
 }

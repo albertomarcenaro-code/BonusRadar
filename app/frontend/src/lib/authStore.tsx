@@ -106,13 +106,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     loadProfile(stored.token)
       .then((p) => {
-        if (!active) return;
-        setProfile(p);
-        // Notifiche locali (Strategia A): il permesso si chiede una volta sola e
-        // solo se l'utente non ha ancora risposto, senza bloccare il render.
-        if ("Notification" in window && Notification.permission === "default") {
-          void Notification.requestPermission();
-        }
+        // Il permesso delle notifiche non si chiede qui: serve un gesto
+        // esplicito (riquadro "Attiva notifiche" nel profilo).
+        if (active) setProfile(p);
       })
       .catch((e) => {
         if (!active) return;
