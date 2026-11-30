@@ -4,8 +4,6 @@ import {
   ArrowDown,
   ArrowRight,
   Building2,
-  CheckCircle2,
-  Landmark,
   LogIn,
   Search,
   Sparkles,
@@ -18,9 +16,9 @@ import { Input } from "@/components/ui/input";
 import { Reveal } from "@/components/Reveal";
 import LiveScan, { demoMatches } from "@/pages/LiveScan";
 import { MatchBadge, MatchChecks } from "@/components/match";
-import { useCatalogStats, useScraperCatalog } from "@/lib/queries";
+import { useScraperCatalog } from "@/lib/queries";
 import type { CatalogSource } from "@/lib/types";
-import { fmtDateTime, fmtDate, hostOf } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { usePrefersReducedMotion, useScrollProgress } from "@/hooks/motion";
 import { setPendingKind, type UserKind } from "@/lib/userType";
 import { cn } from "@/lib/utils";
@@ -45,8 +43,6 @@ const RAIL = [
   { id: "metodo", label: "Metodo" },
   { id: "scansione", label: "Scansione" },
   { id: "profilo", label: "Profilo" },
-  { id: "fonti", label: "Fonti" },
-  { id: "registro", label: "Registro" },
   { id: "inizia", label: "Inizia" },
 ];
 
@@ -57,19 +53,15 @@ export default function Landing() {
   const reduced = usePrefersReducedMotion();
   const progress = useScrollProgress();
   const { data: catalog } = useScraperCatalog();
-  // Contatori del registro letti dal database (RPC catalog_stats): cambiano a
-  // ogni run dello scraper, anche restando su questa pagina.
-  const { data: stats } = useCatalogStats();
   // Memoizzato: un `?? []` inline creerebbe un array nuovo a ogni render e
   // invaliderebbe i useMemo dipendenti da `bonuses`.
   const bonuses = useMemo(() => catalog?.bonuses ?? [], [catalog]);
-  // Fonti dell'ultimo snapshot: le schede della sezione "Fonti" e i contatori
-  // (numero portali, log del registro) leggono da qui.
+  // Fonti dell'ultimo snapshot: hero e sezione "Scansione" leggono il numero
+  // di portali da qui.
   const sources = useMemo<CatalogSource[]>(
     () => (catalog?.sources?.length ? catalog.sources : FALLBACK_SOURCES),
     [catalog],
   );
-  const sourceHosts = useMemo(() => Array.from(new Set(sources.map((s) => hostOf(s.url)))), [sources]);
 
   // Ricerca: il valore iniziale arriva da ?q=
   useEffect(() => {
@@ -126,8 +118,6 @@ export default function Landing() {
           </a>
           <nav className="hidden items-center gap-8 text-sm text-muted md:flex" data-testid="landing-nav">
             <a href="#scansione" className="transition-colors hover:text-accent">Scansione</a>
-            <a href="#fonti" className="transition-colors hover:text-accent">Fonti</a>
-            <a href="#registro" className="transition-colors hover:text-accent">Registro</a>
           </nav>
           <div className="flex items-center gap-2">
             <Link to={`/auth?returnTo=${encodeURIComponent("/dashboard")}`} data-testid="landing-login">
@@ -501,165 +491,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ================= SLIDE 6 · FONTI (LIGHT) ================= */}
-      <section id="fonti" className="slide-compact section-light" data-testid="landing-fonti">
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <Reveal>
-                <p className="eyebrow">Fonti ufficiali</p>
-              </Reveal>
-              <Reveal delay={80}>
-                <h2 className="mt-3 font-display text-3xl font-bold leading-[1.1] text-ink sm:text-5xl" data-testid="landing-sources-title">
-                  Fonti &amp; Portali Monitorati
-                </h2>
-              </Reveal>
-              <Reveal delay={140}>
-                <p className="mt-3 max-w-2xl text-lg text-muted">
-                  Aggiornamento diretto dalle fonti ufficiali: nessun aggregatore di terze parti, solo bandi verificati
-                  sui portali delle istituzioni.
-                </p>
-              </Reveal>
-            </div>
-            <Reveal delay={180}>
-              <span className="chip !border-positive/40 !bg-positive/10 !text-positive">
-                <span className="size-1.5 animate-pulse-dot rounded-full bg-positive" />
-                Scansione automatica · ogni lunedì
-              </span>
-            </Reveal>
-          </div>
-
-          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="landing-sources-list">
-            {sources.map((s, i) => (
-              <li key={s.name}>
-                <Reveal delay={i * 90}>
-                  <div className="panel interactive flex h-full items-start gap-3 rounded-2xl p-5" data-testid="landing-source-card">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent/10">
-                      {s.name.includes("Regione") ? (
-                        <Building2 className="size-5 text-accent" />
-                      ) : (
-                        <Landmark className="size-5 text-accent" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <a
-                        href={s.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-ink hover:text-accent hover:underline"
-                      >
-                        {s.name}
-                      </a>
-                      <p className="text-sm text-muted">{s.scope}</p>
-                      <p className="mt-1 font-mono text-xs text-dim">{hostOf(s.url)}</p>
-                    </div>
-                  </div>
-                </Reveal>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* ================= SLIDE 7 · REGISTRO (DARK) ================= */}
-      <section id="registro" className="slide section-dark" data-testid="landing-registro">
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
-          <Reveal>
-            <span className="chip">
-              <span className="size-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(34,211,238,0.9)]" />
-              Sistema operativo
-            </span>
-          </Reveal>
-          <Reveal delay={80}>
-            <h2 className="mt-4 font-display text-3xl font-bold leading-[1.1] text-ink sm:text-5xl" data-testid="landing-scan-card-title">
-              Registro scansioni
-            </h2>
-          </Reveal>
-          <Reveal delay={140}>
-            <p className="mt-3 text-sm text-muted" data-testid="landing-last-scan">
-              Ultima scansione automatica:{" "}
-              <span className="font-mono font-semibold text-ink">{fmtDateTime(catalog?.generated_at ?? null)}</span>
-            </p>
-          </Reveal>
-
-          <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-            <div className="flex flex-col gap-6">
-              {/* Statistiche del registro */}
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  {
-                    v: String(stats?.bonuses ?? catalog?.stats?.bonuses ?? catalog?.count ?? bonuses.length),
-                    l: "Bandi catalogati",
-                    test: "landing-stat-count",
-                  },
-                  {
-                    // Coerente con le schede sopra: è il numero di fonti
-                    // elencate nello snapshot, non un contatore separato.
-                    v: String(sources.length),
-                    l: "Fonti monitorate",
-                    test: "landing-stat-portals",
-                  },
-                ].map((s, i) => (
-                  <Reveal key={s.l} delay={i * 90}>
-                    <div className="panel-sub px-4 py-4">
-                      <dd className="font-display text-2xl font-bold text-accent sm:text-3xl" data-testid={s.test}>
-                        {s.v}
-                      </dd>
-                      <dt className="mt-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-dim">{s.l}</dt>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-
-              {/* Log dello scraper */}
-              <Reveal delay={200}>
-                <div className="terminal p-4 font-mono text-xs leading-relaxed sm:text-[0.8125rem]" data-testid="landing-scan-log">
-                  <p className="text-dim">[scraper] esecuzione schedulata · GitHub Actions</p>
-                  <p className="text-dim">
-                    [scraper] fonti: {sources.length} portali · {sourceHosts.slice(0, 4).join(" · ")}
-                    {sourceHosts.length > 4 ? " · …" : ""}
-                  </p>
-                  <p className="text-dim">[scraper] deduplica avvisi · verifica scadenze</p>
-                  <p className="text-positive" data-testid="landing-scan-log-ok">
-                    [scraper] catalogo aggiornato: {catalog?.count ?? bonuses.length} bonus
-                  </p>
-                </div>
-              </Reveal>
-            </div>
-
-            {/* Aside edge-accent */}
-            <Reveal delay={260}>
-              <aside
-                className="panel edge-accent flex h-full flex-col justify-center rounded-2xl p-6 sm:p-8"
-                data-testid="landing-scan-cta"
-              >
-                <CheckCircle2 className="size-8 text-accent" />
-                <h3 className="mt-4 font-display text-2xl font-bold leading-snug text-ink">
-                  Accedi per lo storico completo
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">
-                  Dentro l'app trovi lo storico dettagliato di ogni scansione, le scadenze imminenti dei tuoi bonus e
-                  le pratiche pronte da firmare.
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Link to={`/auth?returnTo=${encodeURIComponent("/dashboard")}`} data-testid="landing-scan-cta-button">
-                    <Button size="lg">
-                      Accedi ora <ArrowRight className="size-4" />
-                    </Button>
-                  </Link>
-                  <Link to="/bonus" data-testid="landing-scan-cta-catalog">
-                    <Button variant="outline" size="lg">
-                      <Sparkles className="size-4" /> Esplora il catalogo
-                    </Button>
-                  </Link>
-                </div>
-              </aside>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= SLIDE 8 · INIZIA (DARK) + FOOTER ================= */}
+      {/* ================= SLIDE 6 · INIZIA (DARK) + FOOTER ================= */}
       <section id="inizia" className="slide section-dark" data-testid="landing-inizia">
         <div className="mx-auto w-full max-w-6xl px-4 text-center sm:px-8">
           <Reveal>
