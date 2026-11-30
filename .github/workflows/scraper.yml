@@ -79,5 +79,9 @@ jobs:
             echo "Nessuna modifica al catalogo: nessun commit."
           else
             git commit -m "Aggiornamento automatico catalogo bonus (scraper settimanale)"
+            # main può essersi mosso durante la run (un deploy parte da qui):
+            # senza rebase il push viene rifiutato e il catalogo appena
+            # generato va perso.
+            git pull --rebase origin main
             git push
           fi 
