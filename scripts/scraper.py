@@ -48,7 +48,7 @@ JSON. Sono previste due configurazioni, in ordine di preferenza:
                                            gemini-3.5-flash-lite (piano
                                            gratuito), override con LLM_MODEL
 
-Senza chiavi lo scraper funziona come prima. `LLM_MAX_CALLS` (default 20)
+Senza chiavi lo scraper funziona come prima. `LLM_MAX_CALLS` (default 50)
 limita le chiamate per run e `BONUSRADAR_NO_LLM=1` disattiva del tutto il
 fallback.
 """
@@ -2305,7 +2305,7 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
-LLM_MAX_CALLS = _env_int("LLM_MAX_CALLS", 20)
+LLM_MAX_CALLS = _env_int("LLM_MAX_CALLS", 50)
 
 LLM_PROMPT = """Sei un assistente che estrae dati strutturati da pagine web di bandi italiani.
 Dal testo seguente estrai SOLO queste informazioni, rispondendo in JSON:
