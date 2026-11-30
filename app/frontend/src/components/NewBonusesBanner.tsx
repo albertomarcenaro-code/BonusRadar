@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, X } from "lucide-react";
+import { Bell, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/lib/authStore";
 import { useBonuses } from "@/lib/queries";
 import { countNewCompatible, notifyNewCompatible, readLastVisit, writeLastVisit } from "@/lib/newBonuses";
@@ -17,6 +17,16 @@ export default function NewBonusesBanner() {
   const [count, setCount] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const evaluated = useRef(false);
+  // Permesso notifiche: si legge una volta e si aggiorna dopo il click, così il
+  // pulsante sparisce senza ricaricare.
+  const [permission, setPermission] = useState<NotificationPermission | null>(
+    "Notification" in window ? Notification.permission : null,
+  );
+
+  const askNotifications = async () => {
+    // Chrome Android mostra il prompt solo dentro un gesto utente: è questo click.
+    setPermission(await Notification.requestPermission());
+  };
 
   useEffect(() => {
     if (evaluated.current || !token || !profile || !bonuses?.length) return;
@@ -38,7 +48,7 @@ export default function NewBonusesBanner() {
 
   return (
     <div
-      className="flex items-center justify-center gap-3 border-b border-accent/25 bg-accent/[0.08] px-4 py-2.5 text-sm text-ink"
+      className="flex flex-wrap items-center justify-center gap-3 border-b border-accent/25 bg-accent/[0.08] px-4 py-2.5 text-sm text-ink"
       role="status"
       data-testid="new-bonuses-banner"
     >
@@ -46,6 +56,16 @@ export default function NewBonusesBanner() {
       <p>
         Ci sono <strong className="text-accent">{count}</strong> nuovi bandi che potrebbero fare per te!
       </p>
+      {permission === "default" && (
+        <button
+          type="button"
+          onClick={() => void askNotifications()}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-accent/40 px-2.5 py-1 text-xs font-semibold text-accent transition-colors hover:bg-accent/10"
+          data-testid="new-bonuses-enable-notifications"
+        >
+          <Bell className="size-3.5" /> Attiva notifiche
+        </button>
+      )}
       <Link to="/bonus" className="ml-1 shrink-0 font-semibold text-accent hover:underline">
         Vedi
       </Link>
