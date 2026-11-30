@@ -22,7 +22,10 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 38 fonti (erano 22) con lettura del dettaglio per scheda: 15 minuti
+    # lasciavano poco margine. Con 30 minuti una run lenta non viene uccisa a
+    # metà scrittura; il tetto mensile dei minuti resta basso (4 run al mese).
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -59,7 +62,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 scripts/scraper.py
 
+      # Anche se lo scraper esce con errore (database non aggiornato), il file
+      # JSON va committato lo stesso: è il catalogo di riserva degli utenti
+      # non autenticati e non deve invecchiare per un guasto a Supabase.
       - name: Commit catalogo JSON (se cambiato)
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "bonusradar-scraper-bot"
           git config user.email "bonusradar-scraper-bot@users.noreply.github.com"
