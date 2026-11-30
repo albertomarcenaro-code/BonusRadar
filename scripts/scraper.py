@@ -1545,7 +1545,7 @@ def _source_slug(name: str) -> str:
     return slug or "fonte"
 
 
-def sync_catalog_sources(url: str, key: str, sources: list[dict]) -> None:
+def sync_catalog_sources(url: str, key: str, sources: list[dict]) -> bool:
     """Specchia l'elenco del codice in `catalog_sources` (una sola lista).
 
     Le fonti sono definite in `SOURCES`: questa funzione allinea la tabella a
@@ -1585,7 +1585,7 @@ def sync_catalog_sources(url: str, key: str, sources: list[dict]) -> None:
     ok, body = request(base + "?select=slug,name&limit=500")
     if not ok:
         print(f"⚠︎ catalog_sources non sincronizzabile: {body}")
-        return
+        return False
     try:
         existing = {
             row["name"]: row["slug"]
@@ -1594,7 +1594,7 @@ def sync_catalog_sources(url: str, key: str, sources: list[dict]) -> None:
         }
     except ValueError:
         print("⚠︎ catalog_sources: risposta illeggibile, sincronizzazione saltata")
-        return
+        return False
 
     added = updated = failed = 0
     names = {s["name"] for s in sources}
@@ -1640,6 +1640,7 @@ def sync_catalog_sources(url: str, key: str, sources: list[dict]) -> None:
         f"{added} inserite, {disabled} disattivate"
         + (f", {failed} errori" if failed else "")
     )
+    return failed == 0
 
 
 def supabase_snapshot(url: str, key: str) -> set[str] | None:
@@ -3144,20 +3145,39 @@ def main() -> int:
     )
     host = supabase_host(url) if url else ""
     archive = not args.no_archive
+    # Errori che devono far fallire la run: un database fermo non deve passare
+    # inosservato dietro un JSON aggiornato e una run verde.
+    db_errors: list[str] = []
+    if url and not service_key:
+        print(
+            "::error::SUPABASE_SERVICE_ROLE_KEY assente: con la sola chiave anon la RLS "
+            "blocca le scritture, quindi `bonuses` e `catalog_sources` non vengono "
+            "aggiornate e il catalogo pubblico resta fermo al file JSON. Aggiungi il "
+            "secret in Settings → Secrets and variables → Actions."
+        )
+        db_errors.append("SUPABASE_SERVICE_ROLE_KEY assente: nessuna scrittura su Supabase")
+    elif url and not key:
+        print(
+            "::error::SUPABASE_URL impostato ma nessuna chiave Supabase: il database non "
+            "verrà aggiornato. Imposta SUPABASE_SERVICE_ROLE_KEY e VITE_SUPABASE_ANON_KEY "
+            "nei secret del repository."
+        )
+        db_errors.append("nessuna chiave Supabase: database non aggiornato")
 
     # 0) elenco fonti: UNO SOLO, quello di `SOURCES`. La tabella
     # `catalog_sources` è solo lo specchio che alimenta i contatori pubblici:
     # si allinea qui, prima di scandire, così non può divergere dal codice.
     sources: list[dict] = SOURCES
     if url and service_key:
-        sync_catalog_sources(url, service_key, sources)
+        if not sync_catalog_sources(url, service_key, sources):
+            db_errors.append("catalog_sources non allineata all'elenco del codice")
         mirror = supabase_sources(url, service_key)
         if mirror is not None and len(mirror) != len(sources):
             print(
                 f"⚠︎ catalog_sources: {len(mirror)} abilitate dopo la sincronizzazione, "
                 f"attese {len(sources)}"
             )
-    elif url and key:
+    elif key:
         print(
             "ℹ︎ Senza SUPABASE_SERVICE_ROLE_KEY la tabella catalog_sources non si "
             f"aggiorna: scansiono comunque le {len(sources)} fonti del codice"
@@ -3277,11 +3297,6 @@ def main() -> int:
     db_rows: int | None = None
     if rows and url and key:
         print(f"→ Supabase: progetto {host}")
-        if not service_key:
-            print(
-                "::warning::SUPABASE_SERVICE_ROLE_KEY assente: con la sola chiave anon la RLS "
-                "blocca la scrittura su bonuses. Finché il secret non c'è, resta aggiornato solo il JSON."
-            )
         ok, detail = supabase_upsert(url, key, rows)
         if not ok and "gate_status" in detail.lower():
             # Migrazione del gate non ancora eseguita: si riscrive senza le
@@ -3310,6 +3325,8 @@ def main() -> int:
         print(f"{'✓' if ok else '⚠︎'} Supabase {'aggiornato' if ok else 'non aggiornato'} ({detail})")
         if not ok:
             print("  proseguo con il solo file JSON")
+            print(f"::error::scrittura su bonuses non riuscita: {detail}")
+            db_errors.append(f"scrittura su bonuses non riuscita: {detail}")
 
         expected = {normalize_title(r["title"]) for r in rows}
 
@@ -3339,10 +3356,24 @@ def main() -> int:
     elif rows:
         print("ℹ︎ Credenziali Supabase non presenti → solo file JSON")
 
+    def db_failure_exit() -> int:
+        """1 se il database non è stato aggiornato (il JSON è comunque scritto)."""
+        if not db_errors:
+            return 0
+        print(
+            "\n::error::Database Supabase NON aggiornato in questa run: "
+            + " | ".join(db_errors)
+        )
+        print(
+            "   Il catalogo JSON è stato scritto, ma gli utenti autenticati e i "
+            "contatori pubblici leggono il database: controlla secret e RLS."
+        )
+        return 1
+
     # 3) JSON di fallback (sempre: serve agli utenti non autenticati)
     if rows == 0 and json_path.exists():
         print(f"ℹ︎ Nessun nuovo bonus: mantengo il file esistente {json_path}")
-        return 0
+        return db_failure_exit()
     write_json(
         json_path,
         rows,
@@ -3353,7 +3384,7 @@ def main() -> int:
         quality=quality,
         sources=sources,
     )
-    return 0
+    return db_failure_exit()
 
 
 if __name__ == "__main__":
