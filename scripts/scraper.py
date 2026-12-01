@@ -112,6 +112,9 @@ DEFAULT_JSON_PATH = os.environ.get(
 # scripts/import_incentivi.py, accanto al catalogo. Se manca, il run principale
 # prosegue senza: l'import è un'aggiunta, non un requisito.
 IMPORT_JSON_NAME = "incentivi_import.json"
+# Riepilogo della run, versionato: bandi in catalogo, fonti scansionate ed
+# esito Supabase si leggono dal repo senza aprire i log di GitHub Actions.
+STATUS_JSON_NAME = "scraper_status.json"
 IMPORT_SOURCE = "incentivitalia"
 # Campi che una scheda importata può aggiornare su una già in catalogo: identità
 # (`id`), data di scoperta e contatori di obsolescenza restano quelli della run.
@@ -3098,9 +3101,29 @@ def write_json(
     )
 
 
+def write_status(path: Path, status: dict) -> None:
+    """Scrive il riepilogo della run (file piccolo, senza segreti).
+
+    Lo committa il workflow insieme al catalogo: `run.ok` e il timestamp dicono
+    se l'ultima run è andata a buon fine e quanti bandi ha messo in catalogo,
+    senza dover leggere i log di Actions.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"✓ Riepilogo run: {path}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Scraper fonti ufficiali BonusRadar")
     ap.add_argument("--json", default=DEFAULT_JSON_PATH, help=f"percorso del file JSON (default: {DEFAULT_JSON_PATH})")
+    ap.add_argument(
+        "--status",
+        default="",
+        help=(
+            "percorso del riepilogo della run "
+            f"(default: {STATUS_JSON_NAME} accanto al file JSON)"
+        ),
+    )
     ap.add_argument(
         "--no-archive",
         action="store_true",
@@ -3132,6 +3155,8 @@ def main() -> int:
         ),
     )
     args = ap.parse_args()
+    json_path = Path(args.json)
+    status_path = Path(args.status) if args.status else json_path.with_name(STATUS_JSON_NAME)
 
     print("BonusRadar scraper — avvio\n")
 
@@ -3208,15 +3233,22 @@ def main() -> int:
         elif found:
             healthy_sources.add(source["name"])
         for bonus in found:
-            key = normalize_title(bonus["title"])
-            if key in seen:
+            # Attenzione: `key` qui è la chiave Supabase. Riusarla come chiave
+            # di deduplica la sovrascrive con un titolo e la scrittura sul
+            # database parte con `Authorization: Bearer <titolo>`.
+            title_key = normalize_title(bonus["title"])
+            if title_key in seen:
                 continue
-            seen.add(key)
+            seen.add(title_key)
             rows.append(bonus)
         time.sleep(DELAY_BETWEEN_REQUESTS)
-    print(f"\nTotale bonus estratti: {len(rows)}")
-
-    json_path = Path(args.json)
+    extracted_count = len(rows)
+    print(f"\nTotale bonus estratti: {extracted_count}")
+    idle_sources = sorted(
+        s["name"]
+        for s in sources
+        if s["name"] not in failed_sources and s["name"] not in healthy_sources
+    )
 
     # 1b) unione con il catalogo esistente, prima di Supabase: così anche
     # l'archiviazione e i contatori vedono le schede conservate come attive.
@@ -3259,6 +3291,7 @@ def main() -> int:
     news_items: list[dict] = []
     expired: list[dict] = []
     quality: dict = {}
+    verified_count = 0
     if rows:
         verified, quarantine, news_items, expired = split_catalog(rows)
         quality = quality_metrics(verified, quarantine, news_items, expired)
@@ -3276,6 +3309,7 @@ def main() -> int:
             f"documenti {quality['fill']['documents_pct']}%"
         )
         rows = verified
+        verified_count = len(verified)
 
     # 1d) import dagli open data di Incentivi Italia (solo persone fisiche):
     # entra nel catalogo prima di Supabase, così le schede compaiono anche per
@@ -3295,6 +3329,8 @@ def main() -> int:
 
     # 2) Supabase (se configurato)
     db_rows: int | None = None
+    db_write_ok: bool | None = None
+    db_detail = ""
     if rows and url and key:
         print(f"→ Supabase: progetto {host}")
         ok, detail = supabase_upsert(url, key, rows)
@@ -3322,6 +3358,7 @@ def main() -> int:
                 "supabase_catalog_stats.sql. Riscrivo senza marcare i bandi attivi."
             )
             ok, detail = supabase_upsert(url, key, rows, mark_active=False)
+        db_write_ok, db_detail = ok, detail
         print(f"{'✓' if ok else '⚠︎'} Supabase {'aggiornato' if ok else 'non aggiornato'} ({detail})")
         if not ok:
             print("  proseguo con il solo file JSON")
@@ -3356,24 +3393,64 @@ def main() -> int:
     elif rows:
         print("ℹ︎ Credenziali Supabase non presenti → solo file JSON")
 
-    def db_failure_exit() -> int:
-        """1 se il database non è stato aggiornato (il JSON è comunque scritto)."""
-        if not db_errors:
-            return 0
-        print(
-            "\n::error::Database Supabase NON aggiornato in questa run: "
-            + " | ".join(db_errors)
+    def finish() -> int:
+        """Scrive il riepilogo e restituisce 1 se il database non è aggiornato.
+
+        Il riepilogo si scrive anche quando la run fallisce: è proprio il caso
+        in cui serve leggerne l'esito. Contiene solo conteggi e nomi di fonte,
+        mai chiavi o URL con credenziali.
+        """
+        code = 0
+        if db_errors:
+            print(
+                "\n::error::Database Supabase NON aggiornato in questa run: "
+                + " | ".join(db_errors)
+            )
+            print(
+                "   Il catalogo JSON è stato scritto, ma gli utenti autenticati e i "
+                "contatori pubblici leggono il database: controlla secret e RLS."
+            )
+            code = 1
+        write_status(
+            status_path,
+            {
+                "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "run": {
+                    "ok": code == 0,
+                    "exit_code": code,
+                    "llm_chiamate": _llm_calls,
+                    "llm_budget": LLM_MAX_CALLS,
+                },
+                "catalog": {
+                    "estratti": extracted_count,
+                    "in_catalogo": verified_count,
+                    "quarantena": len(quarantine),
+                    "notizie": len(news_items),
+                    "scaduti": len(expired),
+                    "righe_in_bonuses": db_rows,
+                },
+                "sources": {
+                    "totali": len(sources),
+                    "scansionate": len(sources) - len(failed_sources),
+                    "mute": sorted(failed_sources),
+                    "senza_candidati": idle_sources,
+                },
+                "supabase": {
+                    "configurato": bool(url and key),
+                    "progetto": host,
+                    "service_role": bool(service_key),
+                    "scrittura_ok": db_write_ok,
+                    "dettaglio": db_detail,
+                    "errori": db_errors,
+                },
+            },
         )
-        print(
-            "   Il catalogo JSON è stato scritto, ma gli utenti autenticati e i "
-            "contatori pubblici leggono il database: controlla secret e RLS."
-        )
-        return 1
+        return code
 
     # 3) JSON di fallback (sempre: serve agli utenti non autenticati)
     if rows == 0 and json_path.exists():
         print(f"ℹ︎ Nessun nuovo bonus: mantengo il file esistente {json_path}")
-        return db_failure_exit()
+        return finish()
     write_json(
         json_path,
         rows,
@@ -3384,7 +3461,7 @@ def main() -> int:
         quality=quality,
         sources=sources,
     )
-    return db_failure_exit()
+    return finish()
 
 
 if __name__ == "__main__":

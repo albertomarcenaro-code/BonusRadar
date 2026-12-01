@@ -63,14 +63,19 @@ jobs:
         run: python3 scripts/scraper.py
 
       # Anche se lo scraper esce con errore (database non aggiornato), il file
-      # JSON va committato lo stesso: è il catalogo di riserva degli utenti
-      # non autenticati e non deve invecchiare per un guasto a Supabase.
+      # JSON e il riepilogo vanno committati lo stesso: il JSON è il catalogo di
+      # riserva degli utenti non autenticati e non deve invecchiare per un guasto
+      # a Supabase, il riepilogo è l'unico modo per leggere l'esito dal repo.
       - name: Commit catalogo JSON (se cambiato)
         if: ${{ !cancelled() }}
         run: |
           git config user.name "bonusradar-scraper-bot"
           git config user.email "bonusradar-scraper-bot@users.noreply.github.com"
           git add app/frontend/public/data/bonuses.json
+          # Riepilogo della run (bandi in catalogo, fonti scansionate, esito
+          # Supabase): l'esito si legge dal repo, senza aprire i log.
+          git add app/frontend/public/data/scraper_status.json 2>/dev/null \
+            || echo "scraper_status.json assente: nessun riepilogo da committare."
           # File generato dal passo open data: al primo giro non è ancora
           # tracciato, quindi l'add non deve far fallire il commit.
           git add app/frontend/public/data/incentivi_import.json 2>/dev/null \
