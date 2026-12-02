@@ -106,6 +106,10 @@ MISS_LIMIT = 3
 ARCHIVE_MIN_KEEP = 10    # bandi estratti minimi perché l'archiviazione avvenga
 ARCHIVE_MIN_SHARE = 0.5  # i bandi trovati devono essere ≥ 50% degli attivi
 ARCHIVE_BATCH = 100      # id per richiesta PATCH (limite di lunghezza dell'URL)
+# Righe per POST su `bonuses`: un corpo unico da migliaia di schede (alcuni MB)
+# è fragile — un solo carattere rifiutato fa perdere TUTTE le righe — e più
+# lento da validare. A blocchi il guasto resta locale e si isola riga per riga.
+UPSERT_BATCH = 250
 
 DEFAULT_JSON_PATH = os.environ.get(
     "BONUSES_JSON_PATH", "app/frontend/public/data/bonuses.json"
@@ -1008,8 +1012,38 @@ class FetchError(Exception):
         self.status = status
 
 
+# Contenuti che non sono pagine: decodificarli come HTML produce testo
+# spazzatura (un PDF letto come testo finisce nei "documenti richiesti").
+BINARY_MAGIC = (b"%PDF", b"PK\x03\x04", b"\x1f\x8b", b"\x89PNG", b"\xff\xd8\xff", b"GIF8")
+BINARY_TYPES = (
+    "application/pdf",
+    "application/zip",
+    "application/gzip",
+    "application/octet-stream",
+    "application/msword",
+    "application/vnd.openxmlformats",
+    "application/vnd.ms-excel",
+    "application/vnd.oasis.opendocument",
+    "image/",
+    "audio/",
+    "video/",
+)
+
+
+def _binary_body(body: bytes, content_type: str) -> bool:
+    """Vero se il corpo è un file (PDF, ZIP, immagine…) e non markup."""
+    if content_type and content_type.startswith(BINARY_TYPES):
+        return True
+    return body.startswith(BINARY_MAGIC) or b"\x00" in body[:1024]
+
+
 def fetch(url: str, user_agent: str = USER_AGENT) -> str:
-    """Scarica una pagina HTTP(S) restituendo l'HTML come testo."""
+    """Scarica una pagina HTTP(S) restituendo l'HTML come testo.
+
+    I contenuti binari (PDF e affini) non vengono decodificati: un PDF letto
+    come HTML diventa una sequenza di caratteri di sostituzione, che finiva nei
+    campi del bando e faceva rifiutare l'intero upsert su Supabase.
+    """
     req = urllib.request.Request(
         url, headers={"User-Agent": user_agent, "Accept": "text/html,application/xhtml+xml"}
     )
@@ -1023,6 +1057,9 @@ def fetch(url: str, user_agent: str = USER_AGENT) -> str:
                 # parziale contiene comunque i link e il testo utile, meglio
                 # usarlo che far fallire l'intera run.
                 body = exc.partial
+            content_type = (resp.headers.get_content_type() or "").lower()
+            if _binary_body(body, content_type):
+                raise FetchError(None, f"contenuto non HTML ({content_type or 'tipo sconosciuto'})")
             return body.decode(charset, errors="replace")
     except urllib.error.HTTPError as exc:
         raise FetchError(exc.code, exc.reason) from exc
@@ -1133,6 +1170,9 @@ def build_bonus(source: dict, url: str, raw_title: str, extra_text: str = "") ->
     requisiti e documenti senza sostituire il titolo."""
     title = clean_title(raw_title)
     if len(title) < 12:
+        return None
+    if _implausible_text(raw_title) or _implausible_text(title):
+        # Link a un PDF o a un binario: il "titolo" estratto è rumore.
         return None
     # Voci di menu/navigazione che superano il filtro keyword ma non sono bandi
     # (es. "Bandi e concorsi", "In primo piano"): scartate qui per non sporcare
@@ -1402,58 +1442,113 @@ def scrape_source(source: dict) -> tuple[list[dict], bool]:
 # Output: Supabase + JSON
 # ---------------------------------------------------------------
 
-def supabase_upsert(
-    url: str,
-    key: str,
-    rows: list[dict],
-    *,
-    mark_active: bool = True,
-    with_target: bool = True,
-    with_gate: bool = True,
-) -> tuple[bool, str]:
-    """Upsert su PostgREST: POST /rest/v1/bonuses?on_conflict=norm_title.
+# Caratteri che Postgres non accetta in una colonna `text`: il NUL (`\u0000`) e
+# gli altri controlli C0, tranne tabulazione e a capo che sono testo legittimo.
+# Una sola stringa con NUL fa rispondere a PostgREST 22P05 "unsupported Unicode
+# escape sequence" per l'INTERO corpo: era questo a far perdere tutte le righe
+# dell'upsert (e a far dire "63 titoli non risultano in bonuses").
+DB_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+LONE_SURROGATES = re.compile(r"[\ud800-\udfff]")
 
-    `mark_active` rimette `is_active = true`: un bando archiviato che ricompare
-    torna in vigore senza intervento manuale. Si disattiva solo quando la
-    colonna non esiste ancora (supabase_catalog_stats.sql non eseguito).
+
+def clean_db_text(value: str) -> str:
+    """Testo scrivibile su PostgREST: via NUL, controlli e surrogati isolati."""
+    cleaned = DB_CONTROL_CHARS.sub("", value)
+    if LONE_SURROGATES.search(cleaned):
+        # json.dumps li emette come \udXXX, anch'essi rifiutati da Postgres.
+        cleaned = LONE_SURROGATES.sub("", cleaned)
+    return cleaned
+
+
+REPLACEMENT_CHAR = "\ufffd"
+
+
+def _implausible_text(text: str) -> bool:
+    """Vero per il testo che in realtà è un file binario letto come testo.
+
+    Il segnale è il carattere di sostituzione di `errors="replace"` (più i
+    controlli C0): un testo vero non ne ha quasi mai, un PDF decodificato ne è
+    pieno. Serve a non pubblicare "documenti" che sono byte di un PDF.
     """
-    endpoint = url.rstrip("/") + "/rest/v1/bonuses?on_conflict=norm_title"
-    payload = json.dumps(
-        [
-            {
-                "title": r["title"],
-                "authority": r["authority"],
-                "category": r["category"],
-                "amount": r["amount"],
-                "deadline": r["deadline"],
-                "summary": r["summary"],
-                "requirements": r["requirements"],
-                "required_documents": list(r.get("required_documents") or []),
-                "source_url": r["source_url"],
-                "source_name": r["source_name"],
-                **({"target": r.get("target") or ["persona", "impresa"]} if with_target else {}),
-                # Tutto ciò che arriva qui ha passato il gate: nel database la
-                # colonna dice perché, così la tabella resta allineata ai bandi
-                # verificati anche senza rieseguire la migrazione.
-                **(
-                    {
-                        "gate_status": "bando",
-                        "gate_reason": r.get("gate_reason") or "",
-                        "detail_fetched_at": r.get("detail_fetched_at"),
-                        "source_excerpts": r.get("source_excerpts") or {},
-                    }
-                    if with_gate
-                    else {}
-                ),
-                "is_new": r["is_new"],
-                **({"is_active": True} if mark_active else {}),
-            }
-            for r in rows
-        ]
-    ).encode("utf-8")
+    if not text:
+        return False
+    bad = text.count(REPLACEMENT_CHAR)
+    bad += sum(1 for c in text if ord(c) < 32 and c not in "\t\n\r")
+    return bad / len(text) > 0.02
+
+
+def clean_db_value(value):
+    """`clean_db_text` su ogni stringa dentro liste e dizionari."""
+    if isinstance(value, str):
+        return clean_db_text(value)
+    if isinstance(value, list):
+        return [clean_db_value(v) for v in value]
+    if isinstance(value, dict):
+        return {k: clean_db_value(v) for k, v in value.items()}
+    return value
+
+
+def clean_bonus_row(row: dict) -> dict:
+    """Riga pronta per database e JSON: stringhe pulite, liste senza binari."""
+    cleaned = clean_db_value(row)
+    for field in ("requirements", "required_documents"):
+        items = cleaned.get(field)
+        if isinstance(items, list):
+            cleaned[field] = [
+                item
+                for item in items
+                if isinstance(item, str) and item.strip() and not _implausible_text(item)
+            ][:12]
+    excerpts = cleaned.get("source_excerpts")
+    if isinstance(excerpts, dict):
+        # Le citazioni finiscono nel catalogo pubblico: una citazione che è
+        # rumore binario non si pubblica.
+        cleaned["source_excerpts"] = {
+            key: value
+            for key, value in excerpts.items()
+            if isinstance(value, str) and value and not _implausible_text(value)
+        }
+    return cleaned
+
+
+def _bonus_row(
+    r: dict,
+    *,
+    mark_active: bool,
+    with_target: bool,
+    with_gate: bool,
+) -> dict:
+    """Riga di `bonuses` come la vuole PostgREST, già ripulita per il database."""
+    row = {
+        "title": r["title"],
+        "authority": r["authority"],
+        "category": r["category"],
+        "amount": r["amount"],
+        "deadline": r["deadline"],
+        "summary": r["summary"],
+        "requirements": r["requirements"],
+        "required_documents": list(r.get("required_documents") or []),
+        "source_url": r["source_url"],
+        "source_name": r["source_name"],
+        "is_new": r["is_new"],
+    }
+    if with_target:
+        row["target"] = r.get("target") or ["persona", "impresa"]
+    if with_gate:
+        row["gate_status"] = "bando"
+        row["gate_reason"] = r.get("gate_reason") or ""
+        row["detail_fetched_at"] = r.get("detail_fetched_at")
+        row["source_excerpts"] = r.get("source_excerpts") or {}
+    if mark_active:
+        row["is_active"] = True
+    return clean_bonus_row(row)
+
+
+def _post_bonuses(endpoint: str, key: str, rows: list[dict]) -> tuple[bool, str]:
+    """Un POST su `bonuses` (upsert su `norm_title`)."""
     req = urllib.request.Request(
         endpoint,
-        data=payload,
+        data=json.dumps(rows).encode("utf-8"),
         method="POST",
         headers={
             "apikey": key,
@@ -1470,6 +1565,70 @@ def supabase_upsert(
         return False, f"HTTP {exc.code}: {body}"
     except Exception as exc:
         return False, str(exc)
+
+
+# Errori che dipendono dal CONTENUTO di una riga, non dallo schema: meritano un
+# secondo tentativo riga per riga, perché perdere una scheda è meglio che
+# perdere tutte quelle del blocco.
+ROW_LEVEL_ERRORS = ("22p05", "unsupported unicode", "22p02", "invalid input syntax", "22p04")
+
+
+def _row_level_error(detail: str) -> bool:
+    low = detail.lower()
+    return any(marker in low for marker in ROW_LEVEL_ERRORS)
+
+
+def supabase_upsert(
+    url: str,
+    key: str,
+    rows: list[dict],
+    *,
+    mark_active: bool = True,
+    with_target: bool = True,
+    with_gate: bool = True,
+) -> tuple[bool, str]:
+    """Upsert su PostgREST a blocchi: POST /rest/v1/bonuses?on_conflict=norm_title.
+
+    `mark_active` rimette `is_active = true`: un bando archiviato che ricompare
+    torna in vigore senza intervento manuale. Si disattiva solo quando la
+    colonna non esiste ancora (supabase_catalog_stats.sql non eseguito).
+
+    Le righe viaggiano a blocchi di `UPSERT_BATCH` e ogni stringa passa da
+    `clean_db_text`: un NUL rendeva invalido l'intero corpo e buttava via tutte
+    le schede della run. Se un blocco viene comunque rifiutato per un errore di
+    contenuto si riprova riga per riga, così si salvano le altre e il log dice
+    quale scheda è stata scartata e perché. Un errore di schema o di chiave
+    interrompe subito: chi chiama riprova senza le colonne opzionali.
+    """
+    endpoint = url.rstrip("/") + "/rest/v1/bonuses?on_conflict=norm_title"
+    payload_rows = [
+        _bonus_row(r, mark_active=mark_active, with_target=with_target, with_gate=with_gate)
+        for r in rows
+    ]
+    written = 0
+    rejected: list[str] = []
+    for start in range(0, len(payload_rows), UPSERT_BATCH):
+        batch = payload_rows[start : start + UPSERT_BATCH]
+        ok, detail = _post_bonuses(endpoint, key, batch)
+        if ok:
+            written += len(batch)
+            continue
+        if not _row_level_error(detail):
+            return False, detail
+        for row in batch:
+            row_ok, row_detail = _post_bonuses(endpoint, key, [row])
+            if row_ok:
+                written += 1
+            else:
+                title = str(row.get("title") or "?")[:70]
+                rejected.append(f"{title} ({row_detail[:90]})")
+    total = len(payload_rows)
+    if not rejected:
+        return written == total, f"{written}/{total} righe"
+    detail = f"{written}/{total} righe, {len(rejected)} scartate: " + "; ".join(rejected[:3])
+    if len(rejected) > 3:
+        detail += f" (+{len(rejected) - 3})"
+    return False, detail
 
 
 def supabase_host(url: str) -> str:
@@ -1617,7 +1776,7 @@ def sync_catalog_sources(url: str, key: str, sources: list[dict]) -> bool:
     }
 
     def request(url_: str, method: str = "GET", payload: dict | None = None) -> tuple[bool, str]:
-        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        data = json.dumps(clean_db_value(payload)).encode("utf-8") if payload is not None else None
         req = urllib.request.Request(url_, headers=headers, data=data, method=method)
         try:
             with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
@@ -1783,7 +1942,7 @@ def supabase_patch(url: str, key: str, ids: list[str], payload: dict) -> tuple[b
     Gli id sono UUID generati dal database, quindi entrano nell'URL tra
     virgolette senza bisogno di altro escaping.
     """
-    body = json.dumps(payload).encode("utf-8")
+    body = json.dumps(clean_db_value(payload)).encode("utf-8")
     for start in range(0, len(ids), ARCHIVE_BATCH):
         batch = ids[start : start + ARCHIVE_BATCH]
         values = ",".join(f'"{i}"' for i in batch)
@@ -2445,7 +2604,7 @@ def llm_provider() -> dict | None:
 
 def _http_json(url: str, headers: dict, payload: dict) -> dict:
     """POST JSON via urllib (nessuna dipendenza esterna) e risposta decodificata."""
-    body = json.dumps(payload).encode("utf-8")
+    body = json.dumps(clean_db_value(payload)).encode("utf-8")
     req = urllib.request.Request(
         url, data=body, method="POST", headers={**headers, "Content-Type": "application/json"}
     )
@@ -2973,8 +3132,10 @@ def deadline_is_past(deadline: str, today: datetime | None = None) -> bool:
 
 
 IMPORT_REFRESH_ENV = "BONUSRADAR_SKIP_IMPORT_REFRESH"
-IMPORT_REFRESH_TIMEOUT = 15
-IMPORT_REFRESH_RETRIES = 1
+# I portali pubblici italiani rispondono spesso oltre i 15s: con un timeout
+# così stretto il refresh falliva quasi sempre e restava il file vecchio.
+IMPORT_REFRESH_TIMEOUT = 30
+IMPORT_REFRESH_RETRIES = 2
 IMPORT_REFRESH_MAX_RESOURCES = 4
 
 
@@ -3163,10 +3324,13 @@ def write_json(
         "sources": public_sources(sources or []),
         # `discovered_at` di una scheda conservata resta quello originale: solo
         # le schede appena viste prendono la data di questa run.
-        "bonuses": [{**r, "discovered_at": r.get("discovered_at") or now} for r in rows],
+        "bonuses": [
+            {**clean_bonus_row(r), "discovered_at": r.get("discovered_at") or now}
+            for r in rows
+        ],
         # Fuori catalogo ma conservati per revisione e audit: non sono bandi
         # pubblicabili, quindi non entrano in conteggi, matching o alert.
-        "quarantine": quarantine or [],
+        "quarantine": [clean_bonus_row(r) for r in (quarantine or [])],
         "news": news or [],
         "quality": quality or {},
     }
@@ -3473,10 +3637,18 @@ def main() -> int:
 
         # L'HTTP 2xx da solo non prova che le righe siano in tabella: si rilegge
         # (dopo la pulizia, così il conteggio è quello finale).
-        present = supabase_snapshot(url, key) if service_key else None
-        if present is None:
+        if not ok:
+            # Una scrittura fallita lascia ovviamente fuori le schede di questa
+            # run: il riallineamento è già stato segnalato come errore, e un
+            # avviso "progetto sbagliato" qui manderebbe fuori strada.
+            print("ℹ︎ Verifica righe saltata: la scrittura su bonuses non è riuscita.")
+            present = None
+        elif not service_key:
             print("ℹ︎ Verifica righe saltata: serve SUPABASE_SERVICE_ROLE_KEY per leggere la tabella.")
+            present = None
         else:
+            present = supabase_snapshot(url, key)
+        if present is not None:
             matched = len(expected & present)
             db_rows = len(present)
             print(f"  righe in bonuses: {len(present)} · titoli di questo scraping presenti: {matched}/{len(expected)}")

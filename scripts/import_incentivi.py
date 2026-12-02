@@ -117,6 +117,9 @@ EXAMPLE_FIELDS = (
 )
 
 TAG_RE = re.compile(r"<[^>]+>")
+# Controlli C0 (NUL compreso): Postgres li rifiuta e una sola scheda sporca
+# faceva fallire l'intero upsert su `bonuses`.
+CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 # ---------------------------------------------------------------
@@ -213,8 +216,8 @@ def is_citizen(record: dict) -> bool:
 
 
 def clean_text(value) -> str:
-    """Testo su una riga sola, senza markup residuo."""
-    text = TAG_RE.sub(" ", str(value or ""))
+    """Testo su una riga sola, senza markup residuo né caratteri di controllo."""
+    text = CONTROL_RE.sub("", TAG_RE.sub(" ", str(value or "")))
     return re.sub(r"\s+", " ", text).strip()
 
 
