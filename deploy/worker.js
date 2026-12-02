@@ -39,6 +39,7 @@ const LOGIN_MAX_FAILURES = 8;
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_IMPORT_BYTES = 6 * 1024 * 1024;
 const MAX_IMPORTED_SOURCES = 200;
+const MAX_BULK_SOURCES = 200;
 const MAX_IMPORTED_BONUSES = 2000;
 const TARGETS = ["persona", "impresa", "artigiani", "professionisti"];
 
@@ -845,6 +846,38 @@ async function handleSources(request, env, url) {
     // Riaggiunta esplicita: il tombstone non deve più bloccare lo scraper.
     await forgetRemoval(env, payload.name);
     return jsonResponse({ source: Array.isArray(created) ? created[0] : null }, 201);
+  }
+
+  // Attivazione/disattivazione in blocco: una sola PATCH per tutti gli slug,
+  // così selezionare decine di fonti non consuma una subrequest per riga.
+  if (method === "PATCH" && !slug) {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      throw new HttpError(400, "Corpo della richiesta non valido.");
+    }
+    if (typeof body?.enabled !== "boolean") {
+      throw new HttpError(400, "enabled deve essere true o false.");
+    }
+    const requested = Array.isArray(body?.slugs) ? body.slugs : [];
+    if (!requested.length) throw new HttpError(400, "Nessuna fonte selezionata.");
+    if (requested.length > MAX_BULK_SOURCES) {
+      throw new HttpError(400, `Massimo ${MAX_BULK_SOURCES} fonti per volta.`);
+    }
+    const slugs = requested
+      .map((value) => String(value))
+      .filter((value) => /^[a-z0-9][a-z0-9-]{0,63}$/i.test(value));
+    if (!slugs.length) throw new HttpError(400, "Nessuno slug valido.");
+    const filter = slugs.map((value) => `"${value}"`).join(",");
+    const updated = await supabase(env, `?slug=in.(${filter})`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled: body.enabled, updated_at: new Date().toISOString() }),
+    });
+    return jsonResponse({
+      updated: Array.isArray(updated) ? updated.length : slugs.length,
+      enabled: body.enabled,
+    });
   }
 
   if (method === "PATCH" && slug) {

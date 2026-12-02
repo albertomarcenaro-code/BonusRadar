@@ -270,6 +270,8 @@ export default function AdminSources() {
   const editPanelRef = useRef<HTMLDivElement>(null);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<SourcePreview | null>(null);
   const [pendingCsv, setPendingCsv] = useState<string | null>(null);
@@ -483,6 +485,47 @@ export default function AdminSources() {
   const cancelCsv = () => {
     setPreview(null);
     setPendingCsv(null);
+  };
+
+  const toggleSelected = (slug: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = () => {
+    setSelected((prev) => {
+      const allSelected = visibleRows.length > 0 && visibleRows.every((row) => prev.has(row.slug));
+      const next = new Set(prev);
+      if (allSelected) visibleRows.forEach((row) => next.delete(row.slug));
+      else visibleRows.forEach((row) => next.add(row.slug));
+      return next;
+    });
+  };
+
+  const bulkSetEnabled = async (enabled: boolean) => {
+    const slugs = [...selected];
+    if (!slugs.length) return;
+    setBulkBusy(true);
+    setError("");
+    try {
+      const data = await api<{ updated: number; enabled: boolean }>("/sources", {
+        method: "PATCH",
+        body: JSON.stringify({ slugs, enabled }),
+      });
+      setNotice(
+        `${data.updated} ${data.updated === 1 ? "fonte" : "fonti"} ${enabled ? "attivate" : "disattivate"}.`,
+      );
+      setSelected(new Set());
+      await loadRows();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Operazione in blocco non riuscita.");
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const saveSource = async (slug: string) => {
@@ -889,10 +932,52 @@ export default function AdminSources() {
               )}
             </div>
 
+            {selected.size > 0 && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm">
+                <span className="mr-1 text-muted">
+                  <strong className="text-ink">{selected.size}</strong>{" "}
+                  {selected.size === 1 ? "fonte selezionata" : "fonti selezionate"}
+                </span>
+                <Button size="sm" onClick={() => bulkSetEnabled(true)} disabled={bulkBusy}>
+                  {bulkBusy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+                  Attiva
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => bulkSetEnabled(false)}
+                  disabled={bulkBusy}
+                >
+                  Disattiva
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelected(new Set())}
+                  disabled={bulkBusy}
+                >
+                  Deseleziona
+                </Button>
+              </div>
+            )}
+
             <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full min-w-[880px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-line text-left text-xs uppercase tracking-wider text-dim">
+                    <th className="p-3">
+                      <input
+                        type="checkbox"
+                        checked={
+                          visibleRows.length > 0 &&
+                          visibleRows.every((row) => selected.has(row.slug))
+                        }
+                        onChange={toggleAllVisible}
+                        aria-label="Seleziona tutte le fonti visibili"
+                        title="Seleziona tutte le fonti visibili"
+                        className="size-4 accent-[var(--accent)]"
+                      />
+                    </th>
                     <th className="p-3 font-medium">Nome</th>
                     <th className="p-3 font-medium">Stato</th>
                     <th className="p-3 font-medium">Ultimo check</th>
@@ -905,7 +990,7 @@ export default function AdminSources() {
                 <tbody>
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="p-6 text-center text-muted">
+                      <td colSpan={8} className="p-6 text-center text-muted">
                         Nessuna fonte in <code>catalog_sources</code>: esegui la migrazione e lo
                         scraper inserirà quelle del codice.
                       </td>
@@ -913,7 +998,7 @@ export default function AdminSources() {
                   )}
                   {rows.length > 0 && visibleRows.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="p-6 text-center text-muted">
+                      <td colSpan={8} className="p-6 text-center text-muted">
                         Nessuna fonte con stato{" "}
                         <strong className="text-ink">{filter && STATUS_LABEL[filter]}</strong>.{" "}
                         <button
@@ -928,6 +1013,15 @@ export default function AdminSources() {
                   )}
                   {visibleRows.map((row) => (
                     <tr key={row.slug} className={cn("border-b border-line/60 align-top", !row.enabled && "opacity-55")}>
+                      <td className="p-3">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(row.slug)}
+                          onChange={() => toggleSelected(row.slug)}
+                          aria-label={`Seleziona ${row.name}`}
+                          className="size-4 accent-[var(--accent)]"
+                        />
+                      </td>
                       <td className="p-3">
                         <div className="font-medium text-ink">{row.name}</div>
                         <a
