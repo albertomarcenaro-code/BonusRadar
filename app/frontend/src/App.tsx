@@ -9,6 +9,9 @@ const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Profile = lazy(() => import("@/pages/Profile"));
 const BonusCatalog = lazy(() => import("@/pages/BonusCatalog"));
 const Auth = lazy(() => import("@/pages/Auth"));
+// Amministrazione del registro fonti: pagina autonoma (login con password
+// verificata dal Worker), fuori dalla shell autenticata degli utenti.
+const AdminSources = lazy(() => import("@/pages/AdminSources"));
 
 /** Skeleton leggero mostrato mentre il chunk della pagina viene scaricato. */
 function PageFallback() {
@@ -36,6 +39,10 @@ export default function App() {
         {/* Pubbliche */}
         <Route path="/" element={<Landing />} />
         <Route path="/auth" element={<Suspense fallback={<PageFallback />}><Auth /></Suspense>} />
+        <Route
+          path="/admin/sources"
+          element={<Suspense fallback={<PageFallback />}><AdminSources /></Suspense>}
+        />
 
         {/* Autenticate (shell con sidebar + bottom nav) */}
         <Route element={<AppShell />}>

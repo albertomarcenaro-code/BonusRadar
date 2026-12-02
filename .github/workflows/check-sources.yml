@@ -1,0 +1,74 @@
+name: Controllo diagnostico fonti
+
+# Verifica giornaliera delle fonti in `catalog_sources`: HEAD (con fallback
+# GET) su ogni portale, poi `status`/`last_checked` aggiornati su Supabase.
+# Include il venerdì alle 14:00 italiane (13:00 UTC in inverno).
+# È SEPARATO dallo scraper: una fonte irraggiungibile non ferma le altre e non
+# fa fallire il job (lo script registra `down` e prosegue).
+on:
+  schedule:
+    - cron: "0 13 * * *" # ogni giorno, 13:00 UTC = 14:00 a Roma (CET)
+  workflow_dispatch: {} # avvio manuale da tab Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-sources
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # Stessi secrets già usati da scraper.yml. La scrittura su
+      # `catalog_sources` richiede la service role key: con la sola chiave anon
+      # la RLS blocca la lettura e lo script esce con un messaggio chiaro.
+      - name: Controlla le fonti (HEAD con fallback GET)
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -o pipefail
+          python3 scripts/check_sources.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Riepilogo leggibile senza aprire i log: tabella delle fonti e del loro
+      # stato nell'ultima run.
+      - name: Riepilogo fonti nel job summary
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, urllib.request
+          url = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
+          key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or ""
+          if not url or not key:
+              print("\n_Riepilogo non generato: secrets Supabase assenti._")
+              raise SystemExit(0)
+          req = urllib.request.Request(
+              url + "/rest/v1/catalog_sources?select=slug,name,status,last_checked,last_http"
+              "&order=status.asc,priority.asc",
+              headers={"apikey": key, "Authorization": f"Bearer {key}", "Accept": "application/json"},
+          )
+          rows = json.loads(urllib.request.urlopen(req, timeout=30).read() or b"[]")
+          print("\n### Stato fonti in `catalog_sources`\n")
+          print("| Fonte | Stato | HTTP | Ultimo check |")
+          print("| --- | --- | --- | --- |")
+          for row in rows:
+              print(
+                  f"| {row.get('name') or row.get('slug')} | {row.get('status')} "
+                  f"| {row.get('last_http') or '—'} | {row.get('last_checked') or '—'} |"
+              )
+          EOF
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

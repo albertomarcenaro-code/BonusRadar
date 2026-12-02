@@ -26,10 +26,13 @@ app/frontend/          # unica app (Vite + React + TS)
   e2e/smoke.mjs        # smoke E2E Playwright
 app/backend/           # backend Python legacy (non usato dal frontend attivo)
 scripts/scraper.py     # scraper bandi (eseguito anche da GitHub Actions)
+scripts/check_sources.py  # controllo HEAD/GET delle fonti (workflow diagnostico)
+deploy/worker.js       # Worker del sito: asset statici + API /api/admin/*
 supabase_schema.sql    # schema completo + policy RLS + bucket storage
 supabase_catalog_sources.sql  # tabella catalog_sources: fonti monitorate dallo scraper
+supabase_migration_sources_registry.sql # status/last_checked/min_evidence/trusted
 supabase_catalog_stats.sql    # stato dei bandi (is_active) + RPC catalog_stats()
-.github/workflows/     # ci.yml, scraper.yml, supabase-keepalive.yml
+.github/workflows/     # ci.yml, scraper.yml, check-sources.yml, supabase-keepalive.yml
 ```
 
 ## Setup locale
@@ -55,6 +58,8 @@ si gestiscono da Settings → Environment).
 | `npm run lint` | `app/frontend` | ESLint (flat config) |
 | `npm run test:e2e` | `app/frontend` | smoke E2E Playwright (richiede la preview attiva su :3000) |
 | `python3 scripts/scraper.py` | root | aggiorna catalogo (JSON + Supabase se le chiavi ci sono) |
+| `python3 scripts/check_sources.py --dry-run` | root | controlla le fonti senza scrivere su Supabase |
+| `python3 scripts/check_sources.py --url https://www.inps.it/` | root | prova HEAD/GET su una URL libera, senza database |
 
 ## Verifiche automatiche
 
@@ -105,14 +110,56 @@ Web, ormai sostituito da Sites: non riceve più questi deploy e non va usato.
   matching con il profilo ma entrano nel contatore pubblico (`--no-archive`
   disattiva). Se la run trova meno della metà dei bandi attivi l'archiviazione
   salta, così una fonte che risponde male non svuota il catalogo.
-  Fonti monitorate (10): incentivi.gov.it, INPS, Agenzia delle Entrate,
-  Comune di Genova, Regione Liguria, Ministero del Lavoro, Cliclavoro, INAIL,
-  Regione Toscana, Regione Veneto. Una fonte non raggiungibile viene saltata
-  senza fermare le altre; i titoli di menu/navigazione vengono scartati.
+  Le fonti scansionate sono quelle di `catalog_sources` con `status = 'ok'`
+  (vedi «Fonti: gestione centralizzata»): una fonte non raggiungibile viene
+  saltata senza fermare le altre; i titoli di menu/navigazione vengono
+  scartati.
+- **Controllo diagnostico fonti** — ogni giorno alle 13:00 UTC (14:00 a Roma,
+  include il venerdì richiesto): HEAD su ogni fonte di `catalog_sources`, con
+  fallback GET se il server rifiuta HEAD; aggiorna `status` (`ok`/`slow`/`down`),
+  `last_checked`, `last_http`, `last_latency_ms` e `status_detail`. Una fonte
+  irraggiungibile registra `down` e il giro prosegue. Usa `VITE_SUPABASE_URL` e
+  `SUPABASE_SERVICE_ROLE_KEY`.
 - **Supabase keep-alive** — tre ping al giorno su `/rest/v1/bonuses` per non far
   mettere in pausa il progetto Free. Usa `VITE_SUPABASE_URL` e
   `VITE_SUPABASE_ANON_KEY`: se i secret non coincidono con il progetto reale il
   ping fallisce (404 PGRST125) e il progetto rischia la pausa dopo 7 giorni.
+
+## Fonti: gestione centralizzata e pagina admin
+
+Le fonti monitorate vivono in **`public.catalog_sources`** (non in `public.sources`,
+che è la tabella per-utente delle fonti personali del profilo, usata da
+`src/lib/api.ts`). Prima di usare la gestione centralizzata esegui
+`supabase_migration_sources_registry.sql`: aggiunge in modo idempotente `status`,
+`last_checked`, `min_evidence`, `trusted`, `status_detail`, `last_http` e
+`last_latency_ms`, lasciando intatti i campi esistenti e le note manuali.
+
+- **Lo scraper** legge solo le righe `enabled` con `status = 'ok'` e stampa le
+  fonti saltate con il motivo. La lista `SOURCES` dentro `scripts/scraper.py`
+  serve solo a inserire le fonti nuove (le righe esistenti non vengono più
+  sovrascritte) e come fallback se Supabase non è configurato o la tabella non
+  è leggibile.
+- **Eliminare è definitivo**: la riga viene cancellata e il nome finisce in
+  `catalog_sources_removed` (tombstone, creata dalla migrazione), quindi lo
+  scraper non la reinserisce più. Riaggiungere la stessa fonte dal pannello (o
+  con un import JSON) cancella il tombstone e la rende di nuovo scansionabile.
+- **La diagnostica** (`scripts/check_sources.py`, workflow `check-sources.yml`)
+  aggiorna lo stato senza toccare `note`.
+- **La pagina `/admin/sources`** è protetta da password verificata dal Worker
+  (`deploy/worker.js`), che parla con Supabase usando la service role key: né la
+  password né la chiave finiscono nel bundle. Consente login/logout, elenco,
+  aggiunta, modifica (anche `status` manuale), eliminazione/disattivazione e
+  **import di un file JSON**: riconosce `{ "bonuses": [ … ] }` (es.
+  `incentivi_import.json`, importato nella tabella `bonuses` saltando i titoli
+  già presenti) e `{ "sources": [ … ] }` / un elenco di fonti con `name` e
+  `url` (aggiunte o aggiornate in `catalog_sources`). I bandi importati entrano
+  nel database: il file pubblico `bonuses.json` si allinea alla run dello
+  scraper successiva.
+
+Variabili richieste dal Worker (Sites → Settings → Secrets, oppure `.env.local`
+per `wrangler dev`): `ADMIN_SOURCES_PASSWORD`, `ADMIN_SESSION_SECRET`
+(opzionale), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`. Il modello completo è
+in `.env.example`.
 
 ## Note operative
 

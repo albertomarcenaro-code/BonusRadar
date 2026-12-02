@@ -5,6 +5,8 @@ node_modules/
 dist/
 .env
 .env.*
+# il modello delle variabili (nessun valore reale) resta versionato
+!.env.example
 storage/
 isolate/
 /freebuff-sites-build/
