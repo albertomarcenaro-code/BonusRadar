@@ -269,9 +269,25 @@ function asStatus(value) {
   return value;
 }
 
+// Postgres rifiuta NUL, controlli C0 e surrogati isolati: una sola stringa
+// così fa rispondere 22P05 a PostgREST per l'INTERO corpo, quindi anche un
+// import JSON deve ripulire ogni testo prima di scriverlo su `bonuses`.
+const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+// Solo i surrogati spaiati: una coppia valida è un carattere (emoji comprese).
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+function cleanText(value) {
+  return String(value)
+    .replace(CONTROL_CHARS, "")
+    .replace(LONE_SURROGATE, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function asText(value, field, limit = 200) {
   if (value === undefined || value === null) return "";
-  const text = String(value).replace(/\s+/g, " ").trim();
+  const text = cleanText(value);
   if (text.length > limit) throw new HttpError(400, `${field} supera ${limit} caratteri.`);
   return text;
 }
@@ -379,10 +395,7 @@ async function forgetRemoval(env, name) {
 
 function textOf(value, limit) {
   if (value === undefined || value === null) return "";
-  return String(value)
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, limit);
+  return cleanText(value).slice(0, limit);
 }
 
 function listOf(value, limit = 20, itemLimit = 240) {

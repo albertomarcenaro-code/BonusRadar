@@ -1030,8 +1030,12 @@ BINARY_TYPES = (
 )
 
 
-def _binary_body(body: bytes, content_type: str) -> bool:
-    """Vero se il corpo è un file (PDF, ZIP, immagine…) e non markup."""
+def binary_body(body: bytes, content_type: str) -> bool:
+    """Vero se il corpo è un file (PDF, ZIP, immagine…) e non markup.
+
+    Condivisa con `check_sources.py`: anche la diagnostica non deve leggere un
+    PDF come se fosse la pagina della fonte.
+    """
     if content_type and content_type.startswith(BINARY_TYPES):
         return True
     return body.startswith(BINARY_MAGIC) or b"\x00" in body[:1024]
@@ -1058,7 +1062,7 @@ def fetch(url: str, user_agent: str = USER_AGENT) -> str:
                 # usarlo che far fallire l'intera run.
                 body = exc.partial
             content_type = (resp.headers.get_content_type() or "").lower()
-            if _binary_body(body, content_type):
+            if binary_body(body, content_type):
                 raise FetchError(None, f"contenuto non HTML ({content_type or 'tipo sconosciuto'})")
             return body.decode(charset, errors="replace")
     except urllib.error.HTTPError as exc:

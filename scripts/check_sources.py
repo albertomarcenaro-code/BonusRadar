@@ -20,6 +20,12 @@ Il controllo usa una richiesta HEAD e, se il server non la supporta (405, 403,
 400, 501) o la rifiuta, riprova con GET limitata ai primi byte: molti CDN
 rispondono 403 a HEAD ma servono la pagina a GET.
 
+Un contenuto che è un file (PDF, ZIP, immagine…) non viene mai decodificato
+come pagina: la fonte risulta `down` con il tipo ricevuto, perché lo scraper
+non saprebbe leggerla. Anche `status_detail` viene ripulito da NUL, controlli
+C0 e surrogati isolati prima del PATCH: una sola stringa così farebbe
+rispondere a PostgREST 22P05 facendo perdere l'intera riga.
+
 Uso:
     python3 scripts/check_sources.py --dry-run     # legge e stampa, non scrive
     python3 scripts/check_sources.py               # controlla e aggiorna Supabase
@@ -51,7 +57,13 @@ from pathlib import Path
 # User-Agent identici a quelli dello scraper: la diagnostica deve vedere la
 # stessa risposta che vedrà la scansione (alcuni portali filtrano per UA).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scraper import BROWSER_UA, USER_AGENT  # noqa: E402
+from scraper import (  # noqa: E402
+    BROWSER_UA,
+    USER_AGENT,
+    binary_body,
+    clean_db_text,
+    clean_db_value,
+)
 
 DEFAULT_TIMEOUT = 10
 DEFAULT_SLOW_MS = 3000
@@ -91,6 +103,11 @@ def rest(
     payload: dict | None = None,
     timeout: int = 20,
 ) -> tuple[int, str]:
+    if payload is not None:
+        # Unico punto di scrittura: NUL, controlli C0 e surrogati isolati
+        # fanno rifiutare l'intero corpo da Postgres (22P05), quindi spariscono
+        # qui una volta per tutte.
+        payload = clean_db_value(payload)
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     headers = {
         "apikey": key,
@@ -130,7 +147,9 @@ def save_status(url: str, key: str, slug: str, result: dict, checked_at: str) ->
         "last_checked": checked_at,
         "last_http": result["http"],
         "last_latency_ms": result["latency_ms"],
-        "status_detail": result["detail"][:200],
+        # Il dettaglio è testo libero costruito dagli errori di rete: prima di
+        # finire nel database va ripulito, o il PATCH della riga fallisce.
+        "status_detail": clean_db_text(result["detail"] or "").strip()[:200],
     }
     code, body = rest(
         url, key, f"{TABLE}?slug=eq.{urllib.parse.quote(slug)}", "PATCH", payload
@@ -145,8 +164,15 @@ def save_status(url: str, key: str, slug: str, result: dict, checked_at: str) ->
 # ---------------------------------------------------------------
 
 
-def _request(target: str, method: str, timeout: int, user_agent: str) -> tuple[int, float]:
-    """Esegue HEAD o GET (pochi byte) e restituisce (status, latenza_ms)."""
+def _request(
+    target: str, method: str, timeout: int, user_agent: str
+) -> tuple[int, float, str | None]:
+    """Esegue HEAD o GET (pochi byte): (status, latenza_ms, tipo binario).
+
+    Il terzo valore è il Content-Type quando la risposta è un file (PDF, ZIP,
+    immagine…): un elenco servito come PDF non è una pagina leggibile, e il suo
+    corpo non va mai decodificato come testo.
+    """
     headers = {
         "User-Agent": user_agent,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -158,21 +184,24 @@ def _request(target: str, method: str, timeout: int, user_agent: str) -> tuple[i
     req = urllib.request.Request(target, headers=headers, method=method)
     started = time.monotonic()
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        if method == "GET":
-            resp.read(2048)
+        content_type = (resp.headers.get_content_type() or "").lower()
+        body = resp.read(2048) if method == "GET" else b""
         code = resp.status
-    return code, int((time.monotonic() - started) * 1000)
+    binary = content_type if binary_body(body, content_type) else None
+    return code, int((time.monotonic() - started) * 1000), binary
 
 
-def _try(target: str, method: str, timeout: int, user_agent: str) -> tuple[int | None, int | None, str | None]:
-    """(status, latenza_ms, errore) di un tentativo: non solleva mai."""
+def _try(
+    target: str, method: str, timeout: int, user_agent: str
+) -> tuple[int | None, int | None, str | None, str | None]:
+    """(status, latenza_ms, errore, tipo binario) di un tentativo: non solleva mai."""
     try:
-        code, latency = _request(target, method, timeout, user_agent)
-        return code, latency, None
+        code, latency, binary = _request(target, method, timeout, user_agent)
+        return code, latency, None, binary
     except urllib.error.HTTPError as exc:
-        return exc.code, None, None
+        return exc.code, None, None, None
     except Exception as exc:  # timeout, DNS, TLS, connessione chiusa
-        return None, None, _short_error(exc, timeout)
+        return None, None, _short_error(exc, timeout), None
 
 
 def check_url(target: str, timeout: int, slow_ms: int) -> dict:
@@ -186,11 +215,13 @@ def check_url(target: str, timeout: int, slow_ms: int) -> dict:
     attempts: list[str] = []
 
     for label, agent in (("HEAD UA bot", USER_AGENT), ("HEAD UA browser", BROWSER_UA)):
-        code, latency, error = _try(target, "HEAD", timeout, agent)
+        code, latency, error, binary = _try(target, "HEAD", timeout, agent)
         if error:
             attempts.append(f"{label}: {error}")
             continue
         if code is not None and code < 400:
+            if binary:
+                return _binary_verdict(code, latency, binary, label)
             return _verdict(code, latency, slow_ms, f"{label} {code} in {latency} ms")
         attempts.append(f"{label} HTTP {code}")
         if code not in HEAD_FALLBACK_CODES:
@@ -198,7 +229,7 @@ def check_url(target: str, timeout: int, slow_ms: int) -> dict:
             return _verdict(code or 0, latency, slow_ms, f"{label} HTTP {code}")
 
     # Fallback GET: alcuni portali rifiutano HEAD ma servono la pagina.
-    code, latency, error = _try(target, "GET", timeout, BROWSER_UA)
+    code, latency, error, binary = _try(target, "GET", timeout, BROWSER_UA)
     note = f" ({'; '.join(attempts)})" if attempts else ""
     if error:
         return {
@@ -207,6 +238,8 @@ def check_url(target: str, timeout: int, slow_ms: int) -> dict:
             "latency_ms": None,
             "detail": f"GET UA browser: {error}{note}"[:200],
         }
+    if binary and code is not None and code < 400:
+        return _binary_verdict(code, latency, binary, f"GET UA browser{note}")
     return _verdict(code or 0, latency, slow_ms, f"GET UA browser {code} in {latency} ms{note}")
 
 
@@ -218,6 +251,20 @@ def _verdict(code: int, latency: int | None, slow_ms: int, detail: str) -> dict:
     else:
         status = "ok"
     return {"status": status, "http": code, "latency_ms": latency, "detail": detail}
+
+
+def _binary_verdict(code: int, latency: int | None, content_type: str, label: str) -> dict:
+    """Una risposta che è un file (PDF…) non è una pagina della fonte.
+
+    Lo scraper la scarterebbe comunque (`fetch` rifiuta i binari): segnarla
+    `down` la tiene fuori dalla scansione invece di farla sembrare utilizzabile.
+    """
+    return {
+        "status": "down",
+        "http": code,
+        "latency_ms": latency,
+        "detail": f"{label}: HTTP {code}, risposta non testuale ({content_type or 'tipo sconosciuto'})",
+    }
 
 
 def _short_error(exc: Exception, timeout: int) -> str:
