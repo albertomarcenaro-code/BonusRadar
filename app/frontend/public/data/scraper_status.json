@@ -1,0 +1,43 @@
+{
+  "generated_at": "2026-12-02T14:39:09Z",
+  "run": {
+    "ok": false,
+    "exit_code": 1,
+    "llm_chiamate": 44,
+    "llm_budget": 50
+  },
+  "catalog": {
+    "estratti": 53,
+    "in_catalogo": 63,
+    "quarantena": 47,
+    "notizie": 1,
+    "scaduti": 15,
+    "righe_in_bonuses": 46
+  },
+  "sources": {
+    "totali": 33,
+    "scansionate": 32,
+    "mute": [
+      "Comune di Firenze — Novità e avvisi"
+    ],
+    "senza_candidati": [
+      "Comune di Genova",
+      "INAIL",
+      "Ministero del Lavoro — Bonus occupazione",
+      "Ministero della Cultura (MiC)",
+      "Regione Liguria",
+      "Regione Veneto",
+      "SIMEST (Gruppo CDP)"
+    ]
+  },
+  "supabase": {
+    "configurato": true,
+    "progetto": "nlrelfafbvtngifkauuf.supabase.co",
+    "service_role": true,
+    "scrittura_ok": false,
+    "dettaglio": "HTTP 400: {\"code\":\"22P05\",\"details\":\"\\\\u0000 cannot be converted to text.\",\"hint\":null,\"message\":\"unsupported Unicode escape sequence\"}",
+    "errori": [
+      "scrittura su bonuses non riuscita: HTTP 400: {\"code\":\"22P05\",\"details\":\"\\\\u0000 cannot be converted to text.\",\"hint\":null,\"message\":\"unsupported Unicode escape sequence\"}"
+    ]
+  }
+}
