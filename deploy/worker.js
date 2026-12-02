@@ -186,15 +186,20 @@ async function supabase(env, path, init = {}, table = TABLE) {
       "SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY non configurate sul Worker (Sites → Settings → Secrets).",
     );
   }
+  // La service_role storica è un JWT (`eyJ…`): va anche in Authorization.
+  // Le nuove secret key (`sb_secret_…`) non sono JWT e Supabase le accetta
+  // SOLO nell'header `apikey`: mandarle come Bearer fa rispondere 401.
+  const headers = {
+    apikey: key,
+    "Content-Type": "application/json",
+    Prefer: "return=representation",
+    ...(init.headers || {}),
+  };
+  if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
+
   const response = await fetch(`${origin}/rest/v1/${table}${path}`, {
     ...init,
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      Prefer: "return=representation",
-      ...(init.headers || {}),
-    },
+    headers,
   });
   const text = await response.text();
   let data = null;
