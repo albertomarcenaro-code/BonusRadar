@@ -1,9 +1,10 @@
--- v2 · 15/11/2026 — Contatori pubblici e stato dei bandi (script ri-eseguibile)
+-- v3 · 02/12/2026 — Contatori pubblici e stato dei bandi (script ri-eseguibile)
 -- ============================================================
 -- BonusRadar Italia — RPC `catalog_stats()` + colonne di stato su `bonuses`
 -- ============================================================
 -- Esegui questo script nell'SQL Editor di Supabase, DOPO
--- supabase_catalog_sources.sql e supabase_schema.sql.
+-- supabase_catalog_sources.sql, supabase_schema.sql e
+-- supabase_migration_sources_registry.sql.
 --
 -- Serve a due cose.
 --
@@ -20,6 +21,12 @@
 --    tabelle `bonuses` e `catalog_sources`. Questa funzione espone SOLO i
 --    numeri (nessun titolo, nessun dato personale): restano quelli del
 --    database e cambiano da soli a ogni run dello scraper.
+--    "Portali monitorati" conta solo le fonti davvero scansionabili:
+--    `enabled = true` E `status = 'ok'`, lo stesso filtro con cui lo scraper
+--    sceglie le pagine da visitare. Una fonte `down`/`slow` non è un portale
+--    monitorato: la diagnostica l'ha già esclusa dalla scansione. Su un
+--    database esistente la correzione arriva da
+--    supabase_migration_catalog_stats_sources.sql.
 --
 -- `security definer` = la funzione legge le tabelle con i permessi del suo
 -- proprietario (il ruolo che esegue questo script), non con quelli di chi la
@@ -36,6 +43,23 @@ alter table public.bonuses
 create index if not exists idx_bonuses_active on public.bonuses (is_active);
 
 -- ---------- Contatori pubblici ----------
+-- Guardia: `status` è aggiunto dalla migrazione del registro fonti. Se questo
+-- script viene eseguito prima, la colonna nasce qui con lo stesso default.
+do $$
+begin
+  if not exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'catalog_sources'
+       and column_name = 'status'
+  ) then
+    alter table public.catalog_sources
+      add column status text not null default 'ok';
+  end if;
+end
+$$;
+
 create or replace function public.catalog_stats()
 returns jsonb
 language sql
@@ -46,7 +70,12 @@ as $$
   select jsonb_build_object(
     'bonuses', (select count(*) from public.bonuses),
     'active', (select count(*) from public.bonuses where is_active),
-    'sources', (select count(*) from public.catalog_sources where enabled)
+    'sources', (
+      select count(*)
+        from public.catalog_sources
+       where enabled
+         and status = 'ok'
+    )
   );
 $$;
 
@@ -55,3 +84,6 @@ grant execute on function public.catalog_stats() to anon, authenticated;
 
 -- Verifica (tre numeri, es. {"bonuses": 61, "active": 56, "sources": 15}):
 --   select public.catalog_stats();
+-- `sources` deve coincidere con le fonti abilitate e `ok`:
+--   select count(*) filter (where enabled and status = 'ok')
+--     from public.catalog_sources;

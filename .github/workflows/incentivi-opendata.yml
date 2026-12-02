@@ -1,121 +1,117 @@
-name: Sync OpenData Incentivi
+name: auto-download opendata incentivi.gov.it
+
+# Open data MIMIT — Incentivi Italia. Ogni giorno scarica il JSON aperto e lo
+# converte nel file che la pipeline legge davvero:
+# `app/frontend/public/data/incentivi_import.json`, l'input del passo 1d di
+# `scripts/scraper.py` (le schede per i cittadini vengono fuse nel catalogo).
+#
+# Rispetto alla prima versione di questo workflow:
+#  - lo scaricamento passa da `scripts/import_incentivi.py`, la stessa
+#    implementazione usata dalla pipeline (User-Agent del bot, timeout,
+#    fallback https→http, pulizia dei caratteri di controllo): niente curl
+#    separato con regole proprie;
+#  - non si committa più il JSON grezzo spezzato in `data/incentivi/`: nessuno
+#    leggeva quei file e aggiungevano decine di MB al repository ogni giorno.
+#    Resta il file di import (poche centinaia di KB), che è ciò che il catalogo
+#    consuma davvero; il JSON grezzo viene allegato alla run come artifact
+#    (14 giorni), così è recuperabile senza pesare sulla storia di git;
+#  - il push fa `git pull --rebase origin main`, come lo scraper: i due job
+#    scrivono sullo stesso ramo e non devono respingersi il push.
+#
+# Se MIMIT non risponde il passo fallisce e non viene committato niente: il file
+# dell'ultima run riuscita resta valido e il passo 1d dello scraper è fail-open,
+# quindi il catalogo continua a usarlo.
 
 on:
   schedule:
-    # Ogni giorno alle 06:00 UTC (07:00 ora italiana in inverno)
+    # Ogni giorno alle 06:00 UTC (07:00 in Italia), prima dello scraper del
+    # lunedì alle 08:00 UTC.
     - cron: "0 6 * * *"
-  workflow_dispatch: # Permette anche l'avvio manuale da GitHub
+  workflow_dispatch: {} # avvio manuale dalla tab Actions
 
 permissions:
-  contents: write
+  contents: write # commit del file di import su main
+
+concurrency:
+  # Stessa coda dello scraper: entrambi committano su main e il file di import
+  # è condiviso, quindi le due run non devono sovrapporsi.
+  group: scraper
+  cancel-in-progress: false
 
 jobs:
-  download-and-split:
+  download:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Download OpenData JSON
+      - name: Scarica e converti gli open data
+        # Senza --url restano gli endpoint di default dello script (https più
+        # fallback http): un 403 o un redirect sul primo non perde il download.
+        # Lo script scrive il file solo se ha trovato schede valide.
         run: |
-          mkdir -p tmp_data
-          curl -fSL -A "Mozilla/5.0" \
-            "http://www.incentivitalia.gov.it/open-data/incentivi/OpenData_Incentivi.json" \
-            -o tmp_data/OpenData_Incentivi.json
-          ls -lh tmp_data/OpenData_Incentivi.json
+          python3 scripts/import_incentivi.py \
+            --out app/frontend/public/data/incentivi_import.json \
+            --raw-out /tmp/OpenData_Incentivi.json \
+            --examples 3
 
-      - name: Split and clean JSON under 24 MB
+      - name: Allega il JSON grezzo alla run
+        # ~22 MB per run: resta scaricabile dalla tab Actions per 14 giorni,
+        # senza essere committato. Se lo scaricamento è fallito il file non c'è
+        # e il passo avvisa soltanto (la run è già rossa per il passo sopra).
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: opendata-incentivi-grezzo
+          path: /tmp/OpenData_Incentivi.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Le schede sono cambiate?
+        id: changed
+        # `import_incentivi.py` riscrive `generated_at` a ogni run: confrontando
+        # il solo elenco delle schede si evita un commit al giorno con lo
+        # stesso contenuto (e 685 KB di blob inutili nella storia del repo).
         run: |
-          python - <<'EOF'
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
-          import shutil
+          import subprocess
           from pathlib import Path
 
-          input_file = Path("tmp_data/OpenData_Incentivi.json")
-          output_dir = Path("data/incentivi")
-          max_bytes = int(24.0 * 1024 * 1024)
+          path = Path("app/frontend/public/data/incentivi_import.json")
+          if not path.exists():
+              print("cambiato=false")
+              raise SystemExit
+          nuovo = json.loads(path.read_text(encoding="utf-8")).get("bonuses") or []
+          vecchio = subprocess.run(
+              ["git", "show", f"HEAD:{path}"], capture_output=True, text=True
+          )
+          if vecchio.returncode != 0:
+              precedente = None  # file non ancora nel repo: si committa
+          else:
+              precedente = json.loads(vecchio.stdout or "{}").get("bonuses") or []
+          print("cambiato=" + ("true" if nuovo != precedente else "false"))
+          PY
 
-          if output_dir.exists():
-              shutil.rmtree(output_dir)
-          output_dir.mkdir(parents=True, exist_ok=True)
-
-          def pulisci_valore(val):
-              if val is None:
-                  return None
-              if isinstance(val, str):
-                  s = val.strip()
-                  return s if s else None
-              if isinstance(val, list):
-                  nuova = [pulisci_valore(x) for x in val]
-                  nuova = [x for x in nuova if x is not None]
-                  return nuova if nuova else None
-              if isinstance(val, dict):
-                  nuovo = {}
-                  for k, v in val.items():
-                      v_pulito = pulisci_valore(v)
-                      if v_pulito is not None:
-                          nuovo[k] = v_pulito
-                  return nuovo if nuovo else None
-              return val
-
-          with input_file.open("r", encoding="utf-8") as f:
-              dati = json.load(f)
-
-          chiave_contenitore = None
-          if isinstance(dati, dict):
-              for k, v in dati.items():
-                  if isinstance(v, list):
-                      chiave_contenitore = k
-                      dati = v
-                      break
-
-          if not isinstance(dati, list):
-              raise ValueError("Il JSON non contiene una lista divisibile.")
-
-          part_num = 1
-          chunk = []
-          overhead = len(f'{{"{chiave_contenitore}":[]}}'.encode("utf-8")) if chiave_contenitore else 2
-          bytes_correnti = overhead
-
-          def salva_parte(num, elementi):
-              out_path = output_dir / f"OpenData_Incentivi_part_{num}.json"
-              payload = {chiave_contenitore: elementi} if chiave_contenitore else elementi
-              with out_path.open("w", encoding="utf-8") as out:
-                  json.dump(payload, out, ensure_ascii=False, separators=(",", ":"))
-              print(f"Salvato {out_path} ({out_path.stat().st_size / (1024*1024):.2f} MB)")
-
-          for record in dati:
-              record = pulisci_valore(record)
-              if record is None:
-                  continue
-              record_str = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
-              record_bytes = len(record_str.encode("utf-8")) + (1 if chunk else 0)
-              if chunk and (bytes_correnti + record_bytes > max_bytes):
-                  salva_parte(part_num, chunk)
-                  part_num += 1
-                  chunk = [record]
-                  bytes_correnti = overhead + len(record_str.encode("utf-8"))
-              else:
-                  chunk.append(record)
-                  bytes_correnti += record_bytes
-
-          if chunk:
-              salva_parte(part_num, chunk)
-          EOF
-
-      - name: Commit updated files if changed
+      - name: Commit del file di import (se cambiato)
+        if: ${{ !cancelled() && steps.changed.outputs.cambiato == 'true' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/incentivi
-          if git diff --staged --quiet; then
-            echo "Nessuna modifica rilevata rispetto al commit precedente."
-          else
-            git commit -m "chore: aggiorna OpenData Incentivi"
-            git push
-          fi
+          git config user.name "bonusradar-scraper-bot"
+          git config user.email "bonusradar-scraper-bot@users.noreply.github.com"
+          # Al primo giro il file non è ancora tracciato: l'add non deve far
+          # fallire il passo.
+          git add app/frontend/public/data/incentivi_import.json 2>/dev/null \
+            || echo "incentivi_import.json assente: niente da committare."
+          git commit -m "Aggiornamento open data incentivi.gov.it"
+          # main può essersi mosso durante la run (scraper o un deploy): senza
+          # rebase il push viene rifiutato e le schede appena scaricate vanno
+          # perse.
+          git pull --rebase origin main
+          git push

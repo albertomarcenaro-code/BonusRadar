@@ -58,9 +58,10 @@ export default function Landing() {
     () => (catalog?.sources?.length ? catalog.sources : FALLBACK_SOURCES),
     [catalog],
   );
-  // Numeri veri: la RPC `catalog_stats()` legge il database (fonti abilitate in
-  // `catalog_sources`, bandi in `bonuses`) e si rilegge mentre la pagina resta
-  // aperta. Se la RPC non risponde si usa lo snapshot dello scraper.
+  // Numeri veri: la RPC `catalog_stats()` legge il database (fonti abilitate e
+  // `ok` in `catalog_sources`, bandi in `bonuses`) e si rilegge mentre la
+  // pagina resta aperta. Se la RPC non risponde si usa lo snapshot dello
+  // scraper, che conta le stesse fonti.
   const { data: stats } = useCatalogStats();
   const portalCount = stats?.sources ?? catalog?.stats?.sources ?? sources.length;
   const catalogCount = catalog?.stats?.bonuses ?? catalog?.count ?? bonuses.length;

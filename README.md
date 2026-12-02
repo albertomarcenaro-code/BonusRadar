@@ -32,7 +32,8 @@ supabase_schema.sql    # schema completo + policy RLS + bucket storage
 supabase_catalog_sources.sql  # tabella catalog_sources: fonti monitorate dallo scraper
 supabase_migration_sources_registry.sql # status/last_checked/min_evidence/trusted
 supabase_catalog_stats.sql    # stato dei bandi (is_active) + RPC catalog_stats()
-.github/workflows/     # ci.yml, scraper.yml, check-sources.yml, supabase-keepalive.yml
+supabase_migration_catalog_stats_sources.sql # RPC: "Portali monitorati" = fonti enabled e ok
+.github/workflows/     # ci.yml, scraper.yml, check-sources.yml, incentivi-opendata.yml, supabase-keepalive.yml
 ```
 
 ## Setup locale
@@ -101,6 +102,14 @@ Web, ormai sostituito da Sites: non riceve più questi deploy e non va usato.
 ## Automazioni GitHub Actions
 
 - **CI** — typecheck + build su push/PR.
+- **auto-download opendata incentivi.gov.it** — ogni giorno alle 06:00 UTC
+  (07:00 in Italia, prima dello scraper del lunedì): scarica il JSON aperto
+  MIMIT con `scripts/import_incentivi.py` e committa
+  `app/frontend/public/data/incentivi_import.json`, l'input del passo 1d dello
+  scraper. Se il portale non risponde non committa nulla: resta valido il file
+  dell'ultima run riuscita e lo scraper continua a usarlo. Il JSON grezzo
+  scaricato (~22 MB) resta allegato alla run come artifact
+  `opendata-incentivi-grezzo` per 14 giorni, senza entrare nel repo.
 - **Scraper fonti bonus** — ogni lunedì 08:00 UTC: scarica i bandi, upsert su
   `bonuses` e committa `app/frontend/public/data/bonuses.json` se cambiato.
   Usa i secret `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e (per la scrittura)
@@ -145,6 +154,10 @@ che è la tabella per-utente delle fonti personali del profilo, usata da
   con un import JSON) cancella il tombstone e la rende di nuovo scansionabile.
 - **La diagnostica** (`scripts/check_sources.py`, workflow `check-sources.yml`)
   aggiorna lo stato senza toccare `note`.
+- **Il contatore "Portali monitorati"** della landing (RPC `catalog_stats()`)
+  conta le stesse fonti che lo scraper visita: `enabled` con `status = 'ok'`.
+  `down` e `slow` restano fuori dal contatore e dalla scansione;
+  `supabase_migration_catalog_stats_sources.sql` allinea la funzione.
 - **La pagina `/admin/sources`** è protetta da password verificata dal Worker
   (`deploy/worker.js`), che parla con Supabase usando la service role key: né la
   password né la chiave finiscono nel bundle. Consente login/logout, elenco,

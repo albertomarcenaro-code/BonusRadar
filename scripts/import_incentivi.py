@@ -26,6 +26,7 @@ Uso:
     python3 scripts/import_incentivi.py --file /tmp/dump.json  # file già scaricato
     python3 scripts/import_incentivi.py --url https://…json
     python3 scripts/import_incentivi.py --examples 5 --out /tmp/prova.json
+    python3 scripts/import_incentivi.py --raw-out /tmp/grezzo.json  # tiene anche i byte
 
 Il portale MIMIT non è raggiungibile da tutte le reti: quando il download
 fallisce, scarica il file altrove e passalo con `--file`.
@@ -449,11 +450,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--timeout", type=int, default=REQUEST_TIMEOUT, help="timeout per tentativo, in secondi"
     )
+    parser.add_argument(
+        "--raw-out",
+        help="salva anche il JSON grezzo scaricato in questo percorso (es. artifact della run)",
+    )
     args = parser.parse_args(argv)
 
     locations = tuple(args.file or args.url or DEFAULT_URLS)
     try:
         raw, used_source = download(locations, args.timeout)
+        if args.raw_out:
+            # Il file grezzo non entra nel repo (pesa ~22 MB): in CI diventa un
+            # artifact della run, così resta recuperabile per controlli e
+            # rielaborazioni senza appesantire la storia di git.
+            raw_path = Path(args.raw_out)
+            raw_path.parent.mkdir(parents=True, exist_ok=True)
+            raw_path.write_bytes(raw)
+            print(f"JSON grezzo: {raw_path} ({len(raw) / (1024 * 1024):.2f} MB)")
         records = parse_records(raw)
     except ImportError_ as exc:
         # Codice 2: in CI un errore di rete deve essere visibile, non silenzioso.

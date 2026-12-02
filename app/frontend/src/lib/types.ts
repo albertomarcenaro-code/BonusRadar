@@ -127,7 +127,7 @@ export interface CatalogStats {
   bonuses: number;
   /** Di quelle, quante sono ancora in vigore (`is_active`). */
   active?: number;
-  /** Fonti con `enabled = true` in `catalog_sources`. */
+  /** Fonti davvero scansionabili: `enabled = true` e `status = 'ok'`. */
   sources: number;
 }
 

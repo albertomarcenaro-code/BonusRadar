@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -237,6 +237,7 @@ export default function AdminSources() {
   const [newDraft, setNewDraft] = useState<Draft>(EMPTY_DRAFT);
   const [editing, setEditing] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
+  const editPanelRef = useRef<HTMLDivElement>(null);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState("");
 
@@ -284,6 +285,18 @@ export default function AdminSources() {
       cancelled = true;
     };
   }, [loadRows]);
+
+  // Il modulo di modifica vive sotto la tabella: con molte fonti resta fuori
+  // schermo e il click sulla matita sembrerebbe non fare nulla. Si porta in
+  // vista e si mette il focus sul nome, così la modifica è subito evidente.
+  useEffect(() => {
+    if (!editing) return;
+    const panel = editPanelRef.current;
+    if (!panel) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    panel.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    panel.querySelector<HTMLInputElement>("#edit-name")?.focus({ preventScroll: true });
+  }, [editing]);
 
   const login = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -686,7 +699,10 @@ export default function AdminSources() {
             </div>
 
             {editing && (
-              <div className="mt-6 rounded-xl border border-accent/30 bg-white/[0.03] p-5">
+              <div
+                ref={editPanelRef}
+                className="mt-6 scroll-mt-6 rounded-xl border border-accent/30 bg-white/[0.03] p-5"
+              >
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="font-display text-lg font-semibold text-ink">
                     Modifica «{rows.find((row) => row.slug === editing)?.name ?? editing}»
