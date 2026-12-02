@@ -1,0 +1,121 @@
+name: Sync OpenData Incentivi
+
+on:
+  schedule:
+    # Ogni giorno alle 06:00 UTC (07:00 ora italiana in inverno)
+    - cron: "0 6 * * *"
+  workflow_dispatch: # Permette anche l'avvio manuale da GitHub
+
+permissions:
+  contents: write
+
+jobs:
+  download-and-split:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download OpenData JSON
+        run: |
+          mkdir -p tmp_data
+          curl -fSL -A "Mozilla/5.0" \
+            "http://www.incentivitalia.gov.it/open-data/incentivi/OpenData_Incentivi.json" \
+            -o tmp_data/OpenData_Incentivi.json
+          ls -lh tmp_data/OpenData_Incentivi.json
+
+      - name: Split and clean JSON under 24 MB
+        run: |
+          python - <<'EOF'
+          import json
+          import shutil
+          from pathlib import Path
+
+          input_file = Path("tmp_data/OpenData_Incentivi.json")
+          output_dir = Path("data/incentivi")
+          max_bytes = int(24.0 * 1024 * 1024)
+
+          if output_dir.exists():
+              shutil.rmtree(output_dir)
+          output_dir.mkdir(parents=True, exist_ok=True)
+
+          def pulisci_valore(val):
+              if val is None:
+                  return None
+              if isinstance(val, str):
+                  s = val.strip()
+                  return s if s else None
+              if isinstance(val, list):
+                  nuova = [pulisci_valore(x) for x in val]
+                  nuova = [x for x in nuova if x is not None]
+                  return nuova if nuova else None
+              if isinstance(val, dict):
+                  nuovo = {}
+                  for k, v in val.items():
+                      v_pulito = pulisci_valore(v)
+                      if v_pulito is not None:
+                          nuovo[k] = v_pulito
+                  return nuovo if nuovo else None
+              return val
+
+          with input_file.open("r", encoding="utf-8") as f:
+              dati = json.load(f)
+
+          chiave_contenitore = None
+          if isinstance(dati, dict):
+              for k, v in dati.items():
+                  if isinstance(v, list):
+                      chiave_contenitore = k
+                      dati = v
+                      break
+
+          if not isinstance(dati, list):
+              raise ValueError("Il JSON non contiene una lista divisibile.")
+
+          part_num = 1
+          chunk = []
+          overhead = len(f'{{"{chiave_contenitore}":[]}}'.encode("utf-8")) if chiave_contenitore else 2
+          bytes_correnti = overhead
+
+          def salva_parte(num, elementi):
+              out_path = output_dir / f"OpenData_Incentivi_part_{num}.json"
+              payload = {chiave_contenitore: elementi} if chiave_contenitore else elementi
+              with out_path.open("w", encoding="utf-8") as out:
+                  json.dump(payload, out, ensure_ascii=False, separators=(",", ":"))
+              print(f"Salvato {out_path} ({out_path.stat().st_size / (1024*1024):.2f} MB)")
+
+          for record in dati:
+              record = pulisci_valore(record)
+              if record is None:
+                  continue
+              record_str = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+              record_bytes = len(record_str.encode("utf-8")) + (1 if chunk else 0)
+              if chunk and (bytes_correnti + record_bytes > max_bytes):
+                  salva_parte(part_num, chunk)
+                  part_num += 1
+                  chunk = [record]
+                  bytes_correnti = overhead + len(record_str.encode("utf-8"))
+              else:
+                  chunk.append(record)
+                  bytes_correnti += record_bytes
+
+          if chunk:
+              salva_parte(part_num, chunk)
+          EOF
+
+      - name: Commit updated files if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/incentivi
+          if git diff --staged --quiet; then
+            echo "Nessuna modifica rilevata rispetto al commit precedente."
+          else
+            git commit -m "chore: aggiorna OpenData Incentivi"
+            git push
+          fi
