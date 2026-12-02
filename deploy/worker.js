@@ -17,6 +17,7 @@
  *   POST   /api/admin/login           { password } → set-cookie
  *   POST   /api/admin/logout          elimina la sessione
  *   GET    /api/admin/session         { authenticated: boolean }
+ *   GET    /api/admin/stats           bandi totali/attivi + fonti scansionabili
  *   GET    /api/admin/sources         elenco fonti
  *   POST   /api/admin/sources         crea una fonte
  *   PATCH  /api/admin/sources/:slug   modifica una fonte
@@ -577,6 +578,25 @@ async function adminImport(request, env) {
   return jsonResponse(result);
 }
 
+/**
+ * Numeri del database per il riepilogo della pagina admin: `catalog_stats()`
+ * è la stessa RPC pubblica della landing (service role qui, cookie di sessione
+ * lì), quindi il pannello mostra gli stessi valori del sito.
+ */
+async function adminStats(env) {
+  const data = await supabase(env, "", { method: "POST", body: "{}" }, "rpc/catalog_stats");
+  const read = (value) => (Number.isInteger(Number(value)) ? Number(value) : null);
+  const stats = {
+    bonuses: read(data?.bonuses),
+    active: read(data?.active),
+    sources: read(data?.sources),
+  };
+  if (stats.bonuses === null || stats.active === null) {
+    throw new HttpError(502, "catalog_stats() non ha restituito i contatori (esegui supabase_catalog_stats.sql).");
+  }
+  return jsonResponse(stats);
+}
+
 async function handleSources(request, env, url) {
   const parts = url.pathname.split("/").filter(Boolean); // api, admin, sources, :slug
   const slug = parts[3] ? decodeURIComponent(parts[3]) : "";
@@ -699,6 +719,12 @@ async function handleAdmin(request, env, url) {
         return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
       }
       return await adminImport(request, env);
+    }
+    if (path === "/api/admin/stats" && method === "GET") {
+      if (!(await isAuthenticated(request, env))) {
+        return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
+      }
+      return await adminStats(env);
     }
     if (path === "/api/admin/sources" || path.startsWith("/api/admin/sources/")) {
       if (!(await isAuthenticated(request, env))) {

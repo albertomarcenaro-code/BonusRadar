@@ -1,4 +1,4 @@
--- v3 · 02/12/2026 — Contatori pubblici e stato dei bandi (script ri-eseguibile)
+-- v4 · 02/12/2026 — Contatori pubblici e stato dei bandi (script unico, ri-eseguibile)
 -- ============================================================
 -- BonusRadar Italia — RPC `catalog_stats()` + colonne di stato su `bonuses`
 -- ============================================================
@@ -24,9 +24,12 @@
 --    "Portali monitorati" conta solo le fonti davvero scansionabili:
 --    `enabled = true` E `status = 'ok'`, lo stesso filtro con cui lo scraper
 --    sceglie le pagine da visitare. Una fonte `down`/`slow` non è un portale
---    monitorato: la diagnostica l'ha già esclusa dalla scansione. Su un
---    database esistente la correzione arriva da
---    supabase_migration_catalog_stats_sources.sql.
+--    monitorato: la diagnostica l'ha già esclusa dalla scansione.
+--
+-- QUESTO È L'UNICO SCRIPT CHE DEFINISCE `catalog_stats()`: la vecchia
+-- migrazione separata è stata assorbita qui. `create or replace function` lo
+-- rende rieseguibile sia su un database nuovo sia su uno che ha già la
+-- funzione, senza bisogno di patch dedicate.
 --
 -- `security definer` = la funzione legge le tabelle con i permessi del suo
 -- proprietario (il ruolo che esegue questo script), non con quelli di chi la

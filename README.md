@@ -31,10 +31,14 @@ deploy/worker.js       # Worker del sito: asset statici + API /api/admin/*
 supabase_schema.sql    # schema completo + policy RLS + bucket storage
 supabase_catalog_sources.sql  # tabella catalog_sources: fonti monitorate dallo scraper
 supabase_migration_sources_registry.sql # status/last_checked/min_evidence/trusted
-supabase_catalog_stats.sql    # stato dei bandi (is_active) + RPC catalog_stats()
-supabase_migration_catalog_stats_sources.sql # RPC: "Portali monitorati" = fonti enabled e ok
+supabase_catalog_stats.sql    # stato dei bandi (is_active) + RPC catalog_stats(): unico script, rieseguibile
 .github/workflows/     # ci.yml, scraper.yml, check-sources.yml, incentivi-opendata.yml, supabase-keepalive.yml
 ```
+
+Gli script SQL si eseguono una volta sola, in quest'ordine: `supabase_schema.sql`,
+`supabase_catalog_sources.sql`, `supabase_migration_sources_registry.sql`,
+`supabase_catalog_stats.sql`. Sono tutti idempotenti e si possono rieseguire a
+mano dopo un aggiornamento: non esistono migrazioni separate per `catalog_stats()`.
 
 ## Setup locale
 
@@ -156,11 +160,17 @@ che è la tabella per-utente delle fonti personali del profilo, usata da
   aggiorna lo stato senza toccare `note`.
 - **Il contatore "Portali monitorati"** della landing (RPC `catalog_stats()`)
   conta le stesse fonti che lo scraper visita: `enabled` con `status = 'ok'`.
-  `down` e `slow` restano fuori dal contatore e dalla scansione;
-  `supabase_migration_catalog_stats_sources.sql` allinea la funzione.
+  `down` e `slow` restano fuori dal contatore e dalla scansione. La funzione è
+  definita solo in `supabase_catalog_stats.sql`: è idempotente
+  (`create or replace function`), quindi si riesegue tale e quale anche su un
+  database che ha già una versione precedente della funzione.
 - **La pagina `/admin/sources`** è protetta da password verificata dal Worker
   (`deploy/worker.js`), che parla con Supabase usando la service role key: né la
-  password né la chiave finiscono nel bundle. Consente login/logout, elenco,
+  password né la chiave finiscono nel bundle. In cima mostra il riepilogo:
+  fonti per stato e **bandi attivi** nel database (RPC `catalog_stats()`, la
+  stessa della home). I gettoni di stato (`ok`, `slow`, `down`, `da verificare`)
+  sono anche filtri: un click mostra solo le fonti di quello stato, un secondo
+  click (o «fonti totali») torna all'elenco intero. Consente login/logout, elenco,
   aggiunta, modifica (anche `status` manuale), eliminazione/disattivazione e
   **import di un file JSON**: riconosce `{ "bonuses": [ … ] }` (es.
   `incentivi_import.json`, importato nella tabella `bonuses` saltando i titoli

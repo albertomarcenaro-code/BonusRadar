@@ -46,6 +46,13 @@ type SourceRow = {
   priority: number;
 };
 
+/** Contatori del database: gli stessi numeri della landing (`catalog_stats()`). */
+type AdminStats = {
+  bonuses: number;
+  active: number;
+  sources: number;
+};
+
 type Draft = {
   name: string;
   url: string;
@@ -228,10 +235,12 @@ export default function AdminSources() {
   const [auth, setAuth] = useState<"checking" | "anon" | "in">("checking");
   const [password, setPassword] = useState("");
   const [rows, setRows] = useState<SourceRow[]>([]);
+  const [stats, setStats] = useState<AdminStats | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingRows, setLoadingRows] = useState(false);
+  const [filter, setFilter] = useState<SourceStatus | null>(null);
 
   const [creating, setCreating] = useState(false);
   const [newDraft, setNewDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -247,12 +256,23 @@ export default function AdminSources() {
     return out;
   }, [rows]);
 
+  const visibleRows = useMemo(
+    () => (filter ? rows.filter((row) => row.status === filter) : rows),
+    [rows, filter],
+  );
+
   const loadRows = useCallback(async () => {
     setLoadingRows(true);
     setError("");
     try {
-      const data = await api<{ sources: SourceRow[] }>("/sources");
+      // I contatori arrivano dalla RPC del database: se manca (migrazione non
+      // eseguita) la tabella fonti resta lo stesso leggibile.
+      const [data, counters] = await Promise.all([
+        api<{ sources: SourceRow[] }>("/sources"),
+        api<AdminStats>("/stats").catch(() => null),
+      ]);
       setRows(data.sources ?? []);
+      setStats(counters);
       setAuth("in");
     } catch (e) {
       const message = e instanceof Error ? e.message : "Lettura delle fonti non riuscita.";
@@ -519,18 +539,50 @@ export default function AdminSources() {
 
         {auth === "in" && (
           <>
-            <div className="mb-6 flex flex-wrap gap-2 text-xs">
-              {(["ok", "slow", "down", "unknown"] as SourceStatus[]).map((status) => (
-                <span
-                  key={status}
-                  className={cn("rounded-full border px-2.5 py-1 font-medium", STATUS_CLASS[status])}
-                >
-                  {counts[status]} {STATUS_LABEL[status]}
-                </span>
-              ))}
-              <span className="rounded-full border border-line px-2.5 py-1 text-dim">
+            <div className="mb-6 flex flex-wrap items-center gap-2 text-xs">
+              {(["ok", "slow", "down", "unknown"] as SourceStatus[]).map((status) => {
+                const active = filter === status;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setFilter(active ? null : status)}
+                    aria-pressed={active}
+                    title={
+                      active
+                        ? "Mostra tutte le fonti"
+                        : `Mostra solo le fonti con stato ${STATUS_LABEL[status]}`
+                    }
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 font-medium transition-colors hover:border-ink/40",
+                      STATUS_CLASS[status],
+                      active && "ring-2 ring-accent/60 ring-offset-1 ring-offset-canvas",
+                    )}
+                  >
+                    {counts[status]} {STATUS_LABEL[status]}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setFilter(null)}
+                aria-pressed={filter === null}
+                title="Mostra tutte le fonti"
+                className={cn(
+                  "rounded-full border border-line px-2.5 py-1 text-dim transition-colors hover:border-ink/40 hover:text-ink",
+                  filter === null && "ring-2 ring-accent/60 ring-offset-1 ring-offset-canvas",
+                )}
+              >
                 {rows.length} fonti totali
-              </span>
+              </button>
+              {stats && (
+                <span
+                  className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 font-medium text-accent"
+                  title="Bandi in vigore nel database (is_active = true): gli stessi che conta la home"
+                >
+                  {stats.active} bandi attivi
+                </span>
+              )}
             </div>
 
             <div className="mb-6 rounded-xl border border-line bg-white/[0.03] p-5">
@@ -633,7 +685,22 @@ export default function AdminSources() {
                       </td>
                     </tr>
                   )}
-                  {rows.map((row) => (
+                  {rows.length > 0 && visibleRows.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-6 text-center text-muted">
+                        Nessuna fonte con stato{" "}
+                        <strong className="text-ink">{filter && STATUS_LABEL[filter]}</strong>.{" "}
+                        <button
+                          type="button"
+                          onClick={() => setFilter(null)}
+                          className="underline decoration-line hover:text-accent"
+                        >
+                          Mostra tutte
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  {visibleRows.map((row) => (
                     <tr key={row.slug} className={cn("border-b border-line/60 align-top", !row.enabled && "opacity-55")}>
                       <td className="p-3">
                         <div className="font-medium text-ink">{row.name}</div>
