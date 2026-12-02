@@ -2,7 +2,8 @@
   "entrypoint": "index.js",
   "compatibilityDate": "2026-11-01",
   "modules": [
-    { "name": "index.js", "type": "esm", "path": "./deploy/worker.js" }
+    { "name": "index.js", "type": "esm", "path": "./deploy/worker.js" },
+    { "name": "sources-csv.js", "type": "esm", "path": "./deploy/sources-csv.js" }
   ],
   "assetsDirectory": "./dist",
   "spa": true

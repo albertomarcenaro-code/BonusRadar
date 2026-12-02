@@ -53,6 +53,27 @@ type AdminStats = {
   sources: number;
 };
 
+/** Esito dell'import massivo: i doppioni (nome, URL o dominio) non si scrivono. */
+type SourceImportReport = {
+  aggiunte: number;
+  aggiornate: number;
+  presenti: number;
+  non_valide: number;
+  presenti_nomi?: string[];
+  duplicati?: number;
+  duplicati_nomi?: string[];
+  scartate?: { name: string; motivo: string }[];
+};
+
+/** Anteprima dell'upload: cosa entrerà, cosa è già in catalogo, cosa è doppio. */
+type SourcePreview = {
+  totali: number;
+  nuove: { name: string; url: string }[];
+  presenti: string[];
+  duplicati: string[];
+  scartate: { name: string; motivo: string }[];
+};
+
 type Draft = {
   name: string;
   url: string;
@@ -249,6 +270,11 @@ export default function AdminSources() {
   const editPanelRef = useRef<HTMLDivElement>(null);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState("");
+  const [previewing, setPreviewing] = useState(false);
+  const [preview, setPreview] = useState<SourcePreview | null>(null);
+  const [pendingCsv, setPendingCsv] = useState<string | null>(null);
+  const [bulkImporting, setBulkImporting] = useState(false);
+  const [bulkReport, setBulkReport] = useState<SourceImportReport | null>(null);
 
   const counts = useMemo(() => {
     const out: Record<SourceStatus, number> = { ok: 0, slow: 0, down: 0, unknown: 0 };
@@ -386,13 +412,13 @@ export default function AdminSources() {
         throw new Error("Il file non è JSON valido.");
       }
       const data = await api<{
-        sources?: { aggiunte: number; aggiornate: number; non_valide: number };
+        sources?: SourceImportReport;
         bonuses?: { inseriti: number; duplicati: number; non_validi: number };
       }>("/import", { method: "POST", body: JSON.stringify({ json: parsed }) });
       const parts: string[] = [];
       if (data.sources) {
         parts.push(
-          `Fonti: ${data.sources.aggiunte} aggiunte, ${data.sources.aggiornate} aggiornate, ${data.sources.non_valide} scartate`,
+          `Fonti: ${data.sources.aggiunte} aggiunte, ${data.sources.aggiornate} aggiornate, ${data.sources.presenti} già presenti, ${data.sources.duplicati ?? 0} doppioni, ${data.sources.non_valide} scartate`,
         );
       }
       if (data.bonuses) {
@@ -407,6 +433,56 @@ export default function AdminSources() {
     } finally {
       setImporting(false);
     }
+  };
+
+  const pickCsv = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setPreviewing(true);
+    setError("");
+    setPreview(null);
+    setBulkReport(null);
+    setPendingCsv(null);
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error("File troppo grande (massimo 5 MB).");
+      const text = await file.text();
+      const data = await api<{ preview: SourcePreview }>("/import", {
+        method: "POST",
+        body: JSON.stringify({ csv: text, preview: true }),
+      });
+      setPendingCsv(text);
+      setPreview(data.preview);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Anteprima CSV non riuscita.");
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const confirmCsv = async () => {
+    if (!pendingCsv) return;
+    setBulkImporting(true);
+    setError("");
+    try {
+      const data = await api<{ sources: SourceImportReport }>("/import", {
+        method: "POST",
+        body: JSON.stringify({ csv: pendingCsv }),
+      });
+      setBulkReport(data.sources);
+      setPreview(null);
+      setPendingCsv(null);
+      await loadRows();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Import CSV non riuscito.");
+    } finally {
+      setBulkImporting(false);
+    }
+  };
+
+  const cancelCsv = () => {
+    setPreview(null);
+    setPendingCsv(null);
   };
 
   const saveSource = async (slug: string) => {
@@ -582,6 +658,156 @@ export default function AdminSources() {
                 >
                   {stats.active} bandi attivi
                 </span>
+              )}
+            </div>
+
+            <div className="mb-6 rounded-xl border border-line bg-white/[0.03] p-5">
+              <h2 className="font-display text-lg font-semibold text-ink">Upload massivo di fonti</h2>
+              <p className="mt-1 max-w-2xl text-sm text-muted">
+                Carica un CSV di fonti: intestazioni riconosciute ({" "}
+                <code className="text-ink">nome; area; url; descrizione; destinatari</code>) oppure
+                righe senza intestazione, con l'URL riconosciuto automaticamente. Prima di inserire
+                vedi l'anteprima: i doppioni per nome, URL o dominio vengono saltati e le fonti nuove
+                entrano come <strong className="text-ink">da verificare</strong>, disattivate finché
+                non le attivi.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <label
+                  htmlFor="import-csv"
+                  className={cn(
+                    "inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line px-3 text-sm text-muted transition-colors hover:text-ink",
+                    (previewing || bulkImporting) && "pointer-events-none opacity-60",
+                  )}
+                >
+                  {previewing ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Upload className="size-4" />
+                  )}
+                  {previewing ? "Analisi…" : "Scegli file CSV"}
+                </label>
+                <input
+                  id="import-csv"
+                  type="file"
+                  accept="text/csv,.csv"
+                  onChange={pickCsv}
+                  disabled={previewing || bulkImporting}
+                  className="sr-only"
+                />
+                <span className="text-xs text-dim">Max 5 MB</span>
+              </div>
+
+              {preview && (
+                <div className="mt-4 rounded-lg border border-line bg-canvas/40 p-4">
+                  <p className="text-sm text-muted">
+                    <strong className="text-ink">{preview.totali}</strong> righe:{" "}
+                    <strong className="text-positive">{preview.nuove.length}</strong> nuove ·{" "}
+                    <strong className="text-signal">{preview.presenti.length}</strong> già presenti ·{" "}
+                    <strong className="text-signal">{preview.duplicati.length}</strong> doppioni ·{" "}
+                    <strong>{preview.scartate.length}</strong> scartate
+                  </p>
+
+                  {preview.nuove.length > 0 && (
+                    <div className="mt-3">
+                      <h3 className="text-xs font-medium uppercase tracking-wider text-dim">
+                        Nuove fonti (da verificare)
+                      </h3>
+                      <ul className="mt-1 max-h-48 space-y-0.5 overflow-y-auto text-xs text-muted">
+                        {preview.nuove.map((row) => (
+                          <li key={row.url}>
+                            {row.name} — <span className="text-dim">{row.url}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {preview.presenti.length > 0 && (
+                    <div className="mt-3">
+                      <h3 className="text-xs font-medium uppercase tracking-wider text-dim">Già presenti (saltate)</h3>
+                      <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-xs text-signal">
+                        {preview.presenti.map((name) => (
+                          <li key={name}>{name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {preview.duplicati.length > 0 && (
+                    <div className="mt-3">
+                      <h3 className="text-xs font-medium uppercase tracking-wider text-dim">Doppioni (saltati)</h3>
+                      <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-xs text-signal">
+                        {preview.duplicati.map((name) => (
+                          <li key={name}>{name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {preview.scartate.length > 0 && (
+                    <div className="mt-3">
+                      <h3 className="text-xs font-medium uppercase tracking-wider text-dim">Scartate</h3>
+                      <ul className="mt-1 space-y-0.5 text-xs text-signal">
+                        {preview.scartate.map((row) => (
+                          <li key={`${row.name}-${row.motivo}`}>
+                            {row.name}: {row.motivo}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button
+                      onClick={confirmCsv}
+                      disabled={bulkImporting || preview.nuove.length === 0}
+                    >
+                      {bulkImporting ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Upload className="size-4" />
+                      )}
+                      Conferma e importa
+                    </Button>
+                    <Button variant="outline" onClick={cancelCsv} disabled={bulkImporting}>
+                      Annulla
+                    </Button>
+                  </div>
+                  <p className="mt-2 text-xs text-dim">
+                    Le nuove fonti vengono inserite con stato «da verificare» e disattivate: la
+                    scansione parte solo dopo che le attivi.
+                  </p>
+                </div>
+              )}
+
+              {bulkReport && (
+                <div className="mt-3 space-y-1 text-sm" role="status">
+                  <p className="text-positive">
+                    {bulkReport.aggiunte} aggiunte (da verificare) · {bulkReport.presenti} già presenti ·{" "}
+                    {bulkReport.duplicati ?? 0} doppioni · {bulkReport.non_valide} scartate
+                  </p>
+                  {!!bulkReport.presenti_nomi?.length && (
+                    <p className="text-xs text-dim">
+                      Già presenti: {bulkReport.presenti_nomi.join(", ")}
+                      {(bulkReport.presenti_nomi.length ?? 0) < bulkReport.presenti ? " …" : ""}
+                    </p>
+                  )}
+                  {!!bulkReport.duplicati_nomi?.length && (
+                    <p className="text-xs text-dim">
+                      Doppioni: {bulkReport.duplicati_nomi.join(", ")}
+                      {(bulkReport.duplicati_nomi.length ?? 0) < (bulkReport.duplicati ?? 0) ? " …" : ""}
+                    </p>
+                  )}
+                  {!!bulkReport.scartate?.length && (
+                    <ul className="space-y-0.5 text-xs text-signal">
+                      {bulkReport.scartate.map((row) => (
+                        <li key={`${row.name}-${row.motivo}`}>
+                          {row.name}: {row.motivo}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
 

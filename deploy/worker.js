@@ -27,6 +27,8 @@
  * sessioni, nessun segreto in chiaro nel cookie, revoca cambiando la password.
  */
 
+import { domainOf, normalizeName, parseSourcesCsv, urlKey } from "./sources-csv.js";
+
 const TABLE = "catalog_sources";
 const TABLE_REMOVED = "catalog_sources_removed";
 const TABLE_BONUSES = "bonuses";
@@ -321,6 +323,11 @@ function sourcePayload(body, { creating }) {
   if (body.trusted !== undefined) payload.trusted = asBoolean(body.trusted, "trusted");
   if (body.enabled !== undefined) payload.enabled = asBoolean(body.enabled, "enabled");
   if (body.note !== undefined) payload.note = asText(body.note, "note", 500);
+  if (body.description !== undefined) payload.description = asText(body.description, "description", 500);
+  if (body.target !== undefined) {
+    const target = listOf(body.target, 4, 20).filter((value) => TARGETS.includes(value));
+    if (target.length) payload.target = target;
+  }
   if (creating) {
     if (!payload.authority) payload.authority = payload.name;
     payload.base_url = payload.base_url || payload.list_url;
@@ -471,66 +478,201 @@ async function importBonuses(env, items) {
   return { inseriti: inserted, duplicati: rows.length - inserted, non_validi: invalid };
 }
 
-async function importSources(env, items) {
-  const existing = await supabase(env, "?select=slug,name", {}, TABLE);
-  const byName = new Map((existing || []).map((row) => [row.name, row.slug]));
-  const slugs = new Set((existing || []).map((row) => row.slug));
-  let aggiunte = 0;
-  let aggiornate = 0;
-  let nonValide = 0;
+/** Registro delle fonti già presenti: nome, URL e dominio per la deduplica. */
+async function loadSourceRegistry(env) {
+  const existing = await supabase(env, "?select=slug,name,url,list_url", {}, TABLE);
+  const registry = { byName: new Map(), urls: new Set(), domains: new Set(), slugs: new Set() };
+  for (const row of existing || []) {
+    registry.byName.set(normalizeName(row.name), row.slug);
+    registry.slugs.add(row.slug);
+    for (const value of [row.url, row.list_url]) {
+      const key = urlKey(value);
+      if (key) registry.urls.add(key);
+      const domain = domainOf(value);
+      if (domain) registry.domains.add(domain);
+    }
+  }
+  return registry;
+}
+
+/**
+ * Classifica le voci di un upload senza scrivere: la usano sia l'anteprima sia
+ * l'import, così le due viste non possono divergere. Stati:
+ *   nuova      = verrà inserita
+ *   presente   = esiste già una fonte con lo stesso nome (non si tocca nel CSV)
+ *   duplicato  = stesso URL/dominio con un altro nome, oppure ripetuta nel file
+ *   scartata   = dati non validi (nome, URL, slug)
+ */
+function planSources(registry, items) {
+  const names = new Set(registry.byName.keys());
+  const urls = new Set(registry.urls);
+  const domains = new Set(registry.domains);
+  const entries = [];
 
   for (const item of items.slice(0, MAX_IMPORTED_SOURCES)) {
     const name = textOf(item?.name, 120);
-    const isNew = !byName.has(name);
-    let payload;
-    try {
-      payload = sourcePayload({ ...item, name }, { creating: isNew });
-    } catch {
-      nonValide += 1;
+    if (!name) {
+      entries.push({ status: "scartata", name: "(senza nome)", motivo: "nome mancante" });
+      continue;
+    }
+    const key = normalizeName(name);
+    if (registry.byName.has(key)) {
+      entries.push({ status: "presente", name, key, item });
+      continue;
+    }
+    const itemUrl = urlKey(item?.url);
+    const itemDomain = domainOf(item?.url);
+    if ((itemUrl && urls.has(itemUrl)) || (itemDomain && domains.has(itemDomain))) {
+      entries.push({
+        status: "duplicato",
+        name,
+        key,
+        item,
+        motivo: "stesso URL o dominio di una fonte già in catalogo",
+      });
+      continue;
+    }
+    if (names.has(key)) {
+      entries.push({ status: "duplicato", name, key, item, motivo: "ripetuta nel file" });
       continue;
     }
     try {
-      if (isNew) {
-        const baseSlug = slugify(name);
-        if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(baseSlug)) {
-          nonValide += 1;
-          continue;
-        }
-        let candidate = baseSlug;
-        let suffix = 2;
-        while (slugs.has(candidate)) candidate = `${baseSlug}-${suffix++}`;
-        await supabase(env, "", {
-          method: "POST",
-          body: JSON.stringify({
-            ...payload,
-            slug: candidate,
-            priority: 900,
-            description: "",
-            target: payload.target || ["persona", "impresa"],
-            mode: "list",
-            status: payload.status || "ok",
-            enabled: payload.enabled ?? true,
-            min_evidence: payload.min_evidence ?? 2,
-            trusted: payload.trusted ?? false,
-          }),
-        });
-        slugs.add(candidate);
-        aggiunte += 1;
-      } else {
-        delete payload.name;
-        const updated = await supabase(env, `?slug=eq.${encodeURIComponent(byName.get(name))}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        });
-        if (Array.isArray(updated) && updated.length) aggiornate += 1;
-        else nonValide += 1;
-      }
-      await forgetRemoval(env, name);
+      sourcePayload({ ...item, name }, { creating: true });
     } catch {
-      nonValide += 1;
+      entries.push({ status: "scartata", name, motivo: "campi non validi" });
+      continue;
+    }
+    const slug = slugify(name);
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(slug)) {
+      entries.push({ status: "scartata", name, motivo: "slug non valido" });
+      continue;
+    }
+    names.add(key);
+    if (itemUrl) urls.add(itemUrl);
+    if (itemDomain) domains.add(itemDomain);
+    entries.push({ status: "nuova", name, key, slug, item });
+  }
+
+  return entries;
+}
+
+/** Anteprima dell'upload: nessuna scrittura su Supabase. */
+async function previewSources(env, items) {
+  const entries = planSources(await loadSourceRegistry(env), items);
+  const preview = { totali: entries.length, nuove: [], presenti: [], duplicati: [], scartate: [] };
+  for (const entry of entries) {
+    if (entry.status === "nuova") {
+      preview.nuove.push({ name: entry.name, url: entry.item?.url || "" });
+    } else if (entry.status === "presente") {
+      preview.presenti.push(entry.name);
+    } else if (entry.status === "duplicato") {
+      preview.duplicati.push(entry.name);
+    } else {
+      preview.scartate.push({ name: entry.name, motivo: entry.motivo || "dati non validi" });
     }
   }
-  return { aggiunte, aggiornate, non_valide: nonValide };
+  return preview;
+}
+
+/**
+ * Import massivo di fonti: deduplica per nome normalizzato, URL esatto
+ * (host+path) e dominio (senza www). Un CSV carica solo fonti nuove e lascia
+ * intatte quelle già censite (`updateExisting: false`); con `pending` le nuove
+ * entrano come "da verificare" (status unknown) e disattivate, così non
+ * vengono scansionate prima di un controllo. L'import JSON continua ad
+ * aggiornare le fonti con lo stesso nome, come da sempre.
+ */
+async function importSources(env, items, { updateExisting = true, pending = false } = {}) {
+  const registry = await loadSourceRegistry(env);
+  const entries = planSources(registry, items);
+  let aggiunte = 0;
+  let aggiornate = 0;
+  let nonValide = 0;
+  const presenti = [];
+  const duplicati = [];
+  const scartate = [];
+
+  for (const entry of entries) {
+    if (entry.status === "scartata") {
+      nonValide += 1;
+      scartate.push({ name: entry.name, motivo: entry.motivo || "dati non validi" });
+      continue;
+    }
+    if (entry.status === "duplicato") {
+      duplicati.push(entry.name);
+      continue;
+    }
+    if (entry.status === "presente") {
+      if (!updateExisting) {
+        presenti.push(entry.name);
+        continue;
+      }
+      try {
+        const payload = sourcePayload({ ...entry.item, name: entry.name }, { creating: false });
+        delete payload.name;
+        const updated = await supabase(
+          env,
+          `?slug=eq.${encodeURIComponent(registry.byName.get(entry.key))}`,
+          { method: "PATCH", body: JSON.stringify(payload) },
+        );
+        if (Array.isArray(updated) && updated.length) aggiornate += 1;
+        else nonValide += 1;
+        await forgetRemoval(env, entry.name);
+      } catch (error) {
+        nonValide += 1;
+        scartate.push({
+          name: entry.name,
+          motivo: error instanceof Error ? error.message.slice(0, 160) : "errore di scrittura",
+        });
+      }
+      continue;
+    }
+
+    try {
+      const payload = sourcePayload({ ...entry.item, name: entry.name }, { creating: true });
+      let candidate = entry.slug;
+      let suffix = 2;
+      while (registry.slugs.has(candidate)) candidate = `${entry.slug}-${suffix++}`;
+      await supabase(env, "", {
+        method: "POST",
+        body: JSON.stringify({
+          ...payload,
+          slug: candidate,
+          priority: 900,
+          description: payload.description ?? "",
+          target: payload.target || ["persona", "impresa"],
+          mode: "list",
+          status: pending ? "unknown" : payload.status || "ok",
+          enabled: pending ? false : payload.enabled ?? true,
+          min_evidence: payload.min_evidence ?? 2,
+          trusted: pending ? false : payload.trusted ?? false,
+          note:
+            payload.note ??
+            (pending ? "Importata in blocco: da verificare prima dell'attivazione." : ""),
+        }),
+      });
+      registry.slugs.add(candidate);
+      aggiunte += 1;
+      await forgetRemoval(env, entry.name);
+    } catch (error) {
+      nonValide += 1;
+      scartate.push({
+        name: entry.name,
+        motivo: error instanceof Error ? error.message.slice(0, 160) : "errore di scrittura",
+      });
+    }
+  }
+
+  return {
+    aggiunte,
+    aggiornate,
+    presenti: presenti.length,
+    duplicati: duplicati.length,
+    non_valide: nonValide,
+    presenti_nomi: presenti.slice(0, 20),
+    duplicati_nomi: duplicati.slice(0, 20),
+    scartate: scartate.slice(0, 20),
+  };
 }
 
 /**
@@ -544,6 +686,21 @@ async function adminImport(request, env) {
   } catch {
     throw new HttpError(400, "Corpo della richiesta non valido.");
   }
+  // Upload massivo CSV: il file è letto dal Worker, mai interpretato come JSON.
+  if (typeof body?.csv === "string" && body.csv.trim()) {
+    const sources = parseSourcesCsv(body.csv);
+    if (!sources.length) {
+      throw new HttpError(
+        400,
+        "CSV non riconosciuto: serve almeno una riga con un URL valido.",
+      );
+    }
+    if (body.preview === true) return jsonResponse({ preview: await previewSources(env, sources) });
+    return jsonResponse({
+      sources: await importSources(env, sources, { updateExisting: false, pending: true }),
+    });
+  }
+
   let data = body?.json;
   if (typeof data === "string") {
     try {
