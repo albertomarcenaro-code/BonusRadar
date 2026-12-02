@@ -553,7 +553,7 @@ export default function AdminSources() {
         setCheckProgress(`${Math.min(i + chunk.length, slugs.length)}/${slugs.length}`);
         const data = await api<{
           checked_at: string;
-          results: { slug: string; status: SourceStatus; detail: string }[];
+          results: { slug: string; status: SourceStatus; detail: string; enabled: boolean }[];
           failed: { slug: string; error: string }[];
         }>("/check-sources", {
           method: "POST",
@@ -572,6 +572,7 @@ export default function AdminSources() {
                   status: result.status,
                   status_detail: result.detail ?? "",
                   last_checked: data.checked_at,
+                  enabled: result.enabled ?? row.enabled,
                 }
               : row;
           }),
@@ -584,6 +585,7 @@ export default function AdminSources() {
       setNotice(
         `Verifica completata: ${verified} ${verified === 1 ? "fonte" : "fonti"} · ${totals.ok ?? 0} ok · ${totals.slow ?? 0} slow · ${totals.down ?? 0} down` +
           (totals.failed ? ` · ${totals.failed} non aggiornate` : "") +
+          (totals.ok ? ` · ${totals.ok} ${totals.ok === 1 ? "attivata" : "attivate"} in automatico` : "") +
           ".",
       );
     } catch (e) {
@@ -1023,7 +1025,7 @@ export default function AdminSources() {
                   variant="outline"
                   onClick={checkSelected}
                   disabled={bulkBusy || checking}
-                  title="Controlla le URL selezionate e aggiorna stato e ultimo check, senza passare da GitHub Actions"
+                  title="Controlla le URL selezionate, aggiorna stato e ultimo check e attiva in automatico le fonti ok (slow e down restano disattivate)"
                 >
                   {checking ? (
                     <Loader2 className="size-4 animate-spin" />

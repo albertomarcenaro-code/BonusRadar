@@ -24,7 +24,9 @@
  *   DELETE /api/admin/sources/:slug   elimina una fonte
  *   POST   /api/admin/check-sources   verifica le fonti selezionate (HEAD/GET) e
  *                                     aggiorna status, last_checked, last_http,
- *                                     last_latency_ms e status_detail
+ *                                     last_latency_ms e status_detail e attiva
+ *                                     in automatico le fonti ok (slow e down
+ *                                     restano disattivate)
  *
  * La sessione è un token firmato (scadenza + HMAC): nessun database di
  * sessioni, nessun segreto in chiaro nel cookie, revoca cambiando la password.
@@ -977,9 +979,11 @@ async function checkSources(request, env) {
           last_latency_ms: result.latency_ms,
           status_detail: result.detail,
           updated_at: checkedAt,
+          // Le fonti sane si attivano subito; slow e down restano disattivate.
+          enabled: result.status === "ok",
         }),
       });
-      results.push({ slug, name: row.name, ...result });
+      results.push({ slug, name: row.name, enabled: result.status === "ok", ...result });
     } catch (error) {
       failed.push({
         slug,
