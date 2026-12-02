@@ -22,6 +22,9 @@
  *   POST   /api/admin/sources         crea una fonte
  *   PATCH  /api/admin/sources/:slug   modifica una fonte
  *   DELETE /api/admin/sources/:slug   elimina una fonte
+ *   POST   /api/admin/check-sources   verifica le fonti selezionate (HEAD/GET) e
+ *                                     aggiorna status, last_checked, last_http,
+ *                                     last_latency_ms e status_detail
  *
  * La sessione è un token firmato (scadenza + HMAC): nessun database di
  * sessioni, nessun segreto in chiaro nel cookie, revoca cambiando la password.
@@ -40,6 +43,19 @@ const MAX_BODY_BYTES = 8 * 1024;
 const MAX_IMPORT_BYTES = 6 * 1024 * 1024;
 const MAX_IMPORTED_SOURCES = 200;
 const MAX_BULK_SOURCES = 200;
+// Verifica delle fonti: ogni fonte costa fino a 3 fetch (HEAD bot, HEAD
+// browser, GET di fallback) più una PATCH. A blocchi di 6 restano ~25
+// subrequest per richiesta, sotto il limite per invocazione del Worker.
+const MAX_CHECK_SOURCES = 6;
+const CHECK_TIMEOUT_MS = 8000;
+const CHECK_SLOW_MS = 3000;
+const BOT_UA =
+  "Mozilla/5.0 (compatible; BonusRadarBot/1.0; +https://github.com/albertomarcenaro-code/BonusRadar)";
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+// Codici con cui un server dice "HEAD non ti serve": si riprova con GET.
+const CHECK_HEAD_FALLBACK = new Set([400, 403, 405, 406, 501]);
+const BINARY_TYPE = /^(application\/(pdf|zip|gzip|octet-stream|msword|vnd)|image\/|audio\/|video\/)/;
 const MAX_IMPORTED_BONUSES = 2000;
 const TARGETS = ["persona", "impresa", "artigiani", "professionisti"];
 
@@ -805,6 +821,176 @@ async function adminStats(env) {
   return jsonResponse(stats);
 }
 
+/**
+ * Una richiesta HEAD o GET (pochi byte) verso la fonte: non solleva mai.
+ * Stessa strategia di `scripts/check_sources.py`, così il pulsante «Verifica
+ * ora» e il workflow giornaliero classificano una fonte allo stesso modo.
+ */
+async function probeSource(target, method, agent) {
+  const started = Date.now();
+  try {
+    const response = await fetch(target, {
+      method,
+      redirect: "follow",
+      headers: {
+        "User-Agent": agent,
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "it-IT,it;q=0.9",
+        ...(method === "GET" ? { Range: "bytes=0-2047" } : {}),
+      },
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+    if (method === "GET") {
+      // Il corpo non serve (e il Range lo limita): si consuma per liberare la
+      // connessione, ignorando eventuali errori di lettura.
+      try {
+        await response.arrayBuffer();
+      } catch {
+        // corpo non leggibile: lo status è comunque valido
+      }
+    }
+    return { code: response.status, latency: Date.now() - started, contentType };
+  } catch (error) {
+    const message = String((error && error.message) || error);
+    const detail = /abort|timeout|timed out/i.test(message)
+      ? `timeout dopo ${CHECK_TIMEOUT_MS / 1000}s`
+      : `errore di rete: ${message}`.slice(0, 120);
+    return { error: detail };
+  }
+}
+
+function checkVerdict(code, latency, detail) {
+  const status = code >= 400 ? "down" : latency !== null && latency >= CHECK_SLOW_MS ? "slow" : "ok";
+  return { status, http: code || null, latency_ms: latency, detail: cleanText(detail).slice(0, 200) };
+}
+
+/** Esito di una fonte: {status, http, latency_ms, detail}. Non solleva mai. */
+async function checkTarget(target) {
+  const attempts = [];
+  for (const [label, agent] of [
+    ["HEAD UA bot", BOT_UA],
+    ["HEAD UA browser", BROWSER_UA],
+  ]) {
+    const result = await probeSource(target, "HEAD", agent);
+    if (result.error) {
+      attempts.push(`${label}: ${result.error}`);
+      continue;
+    }
+    if (result.code < 400) {
+      if (BINARY_TYPE.test(result.contentType)) {
+        return {
+          status: "down",
+          http: result.code,
+          latency_ms: result.latency,
+          detail: `${label}: HTTP ${result.code}, risposta non testuale (${result.contentType})`,
+        };
+      }
+      return checkVerdict(result.code, result.latency, `${label} ${result.code} in ${result.latency} ms`);
+    }
+    attempts.push(`${label} HTTP ${result.code}`);
+    if (!CHECK_HEAD_FALLBACK.has(result.code)) {
+      // Errore "vero" (404, 500…): il browser non cambierebbe la risposta.
+      return checkVerdict(result.code, result.latency, `${label} HTTP ${result.code}`);
+    }
+  }
+
+  const result = await probeSource(target, "GET", BROWSER_UA);
+  const note = attempts.length ? ` (${attempts.join("; ")})` : "";
+  if (result.error) {
+    return {
+      status: "down",
+      http: null,
+      latency_ms: null,
+      detail: `GET UA browser: ${result.error}${note}`.slice(0, 200),
+    };
+  }
+  if (result.code < 400 && BINARY_TYPE.test(result.contentType)) {
+    return {
+      status: "down",
+      http: result.code,
+      latency_ms: result.latency,
+      detail: `GET UA browser${note}: HTTP ${result.code}, risposta non testuale (${result.contentType})`,
+    };
+  }
+  return checkVerdict(
+    result.code,
+    result.latency,
+    `GET UA browser ${result.code} in ${result.latency} ms${note}`,
+  );
+}
+
+/**
+ * Verifica di un blocco di fonti selezionate: controlla le URL e scrive
+ * l'esito sulle righe di `catalog_sources` (le stesse colonne del workflow
+ * giornaliero). Le note manuali non vengono toccate.
+ */
+async function checkSources(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    throw new HttpError(400, "Corpo della richiesta non valido.");
+  }
+  const requested = Array.isArray(body?.slugs) ? body.slugs : [];
+  if (!requested.length) throw new HttpError(400, "Nessuna fonte selezionata.");
+  if (requested.length > MAX_CHECK_SOURCES) {
+    throw new HttpError(
+      400,
+      `Massimo ${MAX_CHECK_SOURCES} fonti per verifica: la pagina le invia a blocchi.`,
+    );
+  }
+  const slugs = requested
+    .map((value) => String(value))
+    .filter((value) => /^[a-z0-9][a-z0-9-]{0,63}$/i.test(value));
+  if (!slugs.length) throw new HttpError(400, "Nessuno slug valido.");
+
+  const filter = slugs.map((value) => `"${value}"`).join(",");
+  const rows = await supabase(env, `?select=slug,name,url,list_url&slug=in.(${filter})`);
+  const bySlug = new Map((rows || []).map((row) => [row.slug, row]));
+  const checkedAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const results = [];
+  const failed = [];
+
+  for (const slug of slugs) {
+    const row = bySlug.get(slug);
+    if (!row) {
+      failed.push({ slug, error: "fonte non trovata" });
+      continue;
+    }
+    const target = String(row.list_url || row.url || "").trim();
+    const result = target
+      ? await checkTarget(target)
+      : {
+          status: "down",
+          http: null,
+          latency_ms: null,
+          detail: "URL mancante: la fonte non ha né list_url né url",
+        };
+    try {
+      await supabase(env, `?slug=eq.${encodeURIComponent(slug)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: result.status,
+          last_checked: checkedAt,
+          last_http: result.http,
+          last_latency_ms: result.latency_ms,
+          status_detail: result.detail,
+          updated_at: checkedAt,
+        }),
+      });
+      results.push({ slug, name: row.name, ...result });
+    } catch (error) {
+      failed.push({
+        slug,
+        error: error instanceof Error ? error.message.slice(0, 160) : "errore di scrittura",
+      });
+    }
+  }
+
+  return jsonResponse({ checked_at: checkedAt, results, failed });
+}
+
 async function handleSources(request, env, url) {
   const parts = url.pathname.split("/").filter(Boolean); // api, admin, sources, :slug
   const slug = parts[3] ? decodeURIComponent(parts[3]) : "";
@@ -965,6 +1151,12 @@ async function handleAdmin(request, env, url) {
         return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
       }
       return await adminStats(env);
+    }
+    if (path === "/api/admin/check-sources" && method === "POST") {
+      if (!(await isAuthenticated(request, env))) {
+        return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
+      }
+      return await checkSources(request, env);
     }
     if (path === "/api/admin/sources" || path.startsWith("/api/admin/sources/")) {
       if (!(await isAuthenticated(request, env))) {

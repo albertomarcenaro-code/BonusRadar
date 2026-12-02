@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Activity,
   ArrowLeft,
   Ban,
   Check,
@@ -84,6 +85,9 @@ type Draft = {
   note: string;
   enabled: boolean;
 };
+
+/** Fonti per richiesta di verifica: il Worker ne accetta al massimo 6. */
+const CHECK_CHUNK = 6;
 
 const STATUS_LABEL: Record<SourceStatus, string> = {
   ok: "ok",
@@ -272,6 +276,8 @@ export default function AdminSources() {
   const [importResult, setImportResult] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkProgress, setCheckProgress] = useState("");
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<SourcePreview | null>(null);
   const [pendingCsv, setPendingCsv] = useState<string | null>(null);
@@ -525,6 +531,68 @@ export default function AdminSources() {
       setError(e instanceof Error ? e.message : "Operazione in blocco non riuscita.");
     } finally {
       setBulkBusy(false);
+    }
+  };
+
+  /**
+   * Verifica delle fonti selezionate: la pagina chiama il Worker a blocchi
+   * piccoli (il Worker ne accetta al massimo 6 per richiesta, per non superare
+   * il limite di subrequest dell'invocazione) e aggiorna la tabella man mano.
+   */
+  const checkSelected = async () => {
+    const slugs = [...selected];
+    if (!slugs.length) return;
+    setChecking(true);
+    setError("");
+    setNotice("");
+    const totals: Record<string, number> = { ok: 0, slow: 0, down: 0 };
+    let failure = "";
+    try {
+      for (let i = 0; i < slugs.length; i += CHECK_CHUNK) {
+        const chunk = slugs.slice(i, i + CHECK_CHUNK);
+        setCheckProgress(`${Math.min(i + chunk.length, slugs.length)}/${slugs.length}`);
+        const data = await api<{
+          checked_at: string;
+          results: { slug: string; status: SourceStatus; detail: string }[];
+          failed: { slug: string; error: string }[];
+        }>("/check-sources", {
+          method: "POST",
+          body: JSON.stringify({ slugs: chunk }),
+        });
+        for (const result of data.results ?? []) {
+          totals[result.status] = (totals[result.status] ?? 0) + 1;
+        }
+        const bySlug = new Map((data.results ?? []).map((result) => [result.slug, result]));
+        setRows((prev) =>
+          prev.map((row) => {
+            const result = bySlug.get(row.slug);
+            return result
+              ? {
+                  ...row,
+                  status: result.status,
+                  status_detail: result.detail ?? "",
+                  last_checked: data.checked_at,
+                }
+              : row;
+          }),
+        );
+        if (data.failed?.length) {
+          totals.failed = (totals.failed ?? 0) + data.failed.length;
+        }
+      }
+      const verified = (totals.ok ?? 0) + (totals.slow ?? 0) + (totals.down ?? 0);
+      setNotice(
+        `Verifica completata: ${verified} ${verified === 1 ? "fonte" : "fonti"} · ${totals.ok ?? 0} ok · ${totals.slow ?? 0} slow · ${totals.down ?? 0} down` +
+          (totals.failed ? ` · ${totals.failed} non aggiornate` : "") +
+          ".",
+      );
+    } catch (e) {
+      failure = e instanceof Error ? e.message : "Verifica non riuscita.";
+    } finally {
+      setChecking(false);
+      setCheckProgress("");
+      await loadRows();
+      if (failure) setError(failure);
     }
   };
 
@@ -938,7 +1006,7 @@ export default function AdminSources() {
                   <strong className="text-ink">{selected.size}</strong>{" "}
                   {selected.size === 1 ? "fonte selezionata" : "fonti selezionate"}
                 </span>
-                <Button size="sm" onClick={() => bulkSetEnabled(true)} disabled={bulkBusy}>
+                <Button size="sm" onClick={() => bulkSetEnabled(true)} disabled={bulkBusy || checking}>
                   {bulkBusy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
                   Attiva
                 </Button>
@@ -946,15 +1014,29 @@ export default function AdminSources() {
                   size="sm"
                   variant="outline"
                   onClick={() => bulkSetEnabled(false)}
-                  disabled={bulkBusy}
+                  disabled={bulkBusy || checking}
                 >
                   Disattiva
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
+                  onClick={checkSelected}
+                  disabled={bulkBusy || checking}
+                  title="Controlla le URL selezionate e aggiorna stato e ultimo check, senza passare da GitHub Actions"
+                >
+                  {checking ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Activity className="size-4" />
+                  )}
+                  {checking ? `Verifica ${checkProgress}…` : "Verifica ora"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => setSelected(new Set())}
-                  disabled={bulkBusy}
+                  disabled={bulkBusy || checking}
                 >
                   Deseleziona
                 </Button>
