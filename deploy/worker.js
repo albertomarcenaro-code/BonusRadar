@@ -385,6 +385,27 @@ async function rememberRemoval(env, row) {
   );
 }
 
+/**
+ * Toglie in blocco i tombstone delle fonti appena inserite: una sola
+ * subrequest (a blocchi di 50 nomi) invece di una DELETE per fonte, che con
+ * un CSV grande faceva scattare il limite di subrequest del Worker.
+ */
+async function forgetRemovals(env, names) {
+  const unique = [...new Set(names.filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 50) {
+    const filter = unique
+      .slice(i, i + 50)
+      .map((name) => `"${String(name).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`)
+      .join(",");
+    try {
+      await supabase(env, `?name=in.(${filter})`, { method: "DELETE" }, TABLE_REMOVED);
+    } catch {
+      // Tabella tombstone non creata: le fonti esistono comunque, lo scraper
+      // le riconosce per nome.
+    }
+  }
+}
+
 /** Toglie il tombstone quando la fonte viene riaggiunta a mano. */
 async function forgetRemoval(env, name) {
   if (!name) return;
@@ -585,16 +606,15 @@ async function previewSources(env, items) {
 async function importSources(env, items, { updateExisting = true, pending = false } = {}) {
   const registry = await loadSourceRegistry(env);
   const entries = planSources(registry, items);
-  let aggiunte = 0;
-  let aggiornate = 0;
-  let nonValide = 0;
   const presenti = [];
   const duplicati = [];
   const scartate = [];
+  const newRows = [];
+  const newNames = [];
+  let aggiornate = 0;
 
   for (const entry of entries) {
     if (entry.status === "scartata") {
-      nonValide += 1;
       scartate.push({ name: entry.name, motivo: entry.motivo || "dati non validi" });
       continue;
     }
@@ -616,10 +636,9 @@ async function importSources(env, items, { updateExisting = true, pending = fals
           { method: "PATCH", body: JSON.stringify(payload) },
         );
         if (Array.isArray(updated) && updated.length) aggiornate += 1;
-        else nonValide += 1;
+        else scartate.push({ name: entry.name, motivo: "fonte non trovata" });
         await forgetRemoval(env, entry.name);
       } catch (error) {
-        nonValide += 1;
         scartate.push({
           name: entry.name,
           motivo: error instanceof Error ? error.message.slice(0, 160) : "errore di scrittura",
@@ -633,34 +652,65 @@ async function importSources(env, items, { updateExisting = true, pending = fals
       let candidate = entry.slug;
       let suffix = 2;
       while (registry.slugs.has(candidate)) candidate = `${entry.slug}-${suffix++}`;
-      await supabase(env, "", {
-        method: "POST",
-        body: JSON.stringify({
-          ...payload,
-          slug: candidate,
-          priority: 900,
-          description: payload.description ?? "",
-          target: payload.target || ["persona", "impresa"],
-          mode: "list",
-          status: pending ? "unknown" : payload.status || "ok",
-          enabled: pending ? false : payload.enabled ?? true,
-          min_evidence: payload.min_evidence ?? 2,
-          trusted: pending ? false : payload.trusted ?? false,
-          note:
-            payload.note ??
-            (pending ? "Importata in blocco: da verificare prima dell'attivazione." : ""),
-        }),
-      });
       registry.slugs.add(candidate);
-      aggiunte += 1;
-      await forgetRemoval(env, entry.name);
+      newRows.push({
+        ...payload,
+        slug: candidate,
+        priority: 900,
+        description: payload.description ?? "",
+        target: payload.target || ["persona", "impresa"],
+        mode: "list",
+        status: pending ? "unknown" : payload.status || "ok",
+        enabled: pending ? false : payload.enabled ?? true,
+        min_evidence: payload.min_evidence ?? 2,
+        trusted: pending ? false : payload.trusted ?? false,
+        note:
+          payload.note ??
+          (pending ? "Importata in blocco: da verificare prima dell'attivazione." : ""),
+      });
+      newNames.push(entry.name);
     } catch (error) {
-      nonValide += 1;
       scartate.push({
         name: entry.name,
-        motivo: error instanceof Error ? error.message.slice(0, 160) : "errore di scrittura",
+        motivo: error instanceof Error ? error.message.slice(0, 160) : "dati non validi",
       });
     }
+  }
+
+  // Le fonti nuove viaggiano in un'unica POST: con una chiamata per fonte un
+  // CSV da 50 righe superava il limite di subrequest del Worker.
+  let aggiunte = 0;
+  if (newRows.length) {
+    try {
+      await supabase(env, "", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(newRows),
+      });
+      aggiunte = newRows.length;
+    } catch {
+      // Una riga rifiutata fa fallire l'intero batch: si riprova a blocchi
+      // piccoli, così il resto dell'import non si perde.
+      for (let i = 0; i < newRows.length; i += 10) {
+        const chunk = newRows.slice(i, i + 10);
+        try {
+          await supabase(env, "", {
+            method: "POST",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify(chunk),
+          });
+          aggiunte += chunk.length;
+        } catch (error) {
+          for (const row of chunk) {
+            scartate.push({
+              name: row.name,
+              motivo: error instanceof Error ? error.message.slice(0, 160) : "errore di scrittura",
+            });
+          }
+        }
+      }
+    }
+    await forgetRemovals(env, newNames);
   }
 
   return {
@@ -668,7 +718,7 @@ async function importSources(env, items, { updateExisting = true, pending = fals
     aggiornate,
     presenti: presenti.length,
     duplicati: duplicati.length,
-    non_valide: nonValide,
+    non_valide: scartate.length,
     presenti_nomi: presenti.slice(0, 20),
     duplicati_nomi: duplicati.slice(0, 20),
     scartate: scartate.slice(0, 20),
@@ -893,6 +943,15 @@ async function handleAdmin(request, env, url) {
   } catch (error) {
     if (error instanceof HttpError) {
       return jsonResponse({ error: error.message }, error.status);
+    }
+    if (error instanceof Error && /too many subrequests/i.test(error.message)) {
+      return jsonResponse(
+        {
+          error:
+            "Troppe chiamate a Supabase in una sola richiesta (limite del Worker): riduci il file o importalo in più parti.",
+        },
+        503,
+      );
     }
     return jsonResponse({ error: "Errore interno del Worker." }, 500);
   }
