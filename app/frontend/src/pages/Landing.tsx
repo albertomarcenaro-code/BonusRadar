@@ -41,6 +41,7 @@ const RAIL = [
   { id: "metodo", label: "Metodo" },
   { id: "scansione", label: "Scansione" },
   { id: "profilo", label: "Profilo" },
+  { id: "privacy", label: "Privacy" },
   { id: "inizia", label: "Inizia" },
 ];
 
@@ -342,8 +343,8 @@ export default function Landing() {
               },
               {
                 n: "03",
-                title: "Ti prepara i documenti compilati",
-                text: "La domanda viene generata in PDF e Word già compilata con i tuoi dati, con scadenze e allegati sempre sott'occhio.",
+                title: "Scadenze e documenti sempre sott'occhio",
+                text: "Ogni bando riporta requisiti, importo e scadenza. La generazione automatica della domanda precompilata è in arrivo.",
               },
             ].map((s, i) => (
               <Reveal key={s.n} delay={i * 100}>
@@ -437,6 +438,55 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ================= SLIDE · PRIVACY (DARK) ================= */}
+      <section id="privacy" className="slide-compact section-dark" data-testid="landing-privacy">
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
+          <Reveal>
+            <p className="eyebrow">I tuoi dati</p>
+          </Reveal>
+          <Reveal delay={80}>
+            <h2 className="mt-4 max-w-3xl font-display text-3xl font-bold leading-[1.1] text-ink sm:text-5xl">
+              I tuoi dati restano a casa tua.<br />
+              <span className="text-gradient">Sempre.</span>
+            </h2>
+          </Reveal>
+          <Reveal delay={140}>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
+              ISEE, nucleo familiare, residenza: nessuno di questi dati transita o viene conservato sui server di BonusRadar.
+              Il tuo profilo viene salvato direttamente nel tuo account Google Drive — in una cartella privata,
+              invisibile anche in Drive, accessibile solo da questa app.
+            </p>
+          </Reveal>
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {[
+              {
+                icon: "🔒",
+                title: "Zero dati sul server",
+                text: "BonusRadar non ha un database con i tuoi dati personali. Non li vede, non li archivia, non li può perdere.",
+              },
+              {
+                icon: "🗂️",
+                title: "Nel tuo Google Drive",
+                text: "Il profilo è un file JSON nella tua cartella privata Drive. Se elimini l'app, i dati rimangono tuoi — o li cancelli tu.",
+              },
+              {
+                icon: "🇪🇺",
+                title: "GDPR by design",
+                text: "Non esiste un 'diritto all'oblio' da esercitare: non abbiamo i tuoi dati. L'architettura è la garanzia.",
+              },
+            ].map((item, i) => (
+              <Reveal key={item.title} delay={i * 100}>
+                <article className="panel interactive h-full rounded-2xl p-6">
+                  <span className="text-3xl" role="img" aria-hidden="true">{item.icon}</span>
+                  <h3 className="mt-3 font-display text-lg font-bold text-ink">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{item.text}</p>
+                </article>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ================= SLIDE 6 · INIZIA (DARK) + FOOTER ================= */}
       <section id="inizia" className="slide section-dark" data-testid="landing-inizia">
         <div className="mx-auto w-full max-w-6xl px-4 text-center sm:px-8">
@@ -466,7 +516,7 @@ export default function Landing() {
           </Reveal>
           <Reveal delay={260}>
             <p className="mt-5 text-sm text-dim">
-              Nessuna carta richiesta · i tuoi dati restano nel tuo profilo protetto
+              Nessuna carta richiesta · il tuo profilo è salvato sul tuo Google Drive, non sui nostri server
             </p>
           </Reveal>
         </div>
