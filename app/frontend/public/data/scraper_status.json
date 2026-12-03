@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-12-02T15:00:34Z",
+  "generated_at": "2026-12-03T11:15:27Z",
   "run": {
     "ok": true,
     "exit_code": 0,
-    "llm_chiamate": 48,
+    "llm_chiamate": 45,
     "llm_budget": 50
   },
   "catalog": {
-    "estratti": 65,
-    "in_catalogo": 66,
-    "quarantena": 36,
-    "notizie": 1,
-    "scaduti": 14,
-    "righe_in_bonuses": 112
+    "estratti": 63,
+    "in_catalogo": 63,
+    "quarantena": 34,
+    "notizie": 2,
+    "scaduti": 13,
+    "righe_in_bonuses": 113
   },
   "sources": {
     "totali": 33,
@@ -22,9 +22,9 @@
       "Comune di Genova",
       "INAIL",
       "Ministero del Lavoro — Bonus occupazione",
-      "Ministero della Cultura (MiC)",
       "Regione Liguria",
-      "Regione Veneto",
+      "Regione Toscana",
+      "Regione Toscana — Contributi famiglie",
       "SIMEST (Gruppo CDP)"
     ]
   },
@@ -33,7 +33,7 @@
     "progetto": "nlrelfafbvtngifkauuf.supabase.co",
     "service_role": true,
     "scrittura_ok": true,
-    "dettaglio": "66/66 righe",
+    "dettaglio": "63/63 righe",
     "errori": []
   }
 }
