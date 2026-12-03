@@ -581,9 +581,14 @@ function Footer() {
             </button>
           )}
         </div>
-        <Link to="/auth" className={buttonVariants({ variant: "link", size: "sm" })} data-testid="landing-footer-login">
-          Accedi / Registrati
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link to="/admin/sources" className={buttonVariants({ variant: "link", size: "sm" })} data-testid="landing-footer-admin">
+            Admin
+          </Link>
+          <Link to="/auth" className={buttonVariants({ variant: "link", size: "sm" })} data-testid="landing-footer-login">
+            Accedi / Registrati
+          </Link>
+        </div>
       </div>
     </footer>
   );
