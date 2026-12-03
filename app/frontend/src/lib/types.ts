@@ -129,6 +129,8 @@ export interface CatalogStats {
   active?: number;
   /** Fonti davvero scansionabili: `enabled = true` e `status = 'ok'`. */
   sources: number;
+  /** Fonti totali nel registro (`catalog_sources`): ok + slow + down. */
+  sources_total?: number;
 }
 
 /** File JSON generato dallo scraper (public/data/bonuses.json). */

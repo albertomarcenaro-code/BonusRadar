@@ -78,6 +78,10 @@ as $$
         from public.catalog_sources
        where enabled
          and status = 'ok'
+    ),
+    'sources_total', (
+      select count(*)
+        from public.catalog_sources
     )
   );
 $$;

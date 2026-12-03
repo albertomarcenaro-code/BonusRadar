@@ -196,12 +196,17 @@ export async function fetchCatalogStats(): Promise<CatalogStats | null> {
   try {
     const { data, error } = await requireSupabase().rpc("catalog_stats");
     if (error || !data) return null;
-    const raw = data as { bonuses?: unknown; active?: unknown; sources?: unknown };
+    const raw = data as { bonuses?: unknown; active?: unknown; sources?: unknown; sources_total?: unknown };
     const bonuses = Number(raw.bonuses);
     const sources = Number(raw.sources);
     if (!Number.isInteger(bonuses) || !Number.isInteger(sources)) return null;
     const active = Number(raw.active);
-    return Number.isInteger(active) ? { bonuses, active, sources } : { bonuses, sources };
+    const sourcesTotal = Number(raw.sources_total);
+    const result: CatalogStats = Number.isInteger(active)
+      ? { bonuses, active, sources }
+      : { bonuses, sources };
+    if (Number.isInteger(sourcesTotal)) result.sources_total = sourcesTotal;
+    return result;
   } catch {
     return null; // rete o RPC assente: nessun errore in UI
   }

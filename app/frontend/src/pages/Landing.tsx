@@ -64,8 +64,13 @@ export default function Landing() {
   // pagina resta aperta. Se la RPC non risponde si usa lo snapshot dello
   // scraper, che conta le stesse fonti.
   const { data: stats } = useCatalogStats();
-  const portalCount = stats?.sources ?? catalog?.stats?.sources ?? sources.length;
-  const catalogCount = catalog?.stats?.bonuses ?? catalog?.count ?? bonuses.length;
+  const portalCount =
+    stats?.sources_total ??
+    catalog?.stats?.sources_total ??
+    stats?.sources ??
+    catalog?.stats?.sources ??
+    sources.length;
+  const openCount = stats?.active ?? catalog?.stats?.active ?? catalog?.count ?? bonuses.length;
 
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -300,11 +305,10 @@ export default function Landing() {
                 </p>
               </Reveal>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
               {[
-                { value: String(catalogCount), label: "bandi nel catalogo adesso" },
-                { value: String(portalCount), label: "portali istituzionali scansionati a ogni ciclo" },
-                { value: fmtDate(catalog?.generated_at), label: "ultima scansione del catalogo" },
+                { value: String(portalCount), label: "portali istituzionali scansionati" },
+                { value: String(openCount), label: "bandi aperti" },
               ].map((f, i) => (
                 <Reveal key={f.label} delay={i * 100}>
                   <div className="panel flex items-baseline gap-4 px-5 py-4 sm:flex-col sm:items-start sm:gap-1">
