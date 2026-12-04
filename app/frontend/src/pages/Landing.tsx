@@ -457,7 +457,7 @@ export default function Landing() {
           <Reveal delay={140}>
             <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
               ISEE, nucleo familiare, residenza: nessuno di questi dati transita o viene conservato sui server di BonusRadar.
-              Il tuo profilo viene salvato direttamente nel tuo account Google Drive — in una cartella privata,
+              Il tuo profilo viene salvato direttamente nel tuo account Google Drive™ — in una cartella privata,
               invisibile anche in Drive, accessibile solo da questa app.
             </p>
           </Reveal>
@@ -469,7 +469,7 @@ export default function Landing() {
                 text: "BonusRadar non ha un database con i tuoi dati personali. Non li vede, non li archivia, non li può perdere.",
               },
               {
-                icon: "🗂️",
+                icon: <GoogleDriveIcon />,
                 title: "Nel tuo Google Drive",
                 text: "Il profilo è un file JSON nella tua cartella privata Drive. Se elimini l'app, i dati rimangono tuoi — o li cancelli tu.",
               },
@@ -481,7 +481,7 @@ export default function Landing() {
             ].map((item, i) => (
               <Reveal key={item.title} delay={i * 100}>
                 <article className="panel interactive h-full rounded-2xl p-6">
-                  <span className="text-3xl" role="img" aria-hidden="true">{item.icon}</span>
+                  <span className="flex h-9 items-center text-3xl" role="img" aria-hidden="true">{item.icon}</span>
                   <h3 className="mt-3 font-display text-lg font-bold text-ink">{item.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted">{item.text}</p>
                 </article>
@@ -528,6 +528,24 @@ export default function Landing() {
 
       <Footer />
     </div>
+  );
+}
+
+/**
+ * Marchio Google Drive (logo ufficiale, non modificato) usato come indicazione
+ * dell'integrazione: la guida Google per gli sviluppatori Drive consente l'uso
+ * del logo senza approvazione preventiva, purché non venga alterato.
+ */
+function GoogleDriveIcon({ className = "size-[30px]" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 87.3 78" className={className} aria-hidden="true" focusable="false">
+      <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da" />
+      <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47" />
+      <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335" />
+      <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d" />
+      <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc" />
+      <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00" />
+    </svg>
   );
 }
 
