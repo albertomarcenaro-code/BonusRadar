@@ -604,7 +604,11 @@ function Footer() {
           )}
         </div>
         <div className="flex items-center gap-3">
-          <Link to="/admin/sources" className={buttonVariants({ variant: "link", size: "sm" })} data-testid="landing-footer-admin">
+          <Link
+            to="/admin/sources"
+            className={buttonVariants({ variant: "link", size: "sm", className: "text-dim/80 hover:text-accent" })}
+            data-testid="landing-footer-admin"
+          >
             Admin
           </Link>
           <Link to="/auth" className={buttonVariants({ variant: "link", size: "sm" })} data-testid="landing-footer-login">
