@@ -51,7 +51,10 @@ export default defineConfig({
         // parallela e potenzialmente più vecchia.
         globPatterns: ["**/*.{js,css,html,json}"],
         // Dati grezzi di import: 686 KB che il frontend non legge mai.
-        globIgnores: ["**/data/incentivi_import.json"],
+        // Il dataset ISTAT dei comuni (~93 KB gzip) è in un chunk a parte
+        // caricato solo dal profilo: fuori dal precache, così il primo
+        // caricamento non se lo scarica in background.
+        globIgnores: ["**/data/incentivi_import.json", "**/comuni-*.js"],
       },
     }),
   ],
