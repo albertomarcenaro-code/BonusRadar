@@ -55,6 +55,21 @@ export default defineConfig({
         // caricato solo dal profilo: fuori dal precache, così il primo
         // caricamento non se lo scarica in background.
         globIgnores: ["**/data/incentivi_import.json", "**/comuni-*.js"],
+        // Il chunk dei comuni non è precacheato, ma una volta scaricato dal
+        // profilo resta in cache: così l'autocomplete funziona anche offline.
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/comuni-[^/]+\.js$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "comuni-dataset",
+              // Ogni deploy cambia l'hash del file, quindi le voci vecchie
+              // sono morte: bastano poche copie e una scadenza lunga.
+              expiration: { maxEntries: 3, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],
