@@ -134,9 +134,9 @@ values
   (
     'simest', 'SIMEST (Gruppo CDP)', 'SIMEST',
     $d$Portale dedicato alle imprese italiane che vogliono internazionalizzarsi o investire nella transizione digitale ed ecologica, offrendo finanziamenti agevolati e contributi a fondo perduto (anche a valere su fondi PNRR).$d$,
-    'https://www.simest.it/', 'https://www.simest.it/', 'https://www.simest.it/',
+    'https://www.simest.it/', 'https://www.simest.it/per-le-imprese/finanziamenti-agevolati/', 'https://www.simest.it/',
     null, '{}', true, 9,
-    '1 candidato il 14/11/2026.'
+    'La home linka solo sezioni; le schede dei bandi stanno in /per-le-imprese/finanziamenti-agevolati/ (02/12/2026).'
   ),
   (
     'mic', 'Ministero della Cultura (MiC)', 'Ministero della Cultura',
@@ -148,9 +148,9 @@ values
   (
     'inail', 'INAIL', 'INAIL',
     $d$Finanziamenti a fondo perduto per le imprese che investono nel miglioramento dei livelli di salute e sicurezza nei luoghi di lavoro e nella bonifica dell'amianto (Bando ISI).$d$,
-    'https://www.inail.it/', 'https://www.inail.it/cs/news', 'https://www.inail.it/',
+    'https://www.inail.it/', 'https://www.inail.it/portale/prevenzione-e-sicurezza/it/prevenzione-e-sicurezza/finanziamenti-per-la-sicurezza.html', 'https://www.inail.it/',
     null, '{}', true, 11,
-    'La home va in timeout; /cs/news risponde e produce candidati.'
+    'La home va in timeout e /cs/news è il notiziario (menù e comunicati): i bandi stanno nella pagina dei finanziamenti per la sicurezza.'
   ),
   (
     'ministero-lavoro', 'Ministero del Lavoro', 'Ministero del Lavoro e delle Politiche Sociali',
@@ -168,8 +168,9 @@ values
   (
     'regione-toscana', 'Regione Toscana', 'Regione Toscana',
     $d$Bandi, contributi e avvisi della Regione Toscana per cittadini e imprese.$d$,
-    'https://www.regione.toscana.it/', 'https://www.regione.toscana.it/', 'https://www.regione.toscana.it/',
-    'Residenza in Toscana', '{}', true, 14, ''
+    'https://www.regione.toscana.it/', 'https://www.regione.toscana.it/bandi-aperti', 'https://www.regione.toscana.it/',
+    'Residenza in Toscana', '{}', true, 14,
+    'Non la home (link promozionali) ma l''elenco dei bandi aperti.'
   ),
   (
     'regione-veneto', 'Regione Veneto', 'Regione Veneto',

@@ -277,7 +277,9 @@ SOURCES: list[dict] = [
     {
         "name": "SIMEST (Gruppo CDP)",
         "authority": "SIMEST",
-        "list_url": "https://www.simest.it/",
+        # La home linka solo pagine di sezione: l'elenco dei finanziamenti
+        # agevolati è la pagina che espone le schede dei bandi.
+        "list_url": "https://www.simest.it/per-le-imprese/finanziamenti-agevolati/",
         "base_url": "https://www.simest.it/",
         "target": ("impresa",),
     },
@@ -310,7 +312,9 @@ SOURCES: list[dict] = [
     {
         "name": "INAIL",
         "authority": "INAIL",
-        "list_url": "https://www.inail.it/cs/news",
+        # `/cs/news` è il notiziario (menù e comunicati): i bandi stanno nella
+        # pagina dei finanziamenti per la sicurezza, che è un elenco di schede.
+        "list_url": "https://www.inail.it/portale/prevenzione-e-sicurezza/it/prevenzione-e-sicurezza/finanziamenti-per-la-sicurezza.html",
         "base_url": "https://www.inail.it/",
         "min_evidence": 1,
         "target": ("impresa", "persona"),
@@ -319,7 +323,8 @@ SOURCES: list[dict] = [
     {
         "name": "Regione Toscana",
         "authority": "Regione Toscana",
-        "list_url": "https://www.regione.toscana.it/",
+        # Non la home (link promozionali), ma l'elenco dei bandi aperti.
+        "list_url": "https://www.regione.toscana.it/bandi-aperti",
         "base_url": "https://www.regione.toscana.it/",
         "residency": "Residenza in Toscana",
         "min_evidence": 1,
@@ -723,7 +728,10 @@ EXTRA_LIST_URLS: dict[str, tuple[str, ...]] = {
 # Fonti in cui si seguono solo le schede con un certo URL (per la Liguria le
 # pagine "publiccompetitions.html"): il resto dei link è navigazione.
 URL_PATTERNS: dict[str, re.Pattern[str]] = {
-    "Regione Liguria": re.compile(r"/publiccompetitions", re.I),
+    # L'elenco è `/publiccompetitions.html`, le schede stanno sotto
+    # `/publiccompetition/<id>:<slug>` (singolare): il pattern al plurale non
+    # combaciava con nessuna scheda, quindi la fonte risultava senza candidati.
+    "Regione Liguria": re.compile(r"/publiccompetitions?[/.]", re.I),
 }
 
 # Parole-chiave: un link è candidato "bonus" se il testo le contiene.
@@ -943,11 +951,23 @@ class LinkParser(HTMLParser):
             self._text = []
 
 
+# Una card vera ha la data della notizia oppure un titolo lungo seguito da un
+# testo proprio (il sommario). Lo schema "heading + link" da solo descrive
+# anche le voci di menu ("Cerca nel sito", "Briciole di pane", "Focus On"):
+# senza questa soglia quei falsi positivi facevano uscire `extract_items` prima
+# del fallback sui link normali, e la fonte risultava "senza candidati".
+MIN_CARD_TITLE = 40
+MIN_CARD_SUMMARY = 10
+
+
 class CardParser(HTMLParser):
     """Estrae le 'card' dei notiziari istituzionali: ciascuna ha un titolo
     (h2/h3/h4 con class~title), un link "leggi tutto" e un'eventuale data.
     Usata per Comune di Genova e Regione Liguria, dove il link ha testo
-    generico ("Vai alla notizia") e il titolo vero sta nell'heading sopra."""
+    generico ("Vai alla notizia") e il titolo vero sta nell'heading sopra.
+
+    Non ogni heading apre una card: la card è confermata solo se ha la data
+    (`<time>`) o un titolo lungo con un sommario proprio (vedi `_is_card`)."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -981,21 +1001,29 @@ class CardParser(HTMLParser):
         if self._heading is not None:
             self._card_text.append(data)
 
+    @staticmethod
+    def _is_card(title: str, when: str | None, text: str) -> bool:
+        """Vero se heading + link descrivono una card e non una voce di menu."""
+        if when:
+            return True
+        return len(title) >= MIN_CARD_TITLE and len(text) >= len(title) + MIN_CARD_SUMMARY
+
     def handle_endtag(self, tag: str) -> None:
         if tag in ("h2", "h3", "h4") and self._in_heading:
             self._in_heading = False
         elif tag == "a" and self._href is not None:
             link_text = re.sub(r"\s+", " ", " ".join(self._href_text)).strip()
             title = re.sub(r"\s+", " ", (self._heading or "")).strip()
+            text = re.sub(r"\s+", " ", " ".join(self._card_text)).strip()
             generic = link_text.lower() in ("", "vai alla notizia", "vai alla pagina della notizia", "leggi tutto", "read more", "continua")
             if not generic and link_text:
                 title = title or link_text
-            if title and self._href:
+            if title and self._href and self._is_card(title, self._time_attr, text):
                 self.cards.append({
                     "title": title,
                     "href": self._href,
                     "time": self._time_attr,
-                    "text": re.sub(r"\s+", " ", " ".join(self._card_text)).strip(),
+                    "text": text,
                 })
             self._href = None
             self._href_text = []
@@ -1097,6 +1125,10 @@ def extract_items(html: str, base_url: str) -> list[dict]:
     """Estrae gli elementi di un notiziario provando prima il parser di card
     (titolo vero + link + data), poi ricadendo sui link classici con testo
     significativo. Ogni elemento: {url, title, text}.
+
+    Il fallback scatta anche quando le card sono state scartate come voci di
+    menu da `CardParser._is_card`: prima bastava una card falsa ("Cerca nel
+    sito") per non leggere mai i link veri della pagina.
     """
     card_parser = CardParser()
     try:
