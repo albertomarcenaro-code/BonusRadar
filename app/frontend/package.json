@@ -10,6 +10,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test:e2e": "node e2e/smoke.mjs",
+    "test:e2e:offline": "node e2e/offline-profile.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
