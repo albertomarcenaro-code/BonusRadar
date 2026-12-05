@@ -148,9 +148,9 @@ values
   (
     'inail', 'INAIL', 'INAIL',
     $d$Finanziamenti a fondo perduto per le imprese che investono nel miglioramento dei livelli di salute e sicurezza nei luoghi di lavoro e nella bonifica dell'amianto (Bando ISI).$d$,
-    'https://www.inail.it/', 'https://www.inail.it/portale/prevenzione-e-sicurezza/it/prevenzione-e-sicurezza/finanziamenti-per-la-sicurezza.html', 'https://www.inail.it/',
+    'https://www.inail.it/', 'https://www.inail.it/portale/prevenzione-e-sicurezza/it/prevenzione-e-sicurezza/finanziamenti-per-la-sicurezza/incentivi-alle-imprese.html', 'https://www.inail.it/',
     null, '{}', true, 11,
-    'La home va in timeout e /cs/news è il notiziario (menù e comunicati): i bandi stanno nella pagina dei finanziamenti per la sicurezza.'
+    'La home va in timeout, /cs/news è il notiziario e la pagina "finanziamenti per la sicurezza" è un hub: i bandi (Bando ISI per anno) stanno nella sezione incentivi alle imprese.'
   ),
   (
     'ministero-lavoro', 'Ministero del Lavoro', 'Ministero del Lavoro e delle Politiche Sociali',

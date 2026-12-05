@@ -312,10 +312,27 @@ SOURCES: list[dict] = [
     {
         "name": "INAIL",
         "authority": "INAIL",
-        # `/cs/news` è il notiziario (menù e comunicati): i bandi stanno nella
-        # pagina dei finanziamenti per la sicurezza, che è un elenco di schede.
-        "list_url": "https://www.inail.it/portale/prevenzione-e-sicurezza/it/prevenzione-e-sicurezza/finanziamenti-per-la-sicurezza.html",
+        # Non la pagina "finanziamenti per la sicurezza" (hub di navigazione con
+        # un solo link utile) ma la sezione dei bandi per le imprese: qui stanno
+        # le schede del Bando ISI per anno, che sono l'incentivo vero. La pagina
+        # degli avvisi per enti è in EXTRA_LIST_URLS.
+        "list_url": "https://www.inail.it/portale/prevenzione-e-sicurezza/it/prevenzione-e-sicurezza/finanziamenti-per-la-sicurezza/incentivi-alle-imprese.html",
         "base_url": "https://www.inail.it/",
+        # Le schede si chiamano "Bando Isi 2025", senza nessuna parola-chiave del
+        # vocabolario: il filtro per keyword le scarterebbe tutte.
+        "all_items": True,
+        # I bandi ISI stanno in un accordion di link senza heading: il parser di
+        # card non li vede, vanno uniti ai link della pagina.
+        "merge_links": True,
+        # Le pagine delle annualità passate restano online per sempre e non
+        # dichiarano una scadenza leggibile: senza escluderle finirebbero in
+        # catalogo come bandi aperti. L'annualità corrente resta dentro; quando
+        # esce la successiva, si aggiunge qui quella appena chiusa.
+        "exclude": (
+            "bando isi 2017", "bando isi 2018", "bando isi 2019", "bando isi 2020",
+            "bando isi 2021", "bando isi 2022", "bando isi 2023", "bando isi 2024",
+            "bando isi agricoltura", "storico bando isi", "strumenti informativi",
+        ),
         "min_evidence": 1,
         "target": ("impresa", "persona"),
     },
@@ -732,6 +749,10 @@ URL_PATTERNS: dict[str, re.Pattern[str]] = {
     # `/publiccompetition/<id>:<slug>` (singolare): il pattern al plurale non
     # combaciava con nessuna scheda, quindi la fonte risultava senza candidati.
     "Regione Liguria": re.compile(r"/publiccompetitions?[/.]", re.I),
+    # INAIL: i bandi (ISI per anno, formazione) sono pagine di dettaglio sotto
+    # la sezione incentivi alle imprese; il resto della pagina è menù, documenti
+    # PDF e link esterni.
+    "INAIL": re.compile(r"/incentivi-alle-imprese/", re.I),
 }
 
 # Parole-chiave: un link è candidato "bonus" se il testo le contiene.
@@ -1121,14 +1142,21 @@ def extract_links(html: str, base_url: str) -> list[tuple[str, str]]:
     return result
 
 
-def extract_items(html: str, base_url: str) -> list[dict]:
-    """Estrae gli elementi di un notiziario provando prima il parser di card
-    (titolo vero + link + data), poi ricadendo sui link classici con testo
-    significativo. Ogni elemento: {url, title, text}.
+def extract_items(html: str, base_url: str, merge_links: bool = False) -> list[dict]:
+    """Estrae gli elementi di un notiziario: card (titolo vero + link + data)
+    e, con `merge_links`, anche i link classici con testo significativo.
+    Ogni elemento: {url, title, text}.
 
-    Il fallback scatta anche quando le card sono state scartate come voci di
-    menu da `CardParser._is_card`: prima bastava una card falsa ("Cerca nel
-    sito") per non leggere mai i link veri della pagina.
+    Il fallback sui link scatta sempre quando le card mancano o sono state
+    scartate come voci di menu da `CardParser._is_card`: prima bastava una card
+    falsa ("Cerca nel sito") per non leggere mai i link veri della pagina.
+
+    `merge_links` somma i due insiemi invece di sceglierne uno: serve alle
+    fonti i cui elenchi mescolano schede con heading e link in accordion o in
+    tabella (i bandi INAIL), che il parser di card non vede. È opt-in perché
+    sulle fonti a card "pulite" i link in più sono spesso voci di sezione
+    ("Sostegno al credito", "Bandi e gare"). Le card restano prime, così il
+    tetto per fonte continua a premiare le schede complete.
     """
     card_parser = CardParser()
     try:
@@ -1145,13 +1173,19 @@ def extract_items(html: str, base_url: str) -> list[dict]:
         seen.add(absolute)
         items.append({"url": absolute, "title": card["title"], "text": card["text"]})
 
-    if items:  # notiziario a card riconosciuto
+    if items and not merge_links:  # notiziario a card riconosciuto
         return items
 
-    # Fallback: link con testo proprio significativo (pagine a elenco semplice)
+    # Link con testo proprio significativo (pagine a elenco semplice). Con il
+    # merge la soglia scende a 12, il minimo che `build_bonus` accetta per il
+    # titolo: sotto sarebbe comunque scartato, sopra ci stanno titoli brevi ma
+    # veri come "Bando Isi 2025".
+    min_text = 12 if merge_links else 20
     for absolute, text in extract_links(html, base_url):
-        if len(text) >= 20:
-            items.append({"url": absolute, "title": text, "text": text})
+        if len(text) < min_text or absolute in seen:
+            continue
+        seen.add(absolute)
+        items.append({"url": absolute, "title": text, "text": text})
     return items
 
 
@@ -1440,7 +1474,9 @@ def scrape_source(source: dict) -> tuple[list[dict], bool]:
             continue
         reached = True
         found = 0
-        for element in extract_items(html, source["base_url"]):
+        for element in extract_items(
+            html, source["base_url"], merge_links=bool(source.get("merge_links"))
+        ):
             if len(items) >= MAX_ITEMS_PER_SOURCE:
                 break
             # Filtro sull'URL delle schede, per le fonti che lo richiedono.
