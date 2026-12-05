@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader";
 import { MatchBadge, MatchChecks, MatchFallbackCta } from "@/components/match";
+import { useComuniReady } from "@/hooks/useComuni";
 import { calculateBonusMatch, normalizeTarget } from "@/lib/matching";
 import { kindFromTarget } from "@/lib/userType";
 import type { MatchStatus } from "@/lib/matching";
@@ -112,12 +113,19 @@ export default function BonusCatalog() {
   // Ricerca locale "intelligente" (scoring con sinonimi, ordinata per rilevanza).
   const localMatches = useMemo(() => searchLocalBonuses(bonuses ?? [], q), [bonuses, q]);
 
+  // Il matching confronta i comuni per codice ISTAT: si ricalcola quando
+  // l'elenco (chunk a parte) è pronto.
+  const comuniReady = useComuniReady();
+
   /** Matching calcolato una sola volta per bonus (profilo corrente). */
   const matchMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof calculateBonusMatch>>();
     for (const b of bonuses ?? []) map.set(b.id, calculateBonusMatch((profile ?? null) as UserProfile | null, b));
     return map;
-  }, [bonuses, profile]);
+    // `comuniReady` non si legge nel corpo: cambia quando l'elenco ISTAT è
+    // pronto e deve forzare il ricalcolo del matching.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bonuses, profile, comuniReady]);
 
   const eligibleCount = useMemo(
     () => [...matchMap.values()].filter((m) => m.status === "eligible").length,

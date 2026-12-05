@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { Check, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useComuniReady } from "@/hooks/useComuni";
 import { findComuneByCode, searchComuni, type Comune } from "@/lib/comuni";
 import { cn } from "@/lib/utils";
 
@@ -37,9 +38,12 @@ export function ComuneAutocomplete({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
+  // L'elenco ISTAT arriva in un chunk separato: finché non è pronto non si
+  // mostra la tendina (niente "nessun comune trovato" prima del tempo).
+  const ready = useComuniReady();
   const selected = code ? findComuneByCode(code) : null;
-  const results = useMemo(() => (open ? searchComuni(query, 8) : []), [open, query]);
-  const showList = open && query.trim().length >= 2;
+  const results = useMemo(() => (open && ready ? searchComuni(query, 8) : []), [open, ready, query]);
+  const showList = open && ready && query.trim().length >= 2;
 
   const choose = (comune: Comune) => {
     setQuery(comune.name);

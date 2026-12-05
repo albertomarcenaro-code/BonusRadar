@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MatchBadge } from "@/components/match";
 import { Reveal } from "@/components/Reveal";
+import { useComuniReady } from "@/hooks/useComuni";
 import { calculateBonusMatch } from "@/lib/matching";
 import { useInView, usePrefersReducedMotion } from "@/hooks/motion";
 import { hostOf } from "@/lib/format";
@@ -105,7 +106,13 @@ export default function LiveScan({
   const timer = useRef<number | null>(null);
 
   const logLines = useMemo(() => scanLogLines(sources, quality), [sources, quality]);
-  const offers = useMemo(() => demoMatches(bonuses, 3), [bonuses]);
+  // I comuni arrivano in un chunk separato: si scaricano quando la sezione
+  // entra in viewport (non al primo paint della landing) e i match si
+  // ricalcolano appena sono pronti.
+  const comuniReady = useComuniReady(inView);
+  // `comuniReady` forza il ricalcolo dei 3 match quando l'elenco arriva.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const offers = useMemo(() => demoMatches(bonuses, 3), [bonuses, comuniReady]);
 
   useEffect(() => {
     if (!inView) return;

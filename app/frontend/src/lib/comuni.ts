@@ -9,6 +9,13 @@
  *  - il matching confronta il codice ISTAT del profilo con il comune chiesto
  *    dal bando, invece di confrontare due stringhe scritte a mano.
  *
+ * Il dataset è importato dinamicamente: `src/data/comuni.json` finisce in un
+ * chunk separato (~93 KB gzip) che si scarica solo quando serve davvero
+ * (autocomplete del profilo, matching con un bando territoriale), non al primo
+ * caricamento dell'app. Gli helper qui sotto restano sincroni: chi li usa
+ * chiama prima `loadComuni()` — in React `useComuniReady()` — e ricalcola
+ * quando l'elenco è pronto.
+ *
  * Il file `src/data/comuni.json` è compatto: `comuni` è una lista `[codice
  * ISTAT, nome, indice provincia, popolazione]`, le province sono `[sigla,
  * indice regione]` e le regioni `[codice, nome]`. Rigenerazione dalla root:
@@ -32,7 +39,6 @@
  *             ensure_ascii=False, separators=(",", ":"))
  *   PY
  */
-import raw from "@/data/comuni.json";
 
 export interface Comune {
   /** Codice ISTAT a 6 cifre, es. "010025" per Genova. */
@@ -52,18 +58,63 @@ interface RawComuni {
   comuni: [string, string, number, number][];
 }
 
-const data = raw as unknown as RawComuni;
+interface ComuniIndex {
+  byCode: Map<string, Comune>;
+  /** Nomi normalizzati: servono sia al lookup esatto sia alla ricerca. */
+  normalized: string[];
+  byName: Map<string, Comune[]>;
+}
 
-const REGIONS = data.regions.map(([, name]) => name);
-const PROVINCES = data.provinces.map(([sigla, region]) => ({ sigla, region: REGIONS[region] }));
+let comuni: Comune[] = [];
+let index: ComuniIndex | null = null;
+let loaded = false;
+let loading: Promise<void> | null = null;
 
-export const COMUNI: Comune[] = data.comuni.map(([code, name, province, population]) => ({
-  code,
-  name,
-  province: PROVINCES[province].sigla,
-  region: PROVINCES[province].region,
-  population,
-}));
+/** L'elenco è in memoria e gli helper sincroni rispondono per davvero. */
+export function isComuniLoaded(): boolean {
+  return loaded;
+}
+
+/**
+ * Scarica (una volta sola) il chunk del dataset e ne costruisce gli indici:
+ * 7.900 voci scorrendo la lista una volta. Le chiamate successive
+ * riusano la stessa promise.
+ */
+export function loadComuni(): Promise<void> {
+  if (loaded) return Promise.resolve();
+  loading ??= import("@/data/comuni.json")
+    .then((mod) => {
+      const data = mod.default as unknown as RawComuni;
+      const regions = data.regions.map(([, name]) => name);
+      const provinces = data.provinces.map(([sigla, region]) => ({ sigla, region: regions[region] }));
+      comuni = data.comuni.map(([code, name, province, population]) => ({
+        code,
+        name,
+        province: provinces[province].sigla,
+        region: provinces[province].region,
+        population,
+      }));
+      const byCode = new Map<string, Comune>();
+      const normalized: string[] = [];
+      const byName = new Map<string, Comune[]>();
+      for (const comune of comuni) {
+        byCode.set(comune.code, comune);
+        const key = normalizeComuneName(comune.name);
+        normalized.push(key);
+        const list = byName.get(key);
+        if (list) list.push(comune);
+        else byName.set(key, [comune]);
+      }
+      index = { byCode, normalized, byName };
+      loaded = true;
+    })
+    .catch((e) => {
+      // Un errore di rete non deve bloccare i tentativi successivi.
+      loading = null;
+      throw e;
+    });
+  return loading;
+}
 
 /**
  * Forma confrontabile di un nome di comune: minuscolo, senza accenti,
@@ -78,37 +129,10 @@ export function normalizeComuneName(value: string): string {
     .trim();
 }
 
-interface ComuniIndex {
-  byCode: Map<string, Comune>;
-  /** Nomi normalizzati: servono sia al lookup esatto sia alla ricerca. */
-  normalized: string[];
-  byName: Map<string, Comune[]>;
-}
-
-let index: ComuniIndex | null = null;
-
-/** Indici costruiti al primo uso: 7.900 voci, una volta per pagina. */
-function comuniIndex(): ComuniIndex {
-  if (index) return index;
-  const byCode = new Map<string, Comune>();
-  const normalized: string[] = [];
-  const byName = new Map<string, Comune[]>();
-  for (const comune of COMUNI) {
-    byCode.set(comune.code, comune);
-    const key = normalizeComuneName(comune.name);
-    normalized.push(key);
-    const list = byName.get(key);
-    if (list) list.push(comune);
-    else byName.set(key, [comune]);
-  }
-  index = { byCode, normalized, byName };
-  return index;
-}
-
-/** Comune dal codice ISTAT, se il codice esiste. */
+/** Comune dal codice ISTAT, se il codice esiste (null finché l'elenco non è pronto). */
 export function findComuneByCode(code?: string | null): Comune | null {
   const key = (code ?? "").trim();
-  return key ? (comuniIndex().byCode.get(key) ?? null) : null;
+  return key ? (index?.byCode.get(key) ?? null) : null;
 }
 
 /**
@@ -118,7 +142,7 @@ export function findComuneByCode(code?: string | null): Comune | null {
  */
 export function findComuniByName(name: string): Comune[] {
   const key = normalizeComuneName(name);
-  return key ? (comuniIndex().byName.get(key) ?? []) : [];
+  return key ? (index?.byName.get(key) ?? []) : [];
 }
 
 /**
@@ -129,8 +153,8 @@ export function findComuniByName(name: string): Comune[] {
  */
 export function searchComuni(query: string, limit = 8): Comune[] {
   const q = normalizeComuneName(query);
-  if (q.length < 2) return [];
-  const { normalized } = comuniIndex();
+  if (!index || q.length < 2) return [];
+  const { normalized } = index;
   const hits: { comune: Comune; rank: number; length: number }[] = [];
   for (let i = 0; i < normalized.length; i++) {
     const name = normalized[i];
@@ -139,7 +163,7 @@ export function searchComuni(query: string, limit = 8): Comune[] {
     else if (name.startsWith(q)) rank = 1;
     else if (name.split(" ").some((word) => word.startsWith(q))) rank = 2;
     else if (name.includes(q)) rank = 3;
-    if (rank >= 0) hits.push({ comune: COMUNI[i], rank, length: name.length });
+    if (rank >= 0) hits.push({ comune: comuni[i], rank, length: name.length });
   }
   hits.sort(
     (a, b) =>

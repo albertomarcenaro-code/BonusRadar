@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { MatchBadge } from "@/components/match";
+import { useComuniReady } from "@/hooks/useComuni";
 import { calculateBonusMatch } from "@/lib/matching";
 import { useBonuses, useDashboard, useScanStatus } from "@/lib/queries";
 import { useAuth } from "@/lib/authStore";
@@ -29,12 +30,19 @@ export default function Dashboard() {
   // Imprese e privati vedono la stessa pagina con contenuti e link diversi.
   const isBusiness = kindFromTarget(profile?.type) === "impresa";
 
+  // Il matching confronta i comuni per codice ISTAT: si ricalcola quando
+  // l'elenco (chunk a parte) è pronto.
+  const comuniReady = useComuniReady();
+
   /** Matching profilo ↔ catalogo, calcolato una sola volta. */
   const matches = useMemo(() => {
     const map = new Map<string, ReturnType<typeof calculateBonusMatch>>();
     for (const b of bonuses ?? []) map.set(b.id, calculateBonusMatch((profile ?? null) as UserProfile | null, b));
     return map;
-  }, [bonuses, profile]);
+    // `comuniReady` non si legge nel corpo: cambia quando l'elenco ISTAT è
+    // pronto e deve forzare il ricalcolo del matching.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bonuses, profile, comuniReady]);
 
   const eligibleCount = useMemo(
     () => [...matches.values()].filter((m) => m.status === "eligible").length,

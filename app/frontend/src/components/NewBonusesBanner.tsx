@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, Sparkles, X } from "lucide-react";
+import { useComuniReady } from "@/hooks/useComuni";
 import { useAuth } from "@/lib/authStore";
 import { useBonuses } from "@/lib/queries";
 import { countNewCompatible, notifyNewCompatible, readLastVisit, writeLastVisit } from "@/lib/newBonuses";
@@ -14,6 +15,9 @@ import { countNewCompatible, notifyNewCompatible, readLastVisit, writeLastVisit 
 export default function NewBonusesBanner() {
   const { token, profile } = useAuth();
   const { data: bonuses } = useBonuses(false);
+  // Conteggio una volta sola: aspetta l'elenco dei comuni, altrimenti il
+  // matching territoriale sarebbe valutato col solo confronto testuale.
+  const comuniReady = useComuniReady();
   const [count, setCount] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const evaluated = useRef(false);
@@ -29,7 +33,7 @@ export default function NewBonusesBanner() {
   };
 
   useEffect(() => {
-    if (evaluated.current || !token || !profile || !bonuses?.length) return;
+    if (evaluated.current || !token || !profile || !bonuses?.length || !comuniReady) return;
     evaluated.current = true;
     const since = readLastVisit();
     // Primo accesso in assoluto: si fissa il riferimento senza annunciare
@@ -42,7 +46,7 @@ export default function NewBonusesBanner() {
       }
     }
     writeLastVisit();
-  }, [token, profile, bonuses]);
+  }, [token, profile, bonuses, comuniReady]);
 
   if (count === 0 || dismissed) return null;
 
