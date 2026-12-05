@@ -10,6 +10,7 @@ import {
   UserRound,
 } from "lucide-react";
 import BrandLockup from "@/components/BrandLockup";
+import PwaInstall from "@/components/PwaInstall";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Reveal } from "@/components/Reveal";
 import LiveScan, { demoMatches } from "@/pages/LiveScan";
@@ -519,6 +520,9 @@ export default function Landing() {
             </div>
           </Reveal>
           <Reveal delay={260}>
+            <PwaInstall className="mx-auto mt-12" />
+          </Reveal>
+          <Reveal delay={320}>
             <p className="mt-5 text-sm text-dim">
               Nessuna carta richiesta · il tuo profilo è salvato sul tuo Google Drive, non sui nostri server
             </p>
