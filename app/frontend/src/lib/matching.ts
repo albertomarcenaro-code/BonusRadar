@@ -25,6 +25,7 @@
  *   · i controlli `info` (scadenza, pubblico generico) non decidono nulla e
  *     non entrano nel punteggio.
  */
+import { findComuneByCode, findComuniByName } from "@/lib/comuni";
 import type { Bonus, BonusTarget, FamilyMember, Profile } from "@/lib/types";
 
 export type MatchStatus = "eligible" | "maybe" | "not_eligible" | "unknown";
@@ -299,6 +300,13 @@ const REGIONI_IT = [
 const RESIDENZA_RE = /residen(?:za|ti|ziale)|residenti|domicili|dimor[ae]/i;
 
 /**
+ * Riga di requisito che enuncia il territorio anche senza verbo: "Residenza nel
+ * Comune di Milano" è già un requisito, non una menzione incidentale.
+ */
+const TERRITORIO_CUE =
+  /^\s*(?:la\s+)?(?:residenza|domicilio|sede\s+(?:legale|operativa)|essere\s+residente|residenti)\b/i;
+
+/**
  * Parole di servizio che chiudono il nome del comune: "Comune di Milano Carta
  * Dedicata a Te" deve restare "milano", non diventare la frase intera.
  */
@@ -339,7 +347,17 @@ function comuneName(raw: string): string {
  * cattura casuale nel testo.
  */
 function findResidenza(bonus: Bonus): { kind: "comune" | "regione"; name: string } | null {
-  const text = gateText(bonus);
+  // Oltre alle frasi con un verbo di eligibilità valgono le righe che iniziano
+  // con "Residenza…"/"Sede operativa…": sono requisiti dichiarati, e senza di
+  // esse i bandi comunali ("Residenza nel Comune di Milano") non venivano mai
+  // confrontati con il comune del profilo.
+  // Si guardano le singole righe di requisito: `requirementText` le unisce al
+  // titolo, e lì "Residenza…" non sarebbe più a inizio frase.
+  const territorio = (bonus.requirements ?? [])
+    .flatMap((req) => sentencesOf(req))
+    .filter((s) => RESIDENZA_RE.test(s) && (ELIGIBILITY_CUE.test(s) || TERRITORIO_CUE.test(s)))
+    .join(" ");
+  const text = `${gateText(bonus)} ${territorio}`.toLowerCase();
   if (!RESIDENZA_RE.test(text)) return null;
 
   const dallEnte = /comune\s+di\s+([^\n,;()]{2,50})/i.exec(bonus.authority ?? "");
@@ -371,22 +389,39 @@ function checkTerritorio(profile: Profile | null, bonus: Bonus): MatchCheck | nu
   const richiesta = findResidenza(bonus);
   if (!richiesta) return null;
 
-  const city = normalize(profile?.city ?? "");
-  const region = normalize(profile?.region ?? "");
-  const target = normalize(richiesta.name);
   const isComune = richiesta.kind === "comune";
+  // Il comune scelto dall'autocomplete porta il codice ISTAT: è quello il dato
+  // affidabile. La regione si ricava dal codice se nel profilo manca.
+  const proprio = isComune ? findComuneByCode(profile?.city_code) : null;
+  const city = normalize(proprio?.name ?? profile?.city ?? "");
+  const region = normalize(profile?.region || proprio?.region || "");
+  const target = normalize(richiesta.name);
   const label = isComune
     ? `Riservato a residenti nel Comune di ${titleCase(richiesta.name)}`
     : `Riservato a residenti in ${titleCase(richiesta.name)}`;
-  const hasAddress = Boolean(city || region);
+  const hasAddress = Boolean(proprio || city || region);
 
   if (!hasAddress) {
     return { label: `${label} — comune e regione da inserire nel profilo`, state: "warn", gate: true };
   }
 
-  const ok = isComune
-    ? city.includes(target) || target.includes(city)
-    : region.includes(target) || target.includes(region);
+  let ok: boolean;
+  if (isComune) {
+    // Confronto per codice quando il bando nomina un comune dell'elenco e il
+    // profilo ne ha scelto uno: confrontare le identità evita che il nome di
+    // un comune stia dentro quello di un altro (profilo "Roma" con un bando
+    // del "Comune di Romanengo" non deve risultare idoneo). Gli omonimi veri
+    // (Calliano, Castro, Livo…) restano ambigui: il bando non dice la
+    // provincia, quindi il comune del profilo vale come corrispondenza.
+    const richiesti = findComuniByName(richiesta.name);
+    if (proprio && richiesti.length > 0) {
+      ok = richiesti.some((comune) => comune.code === proprio.code);
+    } else {
+      ok = Boolean(city) && (city.includes(target) || target.includes(city));
+    }
+  } else {
+    ok = Boolean(region) && (region.includes(target) || target.includes(region));
+  }
 
   if (ok) {
     return { label: `Residenza ${titleCase(richiesta.name)} ok`, state: "ok", gate: true };

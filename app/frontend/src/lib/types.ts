@@ -18,6 +18,8 @@ export interface ProfileIn {
   gender: string;
   address: string;
   city: string;
+  /** Codice ISTAT del comune di residenza (es. "010025" per Genova). */
+  city_code?: string;
   province: string;
   region: string;
   postal_code: string;

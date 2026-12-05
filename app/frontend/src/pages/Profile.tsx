@@ -19,6 +19,7 @@ import {
   Upload,
   UserRound,
 } from "lucide-react";
+import { ComuneAutocomplete } from "@/components/ComuneAutocomplete";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,6 +50,7 @@ const EMPTY: ProfileIn = {
   gender: "",
   address: "",
   city: "",
+  city_code: "",
   province: "",
   region: "",
   postal_code: "",
@@ -252,7 +254,23 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
             {field("birth_date", "Data di nascita", { type: "date" })}
             {field("birth_place", "Luogo di nascita")}
             {field("address", isBusiness ? "Sede legale (indirizzo)" : "Indirizzo di residenza", { placeholder: "Via Roma 1" })}
-            {field("city", isBusiness ? "Comune sede" : "Comune", { placeholder: "Genova" })}
+            <ComuneAutocomplete
+              label={isBusiness ? "Comune sede" : "Comune"}
+              city={form.city}
+              code={form.city_code}
+              placeholder="Genova"
+              testId="input-city"
+              onText={(text) => setForm((f) => ({ ...f, city: text, city_code: "" }))}
+              onSelect={(comune) =>
+                setForm((f) => ({
+                  ...f,
+                  city: comune.name,
+                  city_code: comune.code,
+                  province: comune.province,
+                  region: comune.region,
+                }))
+              }
+            />
             {field("province", "Provincia", { placeholder: "GE" })}
             {field("region", "Regione", { placeholder: "Liguria" })}
             {field("postal_code", "CAP")}
@@ -260,8 +278,8 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
             {field("email", "Email", { type: "email" })}
           </div>
           <p className="mt-4 rounded-lg border border-line bg-white/[0.03] p-3 text-sm text-muted">
-            📍 Molti bandi locali richiedono residenza nel Comune di Genova o in Liguria: indica correttamente comune,
-            provincia e regione.
+            📍 Scegli il comune dall'elenco: provincia e regione si compilano da sole e il matching confronta il codice
+            ISTAT, così un refuso non ti esclude dai bandi locali.
           </p>
         </section>
       )}
