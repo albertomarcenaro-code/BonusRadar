@@ -156,6 +156,28 @@ try {
   check("header + hero della landing renderizzati", true);
   check("CTA verso /auth presente", (await page.getByTestId("landing-login").count()) > 0);
 
+  // Sezione finale: le card di installazione PWA devono restare visibili,
+  // altrimenti una regressione le fa sparire senza che nessuno se ne accorga.
+  const androidCard = page.getByTestId("landing-pwa-android");
+  const appleCard = page.getByTestId("landing-pwa-apple");
+  await androidCard.waitFor({ state: "visible", timeout: 15000 });
+  await appleCard.waitFor({ state: "visible", timeout: 15000 });
+  const androidText = await androidCard.innerText();
+  const appleText = await appleCard.innerText();
+  check("card PWA Android visibile", androidText.includes("Android"), androidText);
+  check("card PWA iPhone/iPad visibile", appleText.includes("iPhone e iPad"), appleText);
+  // `innerText` riflette il testo reso: il chip è uppercase via CSS, quindi
+  // "GRATIS"; il confronto resta case-insensitive.
+  const androidLc = androidText.toLowerCase();
+  const appleLc = appleText.toLowerCase();
+  check(
+    "card PWA con icona app, download gratuito e notifiche",
+    (await androidCard.locator('img[src="/icon-192.png"]').count()) > 0 &&
+      androidLc.includes("gratis") &&
+      appleLc.includes("gratis") &&
+      androidLc.includes("notifiche"),
+  );
+
   console.log("\n2. Accesso");
   await page.getByTestId("landing-login").click();
   // Predicate invece di glob: /auth arriva con ?returnTo=…
