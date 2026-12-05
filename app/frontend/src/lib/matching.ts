@@ -16,6 +16,14 @@
  *   residenza (comune o regione) · età del richiedente · età dei figli
  *   (asilo nido 0–3 anni, figli minorenni) · numero di figli / nucleo ·
  *   condizione lavorativa · disabilità · termine di scadenza.
+ *
+ * Regole di decisione (evitano gli "IDONEO" senza requisiti):
+ *   · i requisiti si leggono nelle frasi di requisito, non nel sommario o in
+ *     una menzione incidentale del testo;
+ *   · i controlli `gate` sono requisiti essenziali: senza almeno uno
+ *     verificato positivamente lo stato è al massimo "maybe";
+ *   · i controlli `info` (scadenza, pubblico generico) non decidono nulla e
+ *     non entrano nel punteggio.
  */
 import type { Bonus, BonusTarget, FamilyMember, Profile } from "@/lib/types";
 
@@ -24,8 +32,16 @@ export type MatchStatus = "eligible" | "maybe" | "not_eligible" | "unknown";
 export interface MatchCheck {
   /** Etichetta mostrata nella UI (es. "ISEE ok"). */
   label: string;
-  /** Stato della singola verifica. */
-  state: "ok" | "warn" | "fail";
+  /**
+   * Stato della verifica: `info` è un avviso (scadenza, pubblico generico)
+   * che resta utile in pagina ma non decide l'idoneità.
+   */
+  state: "ok" | "warn" | "fail" | "info";
+  /**
+   * Requisito essenziale del bando: senza almeno un `gate` verificato
+   * positivamente non si può dire IDONEO.
+   */
+  gate?: boolean;
 }
 
 export interface MatchResult {
@@ -38,14 +54,49 @@ export interface MatchResult {
 // ---------------------------------------------------------------
 // Utilità comuni
 // ---------------------------------------------------------------
-/** Testo su cui cercare i requisiti economici/temporali. */
-function bonusText(bonus: Bonus): string {
-  return [...bonus.requirements, bonus.title, bonus.summary].join(" ");
+/**
+ * Frasi in cui il bando enuncia *chi* può accedere. Un requisito vero ha quasi
+ * sempre un verbo o un sostantivo di eligibilità; senza questo filtro bastava
+ * "Redditi dipendenti e pensionati" in una scheda di servizio per creare il
+ * check "Lavoratore dipendente ok" (e quindi un IDONEO).
+ */
+const ELIGIBILITY_CUE =
+  /\b(?:possono\s+(?:partecipare|presentare|accedere|richiedere|essere\s+ammess)|può\s+(?:partecipare|presentare|accedere|richiedere)|requisit|riservat|destinatari|beneficiari|aventi\s+diritto|spetta\s+a|in\s+possesso|necessario\s+(?:essere|possedere|avere)|devono\s+(?:possedere|avere|risiedere|risultare|essere\s+(?:residenti|in\s+possesso|titolari|iscritti|disoccupati|dipendenti|autonomi|minorenni))|ammess[oi])/i;
+
+/** Il titolo enuncia il pubblico solo quando nomina il beneficio o i destinatari. */
+const TITLE_CUE =
+  /\b(?:bonus|contribut|incentiv|agevolaz|voucher|finanziament|indennit|sussidi|fondo|patrocin)\w*|\bper\s+(?:i|le|gli)\b|rivolt|destinatari/i;
+
+/** Divide i requisiti (una riga può contenere più frasi) in frasi autonome. */
+function sentencesOf(text: string): string[] {
+  return text
+    .split(/(?<=[.;:!?])\s+|\n+|•/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
-/** Testo dei soli requisiti dichiarati + titolo (meno rumoroso del sommario). */
-function strictText(bonus: Bonus): string {
-  return [...bonus.requirements, bonus.title].join(" ").toLowerCase();
+/** Titolo + requisiti dichiarati: niente sommario, che è testo redazionale. */
+function requirementText(bonus: Bonus): string {
+  return [bonus.title, ...bonus.requirements].join(" ");
+}
+
+/**
+ * Frasi di requisito con un cue di eligibilità, più il titolo quando enuncia
+ * il pubblico. È il testo su cui si cercano lavoro, residenza, disabilità.
+ */
+function gateSentences(bonus: Bonus): string[] {
+  const out: string[] = [];
+  if (TITLE_CUE.test(bonus.title)) out.push(bonus.title);
+  for (const req of bonus.requirements) {
+    for (const sentence of sentencesOf(req)) {
+      if (ELIGIBILITY_CUE.test(sentence)) out.push(sentence);
+    }
+  }
+  return out;
+}
+
+function gateText(bonus: Bonus): string {
+  return gateSentences(bonus).join(" ").toLowerCase();
 }
 
 const MS_DAY = 24 * 60 * 60 * 1000;
@@ -146,6 +197,7 @@ function checkTarget(profile: Profile | null, bonus: Bonus): MatchCheck | null {
         ? `Bando non destinato a privati: è riservato a ${who}`
         : `Bando riservato a ${who}`,
     state: "fail",
+    gate: true,
   };
 }
 
@@ -185,12 +237,16 @@ function isMeaningfulThreshold(v: number): boolean {
   return v >= 1_000;
 }
 
-/** Trova la soglia ISEE nel testo del bando (requisiti + titolo + sommario). */
+/**
+ * Trova la soglia ISEE nelle frasi di requisito (niente sommario, dove "in
+ * base all'ISEE" non è una soglia). Un anno come "ISEE 2025" non è un importo.
+ */
 function findIseeLimit(bonus: Bonus): number | null {
-  const m = bonusText(bonus).match(ISEE_RE);
+  const m = requirementText(bonus).match(ISEE_RE);
   if (!m) return null;
   const value = parseAmount(m[1]);
   if (value === null || !isMeaningfulThreshold(value)) return null;
+  if (value >= 1900 && value <= 2100 && !/euro|€/i.test(m[0])) return null;
   return value;
 }
 
@@ -198,14 +254,15 @@ function checkIsee(profile: Profile | null, bonus: Bonus): MatchCheck | null {
   const limit = findIseeLimit(bonus);
   if (limit === null) return null;
   if (profile?.isee_value == null) {
-    return { label: `ISEE richiesto ≤ ${num(limit)} € — da inserire nel profilo`, state: "warn" };
+    return { label: `ISEE richiesto ≤ ${num(limit)} € — da inserire nel profilo`, state: "warn", gate: true };
   }
   if (profile.isee_value <= limit) {
-    return { label: `ISEE ok (${num(profile.isee_value)} € ≤ ${num(limit)} €)`, state: "ok" };
+    return { label: `ISEE ok (${num(profile.isee_value)} € ≤ ${num(limit)} €)`, state: "ok", gate: true };
   }
   return {
     label: `ISEE sopra il limite richiesto (${num(profile.isee_value)} € > ${num(limit)} €)`,
     state: "fail",
+    gate: true,
   };
 }
 
@@ -241,25 +298,59 @@ const REGIONI_IT = [
 /** Parole che indicano che il bando parla davvero di residenza (non di dove si trova l'ente). */
 const RESIDENZA_RE = /residen(?:za|ti|ziale)|residenti|domicili|dimor[ae]/i;
 
-/** Estrae il comune o la regione richiesti, solo se il testo parla di residenza. */
+/**
+ * Parole di servizio che chiudono il nome del comune: "Comune di Milano Carta
+ * Dedicata a Te" deve restare "milano", non diventare la frase intera.
+ */
+const COMUNE_STOP = new Set([
+  "il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "di", "del", "dello", "della",
+  "dei", "degli", "delle", "e", "ed", "con", "senza", "per", "che", "chi", "cui", "non",
+  "sono", "può", "puo", "possono", "deve", "devono", "concede", "concedono", "realizza",
+  "realizzano", "indice", "indicono", "pubblica", "pubblicano", "avvia", "approva", "promuove",
+  "aderisce", "rende", "comunica", "informa", "organizza", "attiva", "mette", "invita",
+  "residenza", "domicilio", "nascita", "sede", "legale", "operativa", "pratica", "protocollo",
+  "avviso", "bando", "domanda", "istanza", "procedura", "concessione", "autorizzazione", "area",
+  "id", "entro", "dalle", "dal", "dai", "al", "alla", "ai", "alle", "su", "nel", "nella",
+  "nei", "negli", "nelle", "in", "a", "da", "o", "oppure", "carta", "dedicata", "titoli",
+  "sociali", "beneficiari", "individuazione", "convenzioni",
+]);
+
+/** Primo nome utile dopo "Comune di": "la spezia" resta intero, "milano il comune…" si ferma. */
+function comuneName(raw: string): string {
+  const words = raw.split(/[^\p{L}]+/u).filter(Boolean);
+  const out: string[] = [];
+  for (const w of words) {
+    if (out.length === 0) {
+      // "La Spezia" e "L'Aquila" sono nomi, non articoli di servizio.
+      if (COMUNE_STOP.has(w) && w !== "la" && w !== "l") continue;
+      out.push(w);
+      continue;
+    }
+    if (out.length >= 3 || COMUNE_STOP.has(w)) break;
+    out.push(w);
+  }
+  return out.join(" ");
+}
+
+/**
+ * Estrae il comune o la regione richiesti, solo dalle frasi di requisito che
+ * parlano di residenza. Per i bandi comunali vince il nome dell'ente
+ * (`authority`, unico dato strutturato), così il nome non nasce da una
+ * cattura casuale nel testo.
+ */
 function findResidenza(bonus: Bonus): { kind: "comune" | "regione"; name: string } | null {
-  const text = bonusText(bonus).toLowerCase();
+  const text = gateText(bonus);
   if (!RESIDENZA_RE.test(text)) return null;
 
-  const comune = text.match(/comune\s+di\s+([a-zà-ù'’\s-]{3,60})/);
-  if (comune) {
-    // Il nome del comune si ferma alla prima parola di servizio: senza questo
-    // taglio "Comune di Genova - pratica GDE6791" diventava "genova pratica…".
-    const name = comune[1]
-      .split(/[,.;:)/]/)[0]
-      .replace(
-        /\s+(?:pratica|protocollo|avviso|bando|domanda|istanza|procedura|concessione|autorizzazione|area|id)\b[\s\S]*$/i,
-        "",
-      )
-      .replace(/[\s\-–]+$/, "")
-      .trim();
-    if (name) return { kind: "comune", name };
+  const dallEnte = /comune\s+di\s+([^\n,;()]{2,50})/i.exec(bonus.authority ?? "");
+  const dallTesto = /comune\s+di\s+([a-zà-ù'’\s-]{3,60})/.exec(text);
+  for (const raw of [dallEnte?.[1], dallTesto?.[1]]) {
+    if (!raw) continue;
+    const name = comuneName(raw.split(/[,.;:)/]/)[0]);
+    // "Comune di residenza" / "Comune di domicilio": nessuna restrizione.
+    if (name && !/^(?:residenza|domicilio|nascita)$/.test(name)) return { kind: "comune", name };
   }
+
   for (const r of REGIONI_IT) {
     const pattern = new RegExp(`\\b${r.replace("-", "[- ]")}\\b`);
     if (pattern.test(text)) return { kind: "regione", name: r };
@@ -289,16 +380,18 @@ function checkTerritorio(profile: Profile | null, bonus: Bonus): MatchCheck | nu
     : `Riservato a residenti in ${titleCase(richiesta.name)}`;
   const hasAddress = Boolean(city || region);
 
-  if (!hasAddress) return { label: `${label} — comune e regione da inserire nel profilo`, state: "warn" };
+  if (!hasAddress) {
+    return { label: `${label} — comune e regione da inserire nel profilo`, state: "warn", gate: true };
+  }
 
   const ok = isComune
     ? city.includes(target) || target.includes(city)
     : region.includes(target) || target.includes(region);
 
   if (ok) {
-    return { label: isComune ? `Residenza ${titleCase(richiesta.name)} ok` : `Residenza ${titleCase(richiesta.name)} ok`, state: "ok" };
+    return { label: `Residenza ${titleCase(richiesta.name)} ok`, state: "ok", gate: true };
   }
-  return { label, state: "fail" };
+  return { label, state: "fail", gate: true };
 }
 
 function titleCase(s: string): string {
@@ -359,43 +452,77 @@ function describeRange(range: AgeRange): string {
   return `almeno ${range.min} anni`;
 }
 
+/**
+ * Soggetti a cui si riferisce un limite d'età: "figli a carico fino a 21 anni"
+ * è un requisito sui figli, non sul richiedente (prima faceva risultare NON
+ * IDONEO un genitore di 41 anni per l'Assegno Unico).
+ */
+const CHILD_SUBJECT_RE =
+  /figli|figlio|\bminori\b|\bminore\b|bambin|neonat|nido|infanzia|under\s*18|sotto\s+i\s*18|familiari\s+a\s+carico|componenti\s+del\s+nucleo/i;
+
+/** "fino a 30 anni" è spesso la durata del finanziamento, non un limite d'età. */
+const AGE_DURATION_RE =
+  /\b(?:durata|mutuo|finanziament\w*|ammortament\w*|rimbors\w*|canone|locazione|rate)\b/i;
+
+interface AgeRestriction {
+  range: AgeRange;
+  subject: "richiedente" | "figlio";
+}
+
+/** Limiti d'età delle frasi di requisito, con il soggetto a cui si applicano. */
+function findAgeRestrictions(bonus: Bonus): AgeRestriction[] {
+  const out: AgeRestriction[] = [];
+  for (const sentence of sentencesOf(requirementText(bonus))) {
+    const range = findAgeRange(sentence);
+    if (!range || AGE_DURATION_RE.test(sentence)) continue;
+    out.push({ range, subject: CHILD_SUBJECT_RE.test(sentence) ? "figlio" : "richiedente" });
+  }
+  return out;
+}
+
 function checkEtaRichiedente(profile: Profile | null, bonus: Bonus): MatchCheck | null {
-  const range = findAgeRange(strictText(bonus));
-  if (!range) return null;
+  const restriction = findAgeRestrictions(bonus).find((r) => r.subject === "richiedente");
+  if (!restriction) return null;
+  const { range } = restriction;
   const birth = parseDate(profile?.birth_date);
   const label = `Età richiesta: ${describeRange(range)}`;
-  if (!birth) return { label: `${label} — data di nascita da inserire nel profilo`, state: "warn" };
+  if (!birth) {
+    return { label: `${label} — data di nascita da inserire nel profilo`, state: "warn", gate: true };
+  }
 
   const age = ageInYears(birth);
   if (range.max != null && age > range.max) {
-    return { label: `Età fuori requisito (${age} anni > ${range.max})`, state: "fail" };
+    return { label: `Età fuori requisito (${age} anni > ${range.max})`, state: "fail", gate: true };
   }
   if (range.min != null && age < range.min) {
-    return { label: `Età fuori requisito (${age} anni < ${range.min})`, state: "fail" };
+    return { label: `Età fuori requisito (${age} anni < ${range.min})`, state: "fail", gate: true };
   }
-  return { label: `Età ok (${age} anni, ${describeRange(range)})`, state: "ok" };
+  return { label: `Età ok (${age} anni, ${describeRange(range)})`, state: "ok", gate: true };
 }
 
 // ---------------------------------------------------------------
 // Requisito famiglia / figli (numero ed età)
 // ---------------------------------------------------------------
-const FIGLI_RE = /(\d+)\s*figl|figli\s*(?:a\s*carico|minorenni|minori|nati)/i;
+/** Numero di figli richiesto, solo quando è dichiarato con una cifra. */
+const FIGLI_NUMERO_RE = /(\d+)\s*figl/i;
+/** Richiesta esplicita di almeno un figlio, senza numero. */
+const FIGLI_RICHIESTI_RE =
+  /\bcon\s+(?:\d+\s+)?figli|figli\s+a\s+carico|nucleo\s+(?:familiare\s+)?con\s+figli|famiglie\s+con\s+figli|genitori\s+con\s+figli/i;
 const NUCLEO_RE = /(?:nucleo\s*familiare|famiglia)\s*(?:con|di|superiore\s*a|oltre)?\s*(\d+)/i;
 /** Misure per la prima infanzia: il figlio deve avere meno di 3 anni (36 mesi). */
 const NIDO_RE =
   /asilo\s*nido|nido\s*d['’]?infanzia|baby\s*parking|prima\s*infanzia|centri?\s*per\s*l['’]?infanzia|0\s*[-–]\s*3\s*anni|fino\s+a\s*3\s*anni|36\s*mesi/i;
-/** Requisiti che riguardano figli minorenni. */
-const MINORI_RE = /figli\s*minor|\bminori\b|sotto\s*i\s*18\s*anni|under\s*18/i;
+/** Requisiti che riguardano figli minorenni (solo se la frase parla di figli). */
+const MINORI_RE =
+  /figli\s*minor|figli\s+minorenni|figli\s+sotto\s+i\s*18|figli\s+di\s+età\s+inferiore\s+a\s+18/i;
 
 /** Etichetta "minore di 3 anni" usata nei controlli. */
 const TODDLER_MONTHS = 36;
 const MINOR_MONTHS = 216;
 
 function figliRichiesti(bonus: Bonus): number | null {
-  const text = [...bonus.requirements, bonus.title].join(" ").toLowerCase();
-  const m = text.match(FIGLI_RE);
-  if (m) return Number(m[1]) || 1;
-  return /figl/.test(text) ? 1 : null;
+  const m = FIGLI_NUMERO_RE.exec(requirementText(bonus));
+  return m ? Number(m[1]) || null : null;
 }
 
 interface Kid {
@@ -415,127 +542,150 @@ function kidsWithAge(profile: Profile | null): { kids: FamilyMember[]; aged: Kid
 }
 
 function checkFigli(profile: Profile | null, bonus: Bonus): MatchCheck | null {
-  const text = bonusText(bonus).toLowerCase();
+  // Solo requisiti e titolo: il sommario parlava di "figli" anche in schede
+  // che non li richiedevano (es. la Dichiarazione precompilata).
+  const text = requirementText(bonus).toLowerCase();
   const needsToddler = NIDO_RE.test(text);
   const needsMinor = MINORI_RE.test(text);
   const figli = figliRichiesti(bonus);
-  if (!needsToddler && !needsMinor && !figli) return null;
+  const needsChild = !needsToddler && !needsMinor && !figli && FIGLI_RICHIESTI_RE.test(text);
+  if (!needsToddler && !needsMinor && !figli && !needsChild) return null;
 
   const { kids, aged } = kidsWithAge(profile);
   const youngest = aged.length > 0 ? aged.reduce((a, b) => (a.months <= b.months ? a : b)) : null;
 
-  if (!profile) return { label: "Nucleo familiare — da compilare nel profilo", state: "warn" };
+  if (!profile) return { label: "Nucleo familiare — da compilare nel profilo", state: "warn", gate: true };
 
   // 1) Prima infanzia: serve un figlio sotto i 36 mesi.
   if (needsToddler) {
     if (kids.length === 0) {
-      return { label: "Riservato a famiglie con un figlio sotto i 3 anni (nessun figlio nel nucleo)", state: "fail" };
+      return { label: "Riservato a famiglie con un figlio sotto i 3 anni (nessun figlio nel nucleo)", state: "fail", gate: true };
     }
     if (!youngest) {
-      return { label: "Figli senza data di nascita: indica l'età per verificare il limite dei 3 anni", state: "warn" };
+      return { label: "Figli senza data di nascita: indica l'età per verificare il limite dei 3 anni", state: "warn", gate: true };
     }
     if (youngest.months < TODDLER_MONTHS) {
-      return { label: `Figlio sotto i 3 anni ok (${ageLabel(youngest.birth)})`, state: "ok" };
+      return { label: `Figlio sotto i 3 anni ok (${ageLabel(youngest.birth)})`, state: "ok", gate: true };
     }
     return {
       label: `Nessun figlio sotto i 3 anni: il più piccolo ha ${ageLabel(youngest.birth)}`,
       state: "fail",
+      gate: true,
     };
   }
 
   // 2) Figli minorenni richiesti.
   if (needsMinor) {
     if (kids.length === 0) {
-      return { label: "Riservato a famiglie con figli minorenni (nessun figlio nel nucleo)", state: "fail" };
+      return { label: "Riservato a famiglie con figli minorenni (nessun figlio nel nucleo)", state: "fail", gate: true };
     }
     if (!youngest) {
-      return { label: "Figli senza data di nascita: indica l'età per verificare la minore età", state: "warn" };
+      return { label: "Figli senza data di nascita: indica l'età per verificare la minore età", state: "warn", gate: true };
     }
     const minors = aged.filter((k) => k.months < MINOR_MONTHS).length;
-    if (minors > 0) return { label: `Figli minorenni ok (${minors})`, state: "ok" };
-    return { label: `Nessun figlio minorenne (il più piccolo ha ${ageLabel(youngest.birth)})`, state: "fail" };
+    if (minors > 0) return { label: `Figli minorenni ok (${minors})`, state: "ok", gate: true };
+    return { label: `Nessun figlio minorenne (il più piccolo ha ${ageLabel(youngest.birth)})`, state: "fail", gate: true };
   }
 
-  // 3) Solo numero di figli / componenti del nucleo.
+  // 3) Numero di figli richiesto.
   if (figli) {
     if (kids.length === 0) {
       return {
         label: `Richiesti ${figli > 1 ? `${figli} figli` : "figli"} — nucleo non ancora compilato`,
         state: "warn",
+        gate: true,
       };
     }
     if (kids.length >= figli) {
-      return { label: `Famiglia ok (${kids.length} ${kids.length === 1 ? "figlio" : "figli"})`, state: "ok" };
+      return { label: `Famiglia ok (${kids.length} ${kids.length === 1 ? "figlio" : "figli"})`, state: "ok", gate: true };
     }
-    return { label: `Richiesti ${figli > 1 ? `${figli} figli` : "figli"} a carico`, state: "fail" };
+    return { label: `Richiesti ${figli > 1 ? `${figli} figli` : "figli"} a carico`, state: "fail", gate: true };
   }
 
-  const nucleoMin = [...bonus.requirements, bonus.title].join(" ").toLowerCase().match(NUCLEO_RE);
+  // 4) Almeno un figlio richiesto, senza numero ("famiglie con figli").
+  if (needsChild) {
+    if (kids.length === 0) {
+      return { label: "Riservato a famiglie con figli (nessun figlio nel nucleo)", state: "fail", gate: true };
+    }
+    return { label: `Famiglia ok (${kids.length} ${kids.length === 1 ? "figlio" : "figli"})`, state: "ok", gate: true };
+  }
+
+  const nucleoMin = text.match(NUCLEO_RE);
   if (!nucleoMin) return null;
   const userNucleo = (profile.family_members ?? []).length + 1;
   if (userNucleo >= Number(nucleoMin[1])) {
-    return { label: `Nucleo ok (${userNucleo} componenti)`, state: "ok" };
+    return { label: `Nucleo ok (${userNucleo} componenti)`, state: "ok", gate: true };
   }
-  return { label: `Nucleo familiare di almeno ${nucleoMin[1]} componenti`, state: "fail" };
+  return { label: `Nucleo familiare di almeno ${nucleoMin[1]} componenti`, state: "fail", gate: true };
 }
 
 // ---------------------------------------------------------------
 // Requisito lavorativo
 // ---------------------------------------------------------------
-const WORK_MAP: { keywords: string[]; statuses: string[]; label: string }[] = [
+// Parole intere, non sottostringhe: "indipendentemente dal reddito" non è un
+// requisito da lavoratore dipendente (prima lo diventava, per via di "dipendent").
+const WORK_MAP: { pattern: RegExp; statuses: string[]; label: string }[] = [
   {
-    keywords: ["disoccupat", "in cerca di occupazione", "cassa integrazione"],
+    pattern: /\bdisoccupat[oi]\b|in cerca di occupazione|cassa integrazione/i,
     statuses: ["disoccupato"],
     label: "In cerca di occupazione",
   },
-  { keywords: ["dipendent", "lavoratore subordinato"], statuses: ["dipendente"], label: "Lavoratore dipendente" },
   {
-    keywords: ["autonom", "partita iva", "artigian", "commerciant"],
+    pattern: /\bdipendenti?\b|lavorator[ei] subordinat[oi]/i,
+    statuses: ["dipendente"],
+    label: "Lavoratore dipendente",
+  },
+  {
+    pattern: /\bautonom[oi]\b|partita iva|\bartigian[oi]?\b|\bcommerciant[ei]\b/i,
     statuses: ["autonomo"],
     label: "Lavoratore autonomo",
   },
   {
-    keywords: ["studenti", "studente universitario", "iscritti all'universit"],
+    pattern: /\bstudent[ei]\b|studente universitario|iscritti all'universit/i,
     statuses: ["studente"],
     label: "Studente",
   },
-  { keywords: ["pensionat"], statuses: ["pensionato"], label: "Pensionato" },
-  { keywords: ["casaling"], statuses: ["casalingo"], label: "Casalingo/a" },
+  { pattern: /\bpensionat[oi]\b/i, statuses: ["pensionato"], label: "Pensionato" },
+  { pattern: /\bcasalingh[ei]\b|\bcasalinga\b/i, statuses: ["casalingo"], label: "Casalingo/a" },
 ];
 
 function checkLavoro(profile: Profile | null, bonus: Bonus): MatchCheck | null {
-  const text = strictText(bonus);
-  const match = WORK_MAP.find((w) => w.keywords.some((k) => text.includes(k)));
+  // Solo frasi che enunciano il pubblico: "Redditi dipendenti e pensionati"
+  // in una scheda di servizio non è un requisito occupazionale.
+  const text = gateText(bonus);
+  const match = WORK_MAP.find((w) => w.pattern.test(text));
   if (!match) return null;
   if (!profile?.employment_status) {
-    return { label: `${match.label} — condizione lavorativa da indicare`, state: "warn" };
+    return { label: `${match.label} — condizione lavorativa da indicare`, state: "warn", gate: true };
   }
   if (match.statuses.includes(profile.employment_status)) {
-    return { label: `${match.label} ok`, state: "ok" };
+    return { label: `${match.label} ok`, state: "ok", gate: true };
   }
-  return { label: `Riservato a: ${match.label.toLowerCase()}`, state: "fail" };
+  return { label: `Riservato a: ${match.label.toLowerCase()}`, state: "fail", gate: true };
 }
 
 // ---------------------------------------------------------------
 // Disabilità
 // ---------------------------------------------------------------
-const DISABIL_RE = /disabil|invalidit|non\s*autosufficien|handicap/i;
+const DISABIL_RE = /disabil|invalid|non\s*autosufficien|handicap/i;
 const DISABILE_FAMILIARE_RE =
   /figli?o?\s+(?:con\s+)?disabil|componente\s+con\s+disabil|familiare\s+con\s+disabil|persona\s+con\s+disabil/i;
 
 function checkDisabilita(profile: Profile | null, bonus: Bonus): MatchCheck | null {
-  const text = bonusText(bonus).toLowerCase();
+  const text = gateText(bonus);
   if (!DISABIL_RE.test(text)) return null;
 
   if (DISABILE_FAMILIARE_RE.test(text)) {
-    if (!profile) return { label: "Richiesto un familiare con disabilità — profilo da compilare", state: "warn" };
+    if (!profile) {
+      return { label: "Richiesto un familiare con disabilità — profilo da compilare", state: "warn", gate: true };
+    }
     const disabled = (profile.family_members ?? []).some((m) => m.disabled);
-    if (disabled) return { label: "Familiare con disabilità indicato nel profilo", state: "ok" };
-    return { label: "Richiesto un familiare con disabilità (nessuno indicato nel nucleo)", state: "fail" };
+    if (disabled) return { label: "Familiare con disabilità indicato nel profilo", state: "ok", gate: true };
+    return { label: "Richiesto un familiare con disabilità (nessuno indicato nel nucleo)", state: "fail", gate: true };
   }
 
   // Il profilo non registra la disabilità del richiedente: non si può decidere.
-  return { label: "Disabilità: non registrata nel profilo — verifica il requisito sulla fonte", state: "warn" };
+  return { label: "Disabilità: non registrata nel profilo — verifica il requisito sulla fonte", state: "warn", gate: true };
 }
 
 // ---------------------------------------------------------------
@@ -545,10 +695,15 @@ const IMPRESE_RE = /\b(imprese|pmi|start\s?up|aziende|società|ditte individuali
 const PERSONALI_RE =
   /\b(cittadini|famiglie|persone|nuclei familiari|lavoratori|disoccupati|studenti|pensionati|giovani|residenti|nucleo familiare)\b/i;
 
-function checkDestinatari(bonus: Bonus): MatchCheck | null {
-  const text = bonusText(bonus).toLowerCase();
+function checkDestinatari(profile: Profile | null, bonus: Bonus): MatchCheck | null {
+  const text = requirementText(bonus).toLowerCase();
   if (!IMPRESE_RE.test(text) || PERSONALI_RE.test(text)) return null;
-  return { label: "Bando rivolto a imprese/aziende: verifica se fa per te", state: "warn" };
+  // Avviso solo per chi partecipa come privato: un'impresa non deve vedere
+  // questo dubbio, e per il privato non basta l'assenza di `target` per
+  // dichiararlo idoneo.
+  const mine = normalizeTarget(profile?.type) ?? "persona";
+  if (mine !== "persona") return null;
+  return { label: "Bando rivolto a imprese/aziende: verifica se fa per te", state: "warn", gate: true };
 }
 
 // ---------------------------------------------------------------
@@ -597,7 +752,7 @@ function checkScadenza(bonus: Bonus): MatchCheck | null {
     return { label: `Termine indicato ${label}: verifica se è ancora aperto`, state: "warn" };
   }
   if (days <= 30) {
-    return { label: `Scadenza vicina: ${label} (${days} ${days === 1 ? "giorno" : "giorni"})`, state: "ok" };
+    return { label: `Scadenza vicina: ${label} (${days} ${days === 1 ? "giorno" : "giorni"})`, state: "info" };
   }
   return null;
 }
@@ -605,8 +760,8 @@ function checkScadenza(bonus: Bonus): MatchCheck | null {
 // ---------------------------------------------------------------
 // Aggregazione
 // ---------------------------------------------------------------
-/** Pesi per lo stato delle verifiche nel calcolo dell'affinità. */
-const SCORE_WEIGHT = { ok: 100, warn: 50, fail: 0 } as const;
+/** Pesi dei soli requisiti essenziali: gli avvisi `info` non contano. */
+const SCORE_WEIGHT = { ok: 100, warn: 40, fail: 0, info: 0 } as const;
 
 /**
  * Calcola il matching tra il profilo utente e un bonus del catalogo.
@@ -621,7 +776,7 @@ export function calculateBonusMatch(profile: Profile | null, bonus: Bonus): Matc
     checkFigli(profile, bonus),
     checkLavoro(profile, bonus),
     checkDisabilita(profile, bonus),
-    checkDestinatari(bonus),
+    checkDestinatari(profile, bonus),
     checkScadenza(bonus),
   ].filter((c): c is MatchCheck => c !== null);
 
@@ -646,24 +801,46 @@ export function calculateBonusMatch(profile: Profile | null, bonus: Bonus): Matc
   );
 
   if (checks.length === 0) {
-    // Nessun criterio riconosciuto nel testo del bando.
+    // Nessun criterio riconosciuto nel testo del bando: non è "profilo
+    // incompleto" (quello è `unknown`), è una scheda da verificare a mano.
     return {
-      status: "unknown",
-      score: profileUsable ? 60 : 0,
+      status: profileUsable ? "maybe" : "unknown",
+      score: 0,
       checks: profileUsable
-        ? []
+        ? [
+            {
+              label: "Nessun requisito verificabile dalla scheda: controlla la fonte prima di procedere",
+              state: "warn",
+            },
+          ]
         : [{ label: "Completa il tuo profilo per verificare se hai diritto a questo bonus", state: "warn" }],
     };
   }
 
-  const hasFail = checks.some((c) => c.state === "fail");
-  const hasWarn = checks.some((c) => c.state === "warn");
-  const score = Math.round(checks.reduce((acc, c) => acc + SCORE_WEIGHT[c.state], 0) / checks.length);
+  // Solo i requisiti essenziali decidono: la scadenza e gli avvisi sul pubblico
+  // non possono da soli rendere un bando "IDONEO".
+  const gates = checks.filter((c) => c.gate);
+  const gatesOk = gates.filter((c) => c.state === "ok");
+  const hasFail = gates.some((c) => c.state === "fail");
+  const hasWarn = gates.some((c) => c.state === "warn");
+  const score = gates.length
+    ? Math.round(gates.reduce((acc, c) => acc + SCORE_WEIGHT[c.state], 0) / gates.length)
+    : 0;
 
   let status: MatchStatus;
   if (!profileUsable) status = "unknown";
   else if (hasFail) status = "not_eligible";
-  else if (hasWarn) status = "maybe";
+  else if (gates.length === 0 || gatesOk.length === 0) {
+    // Nessun requisito positivo verificato: al massimo "da verificare".
+    status = "maybe";
+    checks.push({
+      label:
+        gates.length === 0
+          ? "Nessun requisito verificabile dalla scheda: controlla la fonte prima di procedere"
+          : "Nessun requisito essenziale verificato: controlla la fonte prima di procedere",
+      state: "warn",
+    });
+  } else if (hasWarn) status = "maybe";
   else status = "eligible";
 
   return { status, score, checks };

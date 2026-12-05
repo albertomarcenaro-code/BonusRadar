@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, UserRound, X } from "lucide-react";
+import { AlertTriangle, Check, Info, UserRound, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { MATCH_CLASS, MATCH_LABEL } from "@/lib/matching";
 import type { MatchResult } from "@/lib/matching";
@@ -29,15 +29,18 @@ export function MatchBadge({
       data-match-status={result.status}
     >
       {MATCH_LABEL[result.status]}
-      {result.status !== "unknown" && <span className="ml-1.5 font-mono">{result.score}%</span>}
+      {result.status !== "unknown" && result.score > 0 && (
+        <span className="ml-1.5 font-mono">{result.score}%</span>
+      )}
     </span>
   );
 }
 
-/** Icona per il singolo check (✓ / ⚠ / ✕). */
-function CheckIcon({ state }: { state: "ok" | "warn" | "fail" }) {
+/** Icona per il singolo check (✓ / ⚠ / ✕ / ℹ per gli avvisi non decisivi). */
+function CheckIcon({ state }: { state: "ok" | "warn" | "fail" | "info" }) {
   if (state === "ok") return <Check className="size-4 shrink-0 text-positive" />;
   if (state === "warn") return <AlertTriangle className="size-4 shrink-0 text-signal" />;
+  if (state === "info") return <Info className="size-4 shrink-0 text-dim" />;
   return <X className="size-4 shrink-0 text-negative" />;
 }
 
@@ -56,6 +59,7 @@ export function MatchChecks({ result, className }: { result: MatchResult; classN
             className={cn(
               c.state === "ok" && "text-muted",
               c.state === "warn" && "text-signal",
+              c.state === "info" && "text-dim",
               c.state === "fail" && "text-muted",
             )}
           >
