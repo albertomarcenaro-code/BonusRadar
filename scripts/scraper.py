@@ -200,22 +200,41 @@ SOURCES: list[dict] = [
     {
         "name": "Comune di Genova",
         "authority": "Comune di Genova",
+        # Notiziario paginato: 6 avvisi per pagina su oltre cento pagine, e i
+        # bandi veri non stanno tutti in prima. `paginate: 6` legge la prima
+        # pagina più le cinque successive.
         "list_url": "https://www.comune.genova.it/novita/avvisi",
         "base_url": "https://www.comune.genova.it/",
         "residency": "Residenza nel Comune di Genova",
+        "paginate": 6,
         # Fonte istituzionale: le pagine avviso hanno spesso solo la scadenza.
         "min_evidence": 1,
-        "topics": (
-            # contributi casa/affitto
-            "affitto", "casa", "abitaz", "alloggi", "ristrutturaz", "ediliz",
-            # mobilità sostenibile
-            "mobilit", "biciclett", "bike", "consegna a domicilio",
-            # agevolazioni famiglie
-            "famiglia", "figli", "nido", "asilo", "maternit", "genitori",
-            # scuola/nidi
-            "scuola", "mensa", "student",
-            # commercio/imprese locali
-            "commercio", "commerc", "esercizi", "imprese", "negoz", "tessuto economico",
+        # Vocabolario della fonte: gli avvisi-bonus del Comune parlano di
+        # patrocini e contributi, parole che non stanno nel vocabolario
+        # generale. I topic tematici (casa, famiglia, scuola…) non si usano
+        # perché nessuno di questi avvisi li contiene (misurati 12 candidati
+        # su 10 pagine, 0 con i topic attivi): il vocabolario qui sotto è il
+        # filtro, e i topic restano in tabella senza effetto.
+        "ignore_topics": True,
+        "keywords": (
+            "bando", "contribut", "fondo", "patrocini", "posteggi", "concessione",
+            "assegnazione", "voucher", "agevolaz", "incentiv", "affitt", "sussidi",
+        ),
+        # Voci del notiziario che non sono opportunità:
+        # - esiti già pubblicati, avvisi di servizio (orari, chiusure,
+        #   disservizi) e selezioni di personale;
+        # - concessioni di spazi e immobili pubblici (posteggi dei mercati,
+        #   impianti pubblicitari, demanio, locali comunali): sono permessi a
+        #   pagamento, non contributi, e occupavano gli unici posti "aperti"
+        #   della fonte.
+        "exclude": (
+            "graduatoria", "esiti", "chiusura", "chiuso", "orario", "disserviz",
+            "urp", "anagrafe", "biblioteca", "assemblea", "cimitero", "seduta",
+            "avviso all'utenza", "nomina", "selezione", "concorso",
+            "posta elettronica", "fascicolo",
+            "posteggi", "impianti pubblicitari", "spazi pubblicitari", "stalli",
+            "demanial", "concessione ad uso associativo", "concessione di locale",
+            "occupazione suolo",
         ),
         "target": ("persona", "impresa"),
     },
@@ -739,6 +758,13 @@ EXTRA_LIST_URLS: dict[str, tuple[str, ...]] = {
         "https://www.comune.firenze.it/novita/avvisi",
         "https://www.comune.firenze.it/argomenti/sociale",
         "https://www.comune.firenze.it/argomenti/casa",
+    ),
+    # INAIL: la pagina dei bandi per le imprese, oltre alla `list_url` letta da
+    # `catalog_sources` (che può essere ancora l'hub dei finanziamenti). È qui
+    # che stanno le schede del Bando ISI; se coincide con `list_url` la pagina
+    # viene letta una volta sola.
+    "INAIL": (
+        "https://www.inail.it/portale/prevenzione-e-sicurezza/it/prevenzione-e-sicurezza/finanziamenti-per-la-sicurezza/incentivi-alle-imprese.html",
     ),
 }
 
@@ -1446,6 +1472,18 @@ def scrape_direct(source: dict) -> tuple[list[dict], bool]:
     return items, reached
 
 
+def paginated_urls(url: str, pages: int) -> list[str]:
+    """URL delle pagine successive di un elenco `?page=N` (la prima è `url`).
+
+    `pages` è il totale delle pagine da leggere, prima compresa: con 6 si
+    ottengono gli URL di pagina 1-5.
+    """
+    if pages <= 1:
+        return []
+    sep = "&" if "?" in url else "?"
+    return [f"{url}{sep}page={n}" for n in range(1, pages)]
+
+
 def scrape_source(source: dict) -> tuple[list[dict], bool]:
     """Scarica le pagine indice di una fonte e restituisce (schede, raggiunta).
 
@@ -1456,8 +1494,20 @@ def scrape_source(source: dict) -> tuple[list[dict], bool]:
     if source.get("mode") == "direct":
         return scrape_direct(source)
     pages = [source["list_url"], *EXTRA_LIST_URLS.get(source["name"], ())]
+    # Elenchi paginati (`?page=N`): `paginate` è il numero totale di pagine,
+    # prima compresa. Serve ai portali che mostrano 6-10 avvisi per pagina e
+    # tengono i bandi veri oltre la prima.
+    pages += paginated_urls(source["list_url"], int(source.get("paginate") or 0))
+    # Stessa pagina indicata due volte (list_url e EXTRA_LIST_URLS): una fetch.
+    pages = list(dict.fromkeys(pages))
     print(f"→ Fonte: {source['name']} ({len(pages)} pagina/e indice)")
-    topics = source.get("topics")
+    # `ignore_topics`: la fonte ha un vocabolario proprio (`keywords`) che
+    # sostituisce il filtro tematico; serve dove i topic della tabella erano
+    # stati scritti per un'altra pagina e scarterebbero tutto.
+    topics = None if source.get("ignore_topics") else source.get("topics")
+    # Vocabolario per fonte (facoltativo): alcune fonti usano parole proprie
+    # ("patrocini", "posteggi") che non stanno in BONUS_KEYWORDS.
+    keywords = source.get("keywords") or BONUS_KEYWORDS
     pattern = URL_PATTERNS.get(source["name"])
     items: list[dict] = []
     reached = False
@@ -1487,7 +1537,7 @@ def scrape_source(source: dict) -> tuple[list[dict], bool]:
             # card hanno solo il nome dell'incentivo, senza keyword nel testo, quindi
             # il filtro per parole chiave le scarterebbe tutte.
             if not source.get("all_items"):
-                if not any(k in hay for k in BONUS_KEYWORDS):
+                if not any(k in hay for k in keywords):
                     continue
                 # Filtro tematico delle fonti locali: solo gli avvisi in tema.
                 if topics and not any(t in hay for t in topics):
@@ -1713,9 +1763,27 @@ CATALOG_SOURCES_SELECT = (
     "residency,topics,target,priority,mode,direct_urls,min_evidence,trusted"
 )
 
+# Chiavi di comportamento che vivono solo nel codice: la tabella non ha
+# colonne per loro, quindi vanno unite alla riga di `catalog_sources` (per
+# nome). Senza questo, paginazione, vocabolario per fonte ed esclusioni
+# resterebbero inerti nella run con Supabase, che usa le righe della tabella.
+BEHAVIOUR_KEYS = (
+    "all_items", "merge_links", "ignore_topics", "keywords", "exclude",
+    "paginate", "detail", "ignore_deadline", "category", "title",
+)
+CODE_BEHAVIOUR: dict[str, dict] = {
+    s["name"]: {k: s[k] for k in BEHAVIOUR_KEYS if k in s} for s in SOURCES
+}
+
 
 def load_catalog_sources(url: str, key: str) -> tuple[list[dict] | None, list[dict]]:
     """Fonti da `catalog_sources`: solo quelle abilitate con `status = 'ok'`.
+
+    La riga della tabella è la configurazione operativa (list_url, topics,
+    target, min_evidence): le modifiche fatte dall'admin sopravvivono alle run.
+    Le regole di lettura che non hanno una colonna (`CODE_BEHAVIOUR`) vengono
+    unite qui per nome, altrimenti resterebbero inerti proprio nelle run con
+    Supabase, che sono quelle vere.
 
     Restituisce (fonti, saltate). Il primo elemento è None se la tabella non è
     leggibile: in quel caso chi chiama usa l'elenco del codice. `saltate` sono
@@ -1807,6 +1875,8 @@ def load_catalog_sources(url: str, key: str) -> tuple[list[dict] | None, list[di
                 "trusted": bool(trusted) if trusted is not None else bool(row.get("direct_urls")),
                 "min_evidence": int(min_evidence) if min_evidence else None,
                 "status": status,
+                # Regole di lettura dal codice (nessuna colonna in tabella).
+                **CODE_BEHAVIOUR.get(name, {}),
             }
         )
     return sources, skipped
@@ -2504,9 +2574,11 @@ def extract_detail_fields(markup: str) -> dict:
     for line in lines:
         if JUNK_RE.search(line):
             continue
-        # Sportello sempre aperto / fino a esaurimento: non è una data, ma è
-        # comunque un termine utile e va conservato come tale.
-        if OPEN_WORDS.search(line) and len(line) <= 200:
+        # "A sportello" / "fino a esaurimento": la frase vale come scadenza
+        # solo se contiene una data, altrimenti non è un termine verificabile
+        # e la scheda deve restare senza scadenza (non "aperta": era il caso
+        # di vecchi avvisi INAIL senza date, pubblicati come open).
+        if OPEN_WORDS.search(line) and len(line) <= 200 and RE_IT_DATE.search(line):
             fields["deadline"] = _clean_sentence(line)
             excerpts["deadline"] = _clean_sentence(line)
             break

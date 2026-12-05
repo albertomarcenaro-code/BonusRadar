@@ -4,12 +4,21 @@
 -- ============================================================
 -- Esegui questo script nell'SQL Editor di Supabase, DOPO supabase_schema.sql.
 --
--- ATTENZIONE: da questa versione l'elenco delle fonti vive in UN SOLO posto,
--- la lista `SOURCES` di scripts/scraper.py. Lo scraper allinea questa tabella
--- a quell'elenco a ogni run (upsert per nome, righe non più elencate
--- disattivate): modificare `enabled`/`list_url` qui non cambia più le fonti
--- scansionate, viene sovrascritto. Il seed resta per il primo bootstrap e
--- come documentazione delle fonti.
+-- ATTENZIONE ALLA PRECEDENZA (allineata al codice di scripts/scraper.py):
+--   · questa tabella è la configurazione operativa: `enabled`, `status`,
+--     `list_url`, `base_url`, `residency`, `topics`, `target`, `mode`,
+--     `direct_urls`, `min_evidence`, `trusted` si leggono da qui e le
+--     modifiche fatte in /admin/sources sopravvivono alle run (lo scraper
+--     crea solo le righe mancanti, non aggiorna quelle esistenti);
+--   · l'elenco delle fonti vive comunque in `SOURCES` di scripts/scraper.py:
+--     serve a creare le righe mancanti e come fallback quando la tabella non
+--     è leggibile (run senza service role key);
+--   · le regole di lettura che non hanno una colonna (`paginate`, `keywords`,
+--     `exclude`, `all_items`, `merge_links`, `ignore_topics`) stanno solo nel
+--     codice e vengono unite per nome alla riga della tabella.
+-- Quindi modificare `list_url`/`topics` qui (o da /admin) cambia davvero la
+-- scansione; cambiare le regole di lettura richiede una modifica al codice.
+-- Il seed serve al primo bootstrap e come documentazione delle fonti.
 --
 -- Differenza rispetto a `sources` (già presente in supabase_schema.sql):
 --   sources          → una riga per utente, sono le fonti personali
@@ -20,6 +29,8 @@
 -- motivo è scritto in `note`. Nessuna fonte è disattivata in silenzio.
 --
 -- `topics` vuoto = nessun filtro tematico (si applica solo BONUS_KEYWORDS).
+-- Per il Comune di Genova il codice ignora questa colonna (`ignore_topics`):
+-- il filtro tematico è il vocabolario `keywords` della fonte.
 -- `url` è il link ufficiale indicato; `list_url` è la pagina che lo scraper
 -- scarica davvero (a volte diversa: es. Agenzia delle Entrate o INAIL).
 -- ============================================================
