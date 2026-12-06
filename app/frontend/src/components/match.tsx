@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Badge di idoneità personalizzato derivato dal matching profilo ↔ bando.
- * Stati: IDONEO (verde), VERIFICA DETTAGLI (giallo), NON IDONEO (rosso),
- * PROFILO INCOMPLETO (grigio). Include la percentuale di affinità.
+ * Stati: IDONEO (verde), PROBABILE (ciano), VERIFICA DETTAGLI (giallo),
+ * NON IDONEO (rosso), PROFILO INCOMPLETO (grigio). Include la percentuale di affinità.
  */
 export function MatchBadge({
   result,
@@ -51,23 +51,37 @@ function CheckIcon({ state }: { state: "ok" | "warn" | "fail" | "info" }) {
 export function MatchChecks({ result, className }: { result: MatchResult; className?: string }) {
   if (result.checks.length === 0) return null;
   return (
-    <ul className={cn("space-y-1.5 text-sm", className)} data-testid="match-checks">
-      {result.checks.map((c, i) => (
-        <li key={i} className="flex items-start gap-2">
-          <CheckIcon state={c.state} />
-          <span
-            className={cn(
-              c.state === "ok" && "text-muted",
-              c.state === "warn" && "text-signal",
-              c.state === "info" && "text-dim",
-              c.state === "fail" && "text-muted",
+    <div className={cn("space-y-2", className)} data-testid="match-checks">
+      <ul className="space-y-1.5 text-sm">
+        {result.checks.map((c, i) => (
+          <li key={i} className="flex flex-col gap-0.5">
+            <div className="flex items-start gap-2">
+              <CheckIcon state={c.state} />
+              <span
+                className={cn(
+                  c.state === "ok" && "text-muted",
+                  c.state === "warn" && "text-signal",
+                  c.state === "info" && "text-dim",
+                  c.state === "fail" && "text-muted",
+                )}
+              >
+                {c.label}
+              </span>
+            </div>
+            {c.quote && (
+              <p className="ml-6 break-words text-xs italic text-dim" data-testid="match-check-quote">
+                «{c.quote}»
+              </p>
             )}
-          >
-            {c.label}
-          </span>
-        </li>
-      ))}
-    </ul>
+          </li>
+        ))}
+      </ul>
+      {result.criteria && result.criteria.total > 0 && (
+        <p className="text-xs font-medium text-dim" data-testid="match-criteria-count">
+          {result.criteria.verified} criteri verificati su {result.criteria.total}
+        </p>
+      )}
+    </div>
   );
 }
 

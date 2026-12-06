@@ -80,6 +80,70 @@ export type Eligibility = "eligible" | "maybe" | "not_eligible" | "unknown";
  */
 export type BonusTarget = "persona" | "impresa" | "artigiano" | "professionista";
 
+/**
+ * Criterio strutturato con la frase verbatim della fonte che lo giustifica.
+ * Un criterio senza citazione non è un criterio: è un'ipotesi.
+ */
+export interface CriterioCitato {
+  quote: string;
+}
+
+export interface CriteriDestinatari extends CriterioCitato {
+  valori: BonusTarget[];
+}
+
+export interface CriteriTerritorio extends CriterioCitato {
+  regione?: string | null;
+  comune?: string | null;
+  provincia?: string | null;
+}
+
+export interface CriteriIsee extends CriterioCitato {
+  /** Soglia massima ISEE in euro. */
+  max: number;
+}
+
+export interface CriteriEta extends CriterioCitato {
+  min?: number | null;
+  max?: number | null;
+  soggetto: "richiedente" | "figlio";
+}
+
+export interface CriteriNucleo extends CriterioCitato {
+  figli_min?: number | null;
+  minori?: boolean;
+  prima_infanzia?: boolean;
+}
+
+export interface CriteriLavoro extends CriterioCitato {
+  /** Codici di `Profile.employment_status`: disoccupato, dipendente, … */
+  stati: string[];
+}
+
+export interface CriteriDisabilita extends CriterioCitato {
+  soggetto: "richiedente" | "familiare";
+}
+
+/**
+ * Requisiti del bando letti come dati, non come frasi. Additivo e opzionale:
+ * finché è assente il matching usa il percorso testuale storico.
+ */
+export interface Criteri {
+  destinatari?: CriteriDestinatari | null;
+  territorio?: CriteriTerritorio | null;
+  isee?: CriteriIsee | null;
+  eta?: CriteriEta[] | null;
+  nucleo?: CriteriNucleo | null;
+  lavoro?: CriteriLavoro | null;
+  disabilita?: CriteriDisabilita | null;
+  /** Requisiti riconosciuti ma non mappati: restano da verificare a mano. */
+  altri?: string[];
+  copertura: { decisivi: number; morbidi: number; citazioni: number };
+  fonte?: "regex" | "llm";
+}
+
+export type CriteriStatus = "strutturato" | "parziale" | "assente";
+
 export interface Bonus {
   id: string;
   title: string;
@@ -113,6 +177,13 @@ export interface Bonus {
     requirements?: string;
     documents?: string;
   };
+  /**
+   * Requisiti letti come criteri strutturati, ognuno con la frase della fonte.
+   * Assente su cataloghi vecchi: il matching ricade sul testo dei requisiti.
+   */
+  criteri?: Criteri | null;
+  /** Quanto la scheda è valutabile: ≥2 criteri decisivi = strutturato. */
+  criteri_status?: CriteriStatus;
   eligibility: Eligibility;
   eligibility_reason: string;
   discovered_at: string;
@@ -157,7 +228,11 @@ export interface CatalogQuality {
     amount_pct: number;
     requirements_pct: number;
     documents_pct: number;
+    /** Schede con almeno un criterio strutturato (additivo). */
+    criteri_pct?: number;
   };
+  /** Bandi aperti senza criteri decisivi sufficienti a decidere. */
+  non_valutabili?: number;
   by_source: Record<string, number>;
 }
 

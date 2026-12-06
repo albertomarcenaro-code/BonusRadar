@@ -48,12 +48,16 @@ export default function Dashboard() {
     () => [...matches.values()].filter((m) => m.status === "eligible").length,
     [matches],
   );
+  const probableCount = useMemo(
+    () => [...matches.values()].filter((m) => m.status === "probable").length,
+    [matches],
+  );
 
   // In evidenza: prima gli idonei, poi i "da verificare", ordinati per affinità.
   const top = useMemo(() => {
     const pool = (bonuses ?? []).filter((b) => {
       const s = matches.get(b.id)?.status;
-      return s === "eligible" || s === "maybe";
+      return s === "eligible" || s === "probable" || s === "maybe";
     });
     const sorted = pool.sort((a, b) => (matches.get(b.id)?.score ?? 0) - (matches.get(a.id)?.score ?? 0));
     if (sorted.length > 0) return sorted.slice(0, 4);
@@ -148,7 +152,7 @@ export default function Dashboard() {
                     {matching
                       ? "Scansione in corso…"
                       : matched
-                        ? `${eligibleCount} bandi idonei per te`
+                        ? `${eligibleCount} idonei e ${probableCount} probabili per te`
                         : "Scansiona e trova i tuoi bonus"}
                   </p>
                   <p className="mt-0.5 text-sm text-muted">

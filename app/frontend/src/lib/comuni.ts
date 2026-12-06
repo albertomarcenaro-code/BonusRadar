@@ -67,6 +67,7 @@ interface ComuniIndex {
 
 let comuni: Comune[] = [];
 let index: ComuniIndex | null = null;
+let provinceByName: Map<string, string> = new Map();
 let loaded = false;
 let loading: Promise<void> | null = null;
 
@@ -97,6 +98,18 @@ export function loadComuni(): Promise<void> {
       const byCode = new Map<string, Comune>();
       const normalized: string[] = [];
       const byName = new Map<string, Comune[]>();
+      // Capoluogo (comune più popoloso) per provincia: serve a tradurre il
+      // nome della provincia ("Genova", "Bolzano") nella sigla ("GE", "BZ").
+      const byProvince = new Map<string, Comune>();
+      for (const c of comuni) {
+        const cur = byProvince.get(c.province);
+        if (!cur || c.population > cur.population) byProvince.set(c.province, c);
+      }
+      provinceByName = new Map();
+      for (const [sigla, c] of byProvince) {
+        provinceByName.set(normalizeComuneName(c.name), sigla);
+        provinceByName.set(normalizeComuneName(sigla), sigla);
+      }
       for (const comune of comuni) {
         byCode.set(comune.code, comune);
         const key = normalizeComuneName(comune.name);
@@ -133,6 +146,17 @@ export function normalizeComuneName(value: string): string {
 export function findComuneByCode(code?: string | null): Comune | null {
   const key = (code ?? "").trim();
   return key ? (index?.byCode.get(key) ?? null) : null;
+}
+
+/** Sigla della provincia il cui nome (o capoluogo) corrisponde, o null. */
+export function findProvinceSigla(name: string): string | null {
+  const key = normalizeComuneName(name);
+  if (!key) return null;
+  if (provinceByName.has(key)) return provinceByName.get(key) ?? null;
+  for (const [provName, sigla] of provinceByName) {
+    if (key.includes(provName) || provName.includes(key)) return sigla;
+  }
+  return null;
 }
 
 /**

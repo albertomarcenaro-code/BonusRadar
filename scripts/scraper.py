@@ -873,9 +873,10 @@ ADMIN_NOISE_SUBSTRINGS = (
 # "destinatari": le fonti generiche valgono per entrambi i pubblici, ma il
 # singolo avviso spesso parla solo di imprese o solo di famiglie.
 TARGET_IMPRESE_RE = re.compile(
-    r"\b(imprese?|pmi|start[\s-]?up|aziende|società|ditte?|artigian\w*|"
+    r"\b(impres[ae]|pmi|start[\s-]?up|aziend[ae]|societ[àa]|ditt[ae]|artigian\w*|"
     r"professionist\w*|libere professioni|partita iva|ateco|consorzi\w*|"
-    r"cooperative?|enti locali|ets|associazioni di categoria|operatori economici|"
+    r"cooperativ[ae]|enti locali|enti pubblici|enti del terzo settore|ets|"
+    r"associazioni di categoria|operatori economici|"
     r"datori? di lavoro|assunzion\w*)\b",
     re.I,
 )
@@ -1321,6 +1322,9 @@ def build_bonus(source: dict, url: str, raw_title: str, extra_text: str = "") ->
     residency = source.get("residency")
     if residency and residency not in requirements:
         requirements.append(residency)
+    # Criteri strutturati dalla card: la pagina di dettaglio, se verrà letta,
+    # li ricalcola su un testo più ricco (enrich_from_detail).
+    criteri = extract_criteri(f"{full_text} {url}", requirements)
 
     return {
         "id": stable_id(normalize_title(title)),
@@ -1340,6 +1344,8 @@ def build_bonus(source: dict, url: str, raw_title: str, extra_text: str = "") ->
         "source_url": url,
         "source_name": source["name"],
         "target": target,
+        "criteri": criteri,
+        "criteri_status": criteri_status(criteri),
         "eligibility": "unknown",
         "eligibility_reason": "",
         "is_new": True,
@@ -2408,7 +2414,16 @@ def quality_metrics(
             "amount_pct": share(lambda b: bool((b.get("amount") or "").strip())),
             "requirements_pct": share(lambda b: bool(b.get("requirements"))),
             "documents_pct": share(lambda b: bool(b.get("required_documents"))),
+            "criteri_pct": share(lambda b: ((b.get("criteri") or {}).get("copertura") or {}).get("decisivi", 0) >= 1),
         },
+        # Bandi aperti con meno di 2 criteri decisivi: la scheda non basta a
+        # decidere, anche se il gate qualità l'ha ammessa al catalogo.
+        "non_valutabili": sum(
+            1
+            for b in verified
+            if b.get("status") == "open"
+            and ((b.get("criteri") or {}).get("copertura") or {}).get("decisivi", 0) < 2
+        ),
         "by_source": by_source,
     }
 
@@ -2699,6 +2714,15 @@ Dal testo seguente estrai SOLO queste informazioni, rispondendo in JSON:
   "requisiti": ["requisito 1", "requisito 2"],  // massimo 5, solo quelli oggettivi
   "documenti": ["documento 1"],  // documenti richiesti per la domanda
   "destinatari": ["famiglie", "imprese", "persona fisica"],  // chi può fare domanda
+  "criteri": {
+    "destinatari": {"valori": ["persona"], "quote": "frase esatta"},  // persona, impresa, artigiano, professionista
+    "territorio": {"comune": null, "provincia": null, "regione": null, "quote": "frase esatta"},
+    "isee": {"max": 9360, "quote": "frase esatta"},  // solo se nel testo c'è un importo in euro
+    "eta": [{"min": null, "max": 35, "soggetto": "richiedente", "quote": "frase esatta"}],  // soggetto: richiedente o figlio
+    "nucleo": {"figli_min": null, "minori": false, "prima_infanzia": false, "quote": "frase esatta"},
+    "lavoro": {"stati": ["disoccupato"], "quote": "frase esatta"},  // disoccupato, dipendente, autonomo, studente, pensionato, casalingo
+    "disabilita": {"soggetto": "richiedente", "quote": "frase esatta"}  // richiedente o familiare
+  },
   "citazioni": {"importo": "frase esatta del testo", "scadenza": "frase esatta", "requisiti": "frase esatta", "documenti": "frase esatta"}
 }
 Se un campo non è presente nel testo rispondi con null o [].
@@ -2831,7 +2855,134 @@ def _llm_requirements(data: dict) -> list[str]:
     return [r for r in _llm_list_field(data, "requisiti", 5) if not _looks_like_heading(r)]
 
 
-def _normalize_llm(data: dict) -> dict:
+def _as_int(value, lo: int, hi: int) -> int | None:
+    """Intero in un intervallo plausibile, altrimenti None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = int(value)
+    return number if lo <= number <= hi else None
+
+
+def _llm_criteri(data: dict, source_text: str) -> dict | None:
+    """Criteri del modello, tenuti solo se la citazione è davvero nel testo.
+
+    Il vocabolario è chiuso (destinatari, stati lavorativi, soggetti) e ogni
+    criterio porta la frase verbatim: la validazione per containment è ciò che
+    impedisce a un'interpretazione del modello di diventare un dato.
+    """
+    raw = data.get("criteri")
+    if not isinstance(raw, dict):
+        return None
+    source = re.sub(r"\s+", " ", source_text or "").strip().lower()
+
+    def quoted(obj) -> str:
+        if not isinstance(obj, dict):
+            return ""
+        quote = obj.get("quote")
+        if not isinstance(quote, str):
+            return ""
+        quote = re.sub(r"\s+", " ", quote).strip()[:CRITERI_QUOTE_CHARS]
+        normalized = quote.lower()
+        if len(normalized) < CRITERI_MIN_QUOTE or normalized not in source:
+            return ""
+        return quote
+
+    criteri: dict = {}
+    destinatari = raw.get("destinatari")
+    if isinstance(destinatari, dict):
+        valori = canonical_target(
+            [v for v in (destinatari.get("valori") or []) if isinstance(v, str)]
+        )
+        quote = quoted(destinatari)
+        # "persona e impresa": non esclude nessuno, quindi non è un requisito.
+        if valori and quote and not {"persona", "impresa"} <= set(valori):
+            criteri["destinatari"] = {"valori": valori, "quote": quote}
+
+    territorio = raw.get("territorio")
+    if isinstance(territorio, dict):
+        quote = quoted(territorio)
+        area = {
+            key: re.sub(r"\s+", " ", territorio[key]).strip().lower()[:60]
+            for key in ("comune", "provincia", "regione")
+            if isinstance(territorio.get(key), str) and territorio[key].strip()
+        }
+        if quote and area:
+            criteri["territorio"] = {**area, "quote": quote}
+
+    isee = raw.get("isee")
+    if isinstance(isee, dict):
+        massimo = _as_int(isee.get("max"), 1000, 1_000_000)
+        quote = quoted(isee)
+        if massimo and quote:
+            criteri["isee"] = {"max": massimo, "quote": quote}
+
+    eta: list[dict] = []
+    for item in raw.get("eta") or []:
+        if not isinstance(item, dict):
+            continue
+        quote = quoted(item)
+        if not quote:
+            continue
+        minimum = _as_int(item.get("min"), 10, 120)
+        maximum = _as_int(item.get("max"), 10, 120)
+        if minimum is None and maximum is None:
+            continue
+        entry: dict = {
+            "soggetto": "figlio" if item.get("soggetto") == "figlio" else "richiedente",
+            "quote": quote,
+        }
+        if minimum is not None:
+            entry["min"] = minimum
+        if maximum is not None:
+            entry["max"] = maximum
+        eta.append(entry)
+    if eta:
+        criteri["eta"] = eta
+
+    nucleo = raw.get("nucleo")
+    if isinstance(nucleo, dict):
+        quote = quoted(nucleo)
+        figli = _as_int(nucleo.get("figli_min"), 1, 20)
+        minori = nucleo.get("minori") is True
+        prima = nucleo.get("prima_infanzia") is True
+        if quote and (figli or minori or prima):
+            entry = {"quote": quote}
+            if figli:
+                entry["figli_min"] = figli
+            if minori:
+                entry["minori"] = True
+            if prima:
+                entry["prima_infanzia"] = True
+            criteri["nucleo"] = entry
+
+    lavoro = raw.get("lavoro")
+    if isinstance(lavoro, dict):
+        quote = quoted(lavoro)
+        stati = [s for s in (lavoro.get("stati") or []) if isinstance(s, str)]
+        stati = [s for s in stati if s in {code for _, code in CRITERI_WORK}]
+        if quote and stati:
+            criteri["lavoro"] = {"stati": list(dict.fromkeys(stati)), "quote": quote}
+
+    disabilita = raw.get("disabilita")
+    if isinstance(disabilita, dict):
+        quote = quoted(disabilita)
+        soggetto = disabilita.get("soggetto")
+        if quote and soggetto in {"richiedente", "familiare"}:
+            criteri["disabilita"] = {"soggetto": soggetto, "quote": quote}
+
+    decisivi = sum(
+        1
+        for key in ("destinatari", "territorio", "isee", "nucleo", "lavoro", "disabilita")
+        if key in criteri
+    ) + len(eta)
+    if decisivi == 0:
+        return None
+    criteri["copertura"] = {"decisivi": decisivi, "morbidi": 0, "citazioni": decisivi}
+    criteri["fonte"] = "llm"
+    return criteri
+
+
+def _normalize_llm(data: dict, source_text: str = "") -> dict:
     """Campi LLM ripuliti, con le citazioni che li giustificano.
 
     Una citazione resta solo se il campo a cui si riferisce è sopravvissuto
@@ -2844,6 +2995,7 @@ def _normalize_llm(data: dict) -> dict:
         "requirements": _llm_requirements(data),
         "documents": _llm_list_field(data, "documenti", 5),
         "destinatari": _llm_list_field(data, "destinatari", 6, 60),
+        "criteri": _llm_criteri(data, source_text),
     }
     citations = data.get("citazioni") if isinstance(data.get("citazioni"), dict) else {}
     excerpts: dict = {}
@@ -2923,7 +3075,7 @@ def llm_extract_fields(text: str) -> dict | None:
         print(f"  ! estrazione LLM non riuscita ({provider['label']}): {exc}", file=sys.stderr)
         return None
     parsed = _parse_llm_json(raw if isinstance(raw, str) else "")
-    return _normalize_llm(parsed) if parsed else None
+    return _normalize_llm(parsed, text) if parsed else None
 
 
 TARGET_DESTINATARI = (
@@ -2940,6 +3092,539 @@ def target_from_destinatari(destinatari: list[str]) -> list[str]:
             if pattern.search(value) and label not in found:
                 found.append(label)
     return found
+
+
+# ---------------------------------------------------------------
+# Ipotesi 2: criteri strutturati con citazione verbatim
+# ---------------------------------------------------------------
+# Ogni criterio porta con sé la frase della fonte da cui è tratto. Le frasi
+# sono estratte dal testo (non generate): il containment della citazione nel
+# testo è l'invariante che rende il criterio verificabile a mano.
+CRITERI_QUOTE_CHARS = 220
+CRITERI_MIN_QUOTE = 12
+
+# Cue stretto per i destinatari: "devono essere inseriti i dati dei familiari"
+# non dice chi può chiedere il bonus, mentre "spetta alle famiglie" sì.
+CRITERI_DEST_CUE = re.compile(
+    r"(?:^|[\s:;])(?:destinatari|beneficiari)\s*(?::|sono\b|del\b|della\b|dell['’]|delle\b|dei\b|degli\b|tra\b)"
+    r"|(?:^|[.;!?]\s+)(?:destinatari|beneficiari)\s+\w"
+    r"|sono\s+(?:i\s+)?(?:destinatari|beneficiari)\b"
+    r"|spetta\s+(?:a|ai|alle|agli|al)\b"
+    r"|riservat\w*\s+(?:a|ai|alle|ad|esclusivamente)\b"
+    r"|possono\s+(?:presentare|partecipare|accedere|richiedere|beneficiare)\b"
+    r"|può\s+(?:presentare|partecipare|accedere|richiedere)\b"
+    r"|aventi\s+diritto|ne\s+hanno\s+diritto",
+    re.I,
+)
+# Testo di navigazione finito nella pagina ("Hidden", "Salta al contenuto"):
+# la frase non è un requisito del bando e non va citata come prova.
+# Righe "Destinatari: Cittadino Regioni: … Forma dell'agevolazione: …": sono
+# i facet della scheda-elenco, non la frase di eligibilità del bando. Il
+# pubblico che ne risulta contraddice spesso il resto della scheda.
+CRITERI_FACET_RE = re.compile(
+    r"\bRegioni\s*:|\bForma\s+dell['’]?agevolazione\s*:|\bTipo\s+di\s+agevolazione\s*:",
+    re.I,
+)
+CRITERI_BARE_DEST_FACET_RE = re.compile(
+    r"^\s*destinatari\s*:\s*[A-ZÀ-Ù][\w’'&/ -]{2,40}\s*$",
+)
+CRITERI_NOISE_RE = re.compile(
+    r"\bHidden\b|salta\s+(?:al|alla)\s+contenuto|vai\s+al\s+contenuto|"
+    r"torna\s+(?:su|al|alla)|breadcrumb|mostra\s+menu|apri\s+il\s+menu",
+    re.I,
+)
+# Enumerazioni alternative ("disoccupati, occupati a rischio…", "under 35
+# oppure inoccupati"): una sola voce non è il requisito, quindi non si decide.
+CRITERI_ALTERNATIVES_RE = re.compile(
+    r"\boppure\b|\bo\s+ancora\b|\bovvero\b|\be/o\b|"
+    r"[-–•]\s*(?:occupat|inoccupat|lavorator|student|disoccupat)\w*\b",
+    re.I,
+)
+# Categorie di lavoro che il profilo non registra ("occupati a rischio di
+# perdita di occupazione"): se il bando le nomina accanto a una che invece
+# mappiamo, il requisito non è quella sola categoria.
+CRITERI_WORK_OTHER = re.compile(r"\b(?:occupat[oi]|inoccupat[oi]|inattiv[oi])\b", re.I)
+# Lavoratori e operai sono persone, non imprese: senza questo la NASpI
+# risultava "impresa" per via delle cooperative che danno lavoro.
+CRITERI_PERSONE_RE = re.compile(
+    r"\b(famiglie|cittadin\w*|nucleo familiare|figli\w*|minori|studenti|"
+    r"pensionat\w*|isee|disabilit\w*|affitto|asilo nido|maggiorenni|"
+    r"consumatori|operai|lavorator[ei]|dipendenti)\b",
+    re.I,
+)
+# "operai dipendenti dalle cooperative e loro consorzi": l'azienda è il datore
+# di lavoro, non il destinatario del bando.
+CRITERI_IMPRESE_SUBORDINATE = re.compile(
+    r"\b(?:dipendent\w*|occupat\w*|lavorator\w*|assunt\w*)\s+"
+    r"(?:da|dalle|dai|dagli|dalla|di|presso)\s+"
+    r"(?:cooperative?|consorzi|imprese|aziende|società)[^,.;]*",
+    re.I,
+)
+# Una riga di requisito vale solo se enuncia un requisito (verbo di eligibilità
+# o intestazione riconoscibile): il testo del dettaglio contiene anche frasi
+# descrittive che non sono criteri.
+CRITERI_REQ_HEAD = re.compile(
+    r"^(?:requisiti|destinatari|beneficiari|a\s+chi\s+si\s+rivolge|possono|può|"
+    r"residenza|domicilio|isee|età|essere|avere|reddito|nucleo|figli|"
+    r"disoccupat|occupat|student|pensionat|dipendenti|autonomi|lavorator|"
+    r"imprese|professionist|giovani|under|over)",
+    re.I,
+)
+
+# Il ":" non spezza: "Destinatari: famiglie con ISEE…" è una sola frase,
+# altrimenti l'intestazione resta orfana e il requisito va perso.
+CRITERI_SENTENCE_SPLIT = re.compile(r"(?<=[.;!?])\s+|\n+|•")
+CRITERI_ELIGIBILITY_CUE = re.compile(
+    r"\b(?:possono\s+(?:partecipare|presentare|accedere|richiedere|essere\s+ammess)|"
+    r"può\s+(?:partecipare|presentare|accedere|richiedere)|"
+    r"permette\s+di\s+(?:richiedere|presentare|accedere)|requisit|riservat|destinatari|"
+    r"beneficiari|aventi\s+diritto|spetta\s+a|in\s+possesso|"
+    r"necessario\s+(?:essere|possedere|avere)|"
+    r"devono\s+(?:possedere|avere|risiedere|risultare|essere)|ammess[oi])",
+    re.I,
+)
+CRITERI_RESIDENZA_RE = re.compile(r"residen(?:za|ti|ziale)|residenti|domicili|dimor[ae]", re.I)
+CRITERI_TERRITORIO_CUE = re.compile(
+    r"^\s*(?:la\s+)?(?:residenza|domicilio|sede\s+(?:legale|operativa)|"
+    r"essere\s+residente|residenti)\b",
+    re.I,
+)
+CRITERI_REGIONI = (
+    "abruzzo", "basilicata", "calabria", "campania", "emilia romagna",
+    "friuli venezia giulia", "lazio", "liguria", "lombardia", "marche",
+    "molise", "piemonte", "puglia", "sardegna", "sicilia", "toscana",
+    "trentino alto adige", "umbria", "valle d'aosta", "veneto",
+)
+CRITERI_ISEE_RE = re.compile(
+    r"isee[^.\n]{0,40}?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,6})\s*(?:euro|€)?",
+    re.I,
+)
+CRITERI_ETA_BETWEEN = re.compile(
+    r"(?:tra|fra|dai)\s+(\d{2})\s+(?:e|ai|a)\s+(\d{2})\s*anni", re.I
+)
+CRITERI_ETA_DASH = re.compile(r"\b(\d{2})\s*[-–]\s*(\d{2})\s*anni", re.I)
+CRITERI_ETA_MAX = re.compile(
+    r"\bunder\s*(\d{2})\b"
+    r"|(?:sotto|inferiore\s+a|non\s+superiore\s+a|fino\s+a|massimo|non\s+oltre)"
+    r"\s+(?:i\s+)?(\d{2})\s*anni",
+    re.I,
+)
+CRITERI_ETA_MIN = re.compile(
+    r"\bover\s*(\d{2})\b"
+    r"|(?:superiore\s+a|maggiore\s+di|almeno|minimo|più\s+di|oltre)"
+    r"\s+(?:i\s+)?(\d{2})\s*anni",
+    re.I,
+)
+CRITERI_AGE_DURATION_RE = re.compile(
+    r"\b(?:durata|mutuo|finanziament\w*|ammortament\w*|rimbors\w*|canone|locazione|rate)\b",
+    re.I,
+)
+# "obbligo di istruzione per i beneficiari di età compresa tra 18 e 29 anni":
+# è un obbligo formativo, non un limite d'età per accedere al bonus.
+CRITERI_AGE_OBLIGATION_RE = re.compile(
+    r"obbligo\s+(?:di\s+istruzione|scolastico)|adempiut\w*|obbligo\s+formativo", re.I
+)
+CRITERI_CHILD_SUBJECT_RE = re.compile(
+    r"figli|figlio|\bminori\b|\bminore\b|bambin|neonat|nido|infanzia|"
+    r"under\s*18|sotto\s+i\s*18|familiari\s+a\s+carico|componenti\s+del\s+nucleo",
+    re.I,
+)
+CRITERI_FIGLI_NUMERO_RE = re.compile(r"(\d+)\s*figl", re.I)
+CRITERI_NIDO_RE = re.compile(
+    r"asilo\s*nido|nido\s*d['’]?infanzia|baby\s*parking|prima\s*infanzia|"
+    r"centri?\s*per\s*l['’]?infanzia|0\s*[-–]\s*3\s*anni|fino\s+a\s*3\s*anni|36\s*mesi",
+    re.I,
+)
+CRITERI_MINORI_RE = re.compile(
+    r"figli\s*minor|figli\s+minorenni|figli\s+sotto\s+i\s*18|"
+    r"figli\s+di\s+età\s+inferiore\s+a\s*18",
+    re.I,
+)
+CRITERI_WORK = (
+    (re.compile(
+        r"\bdisoccupat[oi]\b|in cerca di occupazione|cassa integrazione|"
+        r"perdut[oi]\s+involontariamente\s+l['’]?occupazione|perdita\s+del\s+(?:posto|lavoro)|"
+        r"licenziat[oi]|\bdisoccupazione\b",
+        re.I,
+    ), "disoccupato"),
+    (re.compile(r"\bdipendenti?\b|lavorator[ei] subordinat[oi]", re.I), "dipendente"),
+    (re.compile(r"\bautonom[oi]\b|partita iva|\bartigian[oi]?\b|\bcommerciant[ei]\b", re.I), "autonomo"),
+    (re.compile(r"\bstudent[ei]\b|studente universitario", re.I), "studente"),
+    (re.compile(r"\bpensionat[oi]\b", re.I), "pensionato"),
+    (re.compile(r"\bcasalingh[ei]\b", re.I), "casalingo"),
+)
+CRITERI_DISABIL_RE = re.compile(r"disabil|invalid|non\s*autosufficien|handicap", re.I)
+# "senza limiti di età se disabili" è un'eccezione al limite d'età, non un
+# requisito di disabilità: non deve rendere la scheda non decidibile.
+CRITERI_DISABIL_CONDITIONAL = re.compile(
+    r"\bse\s+disabil|in\s+caso\s+di\s+disabil|ove\s+disabil", re.I
+)
+CRITERI_DISABIL_RICHIEDENTE_RE = re.compile(
+    r"(?:persone|soggetti|giovani|adulti|lavorator[ei]|cittadin[oi])\s+con\s+disabil|"
+    r"\binvalid[oi]\b|non\s*autosufficien|disabilità\s+(?:grave|civile|permanente)",
+    re.I,
+)
+CRITERI_DISABILE_FAMILIARE_RE = re.compile(
+    r"figli?o?\s+(?:con\s+)?disabil|componente\s+con\s+disabil|"
+    r"familiare\s+con\s+disabil|persona\s+con\s+disabil",
+    re.I,
+)
+CRITERI_COMUNE_STOP = {
+    "il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "di", "del",
+    "dello", "della", "dei", "degli", "delle", "e", "ed", "con", "senza",
+    "per", "che", "chi", "cui", "non", "sono", "può", "puo", "possono",
+    "deve", "devono", "residenza", "domicilio", "nascita", "sede", "legale",
+    "operativa", "avviso", "bando", "domanda", "istanza", "entro", "nel",
+    "nella", "nei", "negli", "nelle", "in", "a", "da", "al", "alla", "ai",
+    "alle", "o", "oppure",
+}
+
+
+def _criteri_sentences(text: str) -> list[str]:
+    out: list[str] = []
+    for part in CRITERI_SENTENCE_SPLIT.split(text or ""):
+        line = re.sub(r"\s+", " ", part).strip(" -–—|")
+        if 8 <= len(line) <= 400:
+            out.append(line)
+    return out
+
+
+def _criteri_quote(sentence: str) -> str:
+    return re.sub(r"\s+", " ", sentence).strip()[:CRITERI_QUOTE_CHARS].strip()
+
+
+def _criteri_candidates(text: str, requirements: list[str] | None) -> list[str]:
+    """Frasi su cui cercare: requisiti dichiarati + frasi con cue di eligibilità."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for sentence in _criteri_sentences(text):
+        if CRITERI_NOISE_RE.search(sentence):
+            continue
+        if not CRITERI_ELIGIBILITY_CUE.search(sentence):
+            continue
+        key = sentence.lower()[:80]
+        if key not in seen:
+            seen.add(key)
+            out.append(sentence)
+    for requirement in requirements or ():
+        for sentence in _criteri_sentences(str(requirement)):
+            if CRITERI_NOISE_RE.search(sentence):
+                continue
+            # Le righe di requisito senza verbo di eligibilità e senza
+            # intestazione sono contesto, non criteri (es. la frase sui
+            # familiari a carico della dichiarazione precompilata).
+            if not (
+                CRITERI_ELIGIBILITY_CUE.search(sentence)
+                or CRITERI_REQ_HEAD.search(sentence)
+            ):
+                continue
+            key = sentence.lower()[:80]
+            if key not in seen:
+                seen.add(key)
+                out.append(sentence)
+    return out
+
+
+def _criteri_comune_name(raw: str) -> str:
+    words = re.findall(r"[^\W\d_]+", raw, re.UNICODE)
+    out: list[str] = []
+    for word in words:
+        low = word.lower()
+        if not out:
+            if low in CRITERI_COMUNE_STOP and low != "la":
+                continue
+            out.append(word)
+            continue
+        if len(out) >= 3 or low in CRITERI_COMUNE_STOP:
+            break
+        out.append(word)
+    return " ".join(out)
+
+
+def _criteri_destinatari(sentences: list[str]) -> dict | None:
+    for sentence in sentences:
+        if not CRITERI_DEST_CUE.search(sentence):
+            continue
+        if CRITERI_FACET_RE.search(sentence):
+            continue
+        # "Destinatari: Cittadino": campo-elenco della scheda (una sola
+        # categoria, senza frase), non l'eligibilità scritta dal bando.
+        if CRITERI_BARE_DEST_FACET_RE.match(sentence):
+            continue
+        # "anche le imprese": l'elenco è parziale, non si può dedurre che il
+        # bando sia riservato solo a quel pubblico.
+        if re.search(r"\banche\b", sentence, re.I):
+            continue
+        low = re.sub(
+            r"aziende?\s+(?:sanitari\w*|usl|ospedalier\w*|per i servizi sanitari)",
+            "enti sanitari",
+            sentence.lower(),
+        )
+        low = CRITERI_IMPRESE_SUBORDINATE.sub(" ", low)
+        # Il beneficiario è quello nominato nella clausola del cue: più avanti
+        # la frase può parlare di dipendenti o fornitori senza che siano loro
+        # i destinatari ("Possono presentare domanda gli Enti del Terzo Settore
+        # … posizione contributiva dei dipendenti").
+        cue = CRITERI_DEST_CUE.search(low)
+        window = low[cue.start() : cue.start() + 160] if cue else low
+        found: list[str] = []
+        if TARGET_IMPRESE_RE.search(window):
+            found.append("impresa")
+            if re.search(r"artigian", window):
+                found.append("artigiano")
+            if re.search(r"professionist|libere professioni", window):
+                found.append("professionista")
+        if CRITERI_PERSONE_RE.search(window):
+            found.append("persona")
+        if not found:
+            continue
+        valori = canonical_target(found)
+        # "Cittadino, Impresa": non esclude nessuno dei due pubblici, quindi non
+        # è un requisito ma l'elenco dei destinatari ammessi in generale.
+        if {"persona", "impresa"} <= set(valori):
+            continue
+        quote = _criteri_quote(sentence)
+        if len(quote) < CRITERI_MIN_QUOTE:
+            continue
+        return {"valori": valori, "quote": quote}
+    return None
+
+
+def _criteri_territorio(sentences: list[str]) -> dict | None:
+    for sentence in sentences:
+        if not CRITERI_RESIDENZA_RE.search(sentence):
+            continue
+        if not (
+            CRITERI_ELIGIBILITY_CUE.search(sentence)
+            or CRITERI_TERRITORIO_CUE.search(sentence)
+        ):
+            continue
+        quote = _criteri_quote(sentence)
+        if len(quote) < CRITERI_MIN_QUOTE:
+            continue
+        comune = re.search(r"comune\s+di\s+([^\n,;()]{3,60})", sentence, re.I)
+        if comune:
+            name = _criteri_comune_name(comune.group(1))
+            if name and not re.match(r"^(?:residenza|domicilio|nascita)$", name, re.I):
+                return {"comune": name.lower(), "quote": quote}
+        provincia = re.search(r"provincia\s+di\s+([^\n,;()]{3,50})", sentence, re.I)
+        if provincia:
+            name = _criteri_comune_name(provincia.group(1))
+            if name:
+                return {"provincia": name.lower(), "quote": quote}
+        low = sentence.lower()
+        for region in CRITERI_REGIONI:
+            pattern = r"\b" + region.replace(" ", "[- ]") + r"\b"
+            if re.search(pattern, low):
+                return {"regione": region, "quote": quote}
+    return None
+
+
+def _criteri_isee(sentences: list[str]) -> dict | None:
+    for sentence in sentences:
+        match = CRITERI_ISEE_RE.search(sentence)
+        if not match:
+            continue
+        token = match.group(1)
+        value = _amount_number(token)
+        if value is None or value < 1000:
+            continue
+        # Un anno ("ISEE 2025") non è una soglia.
+        if (
+            1900 <= value <= 2100
+            and not re.search(r"euro|€", sentence, re.I)
+            and "," not in token
+            and "." not in token
+        ):
+            continue
+        quote = _criteri_quote(sentence)
+        if len(quote) < CRITERI_MIN_QUOTE:
+            continue
+        return {"max": int(round(value)), "quote": quote}
+    return None
+
+
+def _criteri_age_range(sentence: str) -> dict | None:
+    low = sentence.lower()
+    match = CRITERI_ETA_BETWEEN.search(low) or CRITERI_ETA_DASH.search(low)
+    if match:
+        a, b = int(match.group(1)), int(match.group(2))
+        return {"min": min(a, b), "max": max(a, b)}
+    for pattern, key in ((CRITERI_ETA_MAX, "max"), (CRITERI_ETA_MIN, "min")):
+        for found in pattern.finditer(low):
+            token = found.group(1) or found.group(2)
+            if not token:
+                continue
+            tail = low[found.end() : found.end() + 14]
+            # "fino a 20.000 euro" / "fino a 20 anni" dentro un importo.
+            if re.match(r"[\s\d.,]*(?:euro|€)", tail) or re.match(r"[.,]\d{3}", tail):
+                continue
+            return {key: int(token)}
+    return None
+
+
+def _criteri_eta(sentences: list[str]) -> list[dict]:
+    out: list[dict] = []
+    for sentence in sentences:
+        if CRITERI_AGE_DURATION_RE.search(sentence) or CRITERI_AGE_OBLIGATION_RE.search(sentence):
+            continue
+        # "giovani under 35 oppure inoccupati": il limite vale per una sola
+        # delle categorie, non per tutte.
+        if CRITERI_ALTERNATIVES_RE.search(sentence):
+            continue
+        if not (
+            CRITERI_ELIGIBILITY_CUE.search(sentence)
+            or CRITERI_CHILD_SUBJECT_RE.search(sentence)
+        ):
+            continue
+        age = _criteri_age_range(sentence)
+        if not age:
+            continue
+        quote = _criteri_quote(sentence)
+        if len(quote) < CRITERI_MIN_QUOTE:
+            continue
+        soggetto = "figlio" if CRITERI_CHILD_SUBJECT_RE.search(sentence) else "richiedente"
+        key = (soggetto, age.get("min"), age.get("max"))
+        if any((item["soggetto"], item.get("min"), item.get("max")) == key for item in out):
+            continue  # stessa età letta due volte (titolo + pagina)
+        out.append({**age, "soggetto": soggetto, "quote": quote})
+        if len(out) >= 2:
+            break
+    return out
+
+
+def _criteri_nucleo(sentences: list[str]) -> dict | None:
+    for sentence in sentences:
+        low = sentence.lower()
+        prima = bool(CRITERI_NIDO_RE.search(low))
+        minori = bool(CRITERI_MINORI_RE.search(low))
+        figli = CRITERI_FIGLI_NUMERO_RE.search(low)
+        if not (prima or minori or figli):
+            continue
+        quote = _criteri_quote(sentence)
+        if len(quote) < CRITERI_MIN_QUOTE:
+            continue
+        criterio: dict = {"quote": quote}
+        if prima:
+            criterio["prima_infanzia"] = True
+        if minori:
+            criterio["minori"] = True
+        if figli:
+            criterio["figli_min"] = int(figli.group(1))
+        return criterio
+    return None
+
+
+def _criteri_lavoro(sentences: list[str]) -> dict | None:
+    for sentence in sentences:
+        # "operai dipendenti dalle cooperative": il rapporto di lavoro è un
+        # dettaglio della frase, non la condizione richiesta.
+        cleaned = CRITERI_IMPRESE_SUBORDINATE.sub(" ", sentence)
+        if CRITERI_ALTERNATIVES_RE.search(cleaned):
+            continue
+        # Solo la frase che enuncia il beneficiario: "dipendenti a tempo
+        # determinato delle pubbliche amministrazioni" è un requisito
+        # accessorio della NASpI, non la condizione principale.
+        cue = CRITERI_DEST_CUE.search(sentence) or CRITERI_ELIGIBILITY_CUE.search(sentence)
+        if not cue:
+            continue
+        # La condizione lavorativa è quella nominata nella clausola del cue:
+        # "posizione contributiva dei dipendenti e collaboratori" a valle non
+        # rende il bando riservato ai dipendenti.
+        window = cleaned[cue.start() : cue.start() + 160]
+        if CRITERI_WORK_OTHER.search(window):
+            continue
+        # Tutte le condizioni della frase: "lavoratori dipendenti (AGO),
+        # autonomi e iscritti alla Gestione Separata" non è "solo dipendenti".
+        stati: list[str] = []
+        for pattern, status in CRITERI_WORK:
+            if pattern.search(window) and status not in stati:
+                stati.append(status)
+        if len(stati) != 1:
+            continue
+        quote = _criteri_quote(sentence)
+        if len(quote) < CRITERI_MIN_QUOTE:
+            continue
+        return {"stati": stati, "quote": quote}
+    return None
+
+
+def _criteri_disabilita(sentences: list[str]) -> dict | None:
+    for sentence in sentences:
+        if not CRITERI_DISABIL_RE.search(sentence):
+            continue
+        if not CRITERI_ELIGIBILITY_CUE.search(sentence):
+            continue
+        if CRITERI_DISABIL_CONDITIONAL.search(sentence) and not CRITERI_DISABIL_RICHIEDENTE_RE.search(
+            sentence
+        ):
+            continue
+        if CRITERI_DISABILE_FAMILIARE_RE.search(sentence) or (
+            CRITERI_CHILD_SUBJECT_RE.search(sentence)
+            and CRITERI_DISABIL_RE.search(sentence)
+        ):
+            soggetto = "familiare"
+        elif CRITERI_DISABIL_RICHIEDENTE_RE.search(sentence):
+            soggetto = "richiedente"
+        else:
+            continue
+        quote = _criteri_quote(sentence)
+        if len(quote) < CRITERI_MIN_QUOTE:
+            continue
+        return {"soggetto": soggetto, "quote": quote}
+    return None
+
+
+def _quote_in_source(quote: str, source_norm: str) -> bool:
+    normalized = re.sub(r"\s+", " ", quote or "").strip().lower()
+    return len(normalized) >= CRITERI_MIN_QUOTE and normalized in source_norm
+
+
+def extract_criteri(
+    text: str, requirements: list[str] | None = None, *, fonte: str = "regex"
+) -> dict | None:
+    """Criteri strutturati del bando, ognuno con la frase verbatim della fonte.
+
+    La citazione è validata per containment nel testo: un criterio senza prova
+    viene scartato invece di essere pubblicato. `decisivi = 0` → nessun
+    criterio, così il matching ricade sul percorso testuale storico.
+    """
+    sentences = _criteri_candidates(text, requirements)
+    if not sentences:
+        return None
+    source_norm = re.sub(r"\s+", " ", text or "").strip().lower()
+    criteri: dict = {}
+    for key, value in (
+        ("destinatari", _criteri_destinatari(sentences)),
+        ("territorio", _criteri_territorio(sentences)),
+        ("isee", _criteri_isee(sentences)),
+        ("nucleo", _criteri_nucleo(sentences)),
+        ("lavoro", _criteri_lavoro(sentences)),
+        ("disabilita", _criteri_disabilita(sentences)),
+    ):
+        if value and _quote_in_source(value.get("quote", ""), source_norm):
+            criteri[key] = value
+    eta = [item for item in _criteri_eta(sentences) if _quote_in_source(item.get("quote", ""), source_norm)]
+    if eta:
+        criteri["eta"] = eta
+    decisivi = sum(1 for key in (
+        "destinatari", "territorio", "isee", "nucleo", "lavoro", "disabilita"
+    ) if key in criteri) + len(eta)
+    if decisivi == 0:
+        return None
+    criteri["copertura"] = {"decisivi": decisivi, "morbidi": 0, "citazioni": decisivi}
+    criteri["fonte"] = fonte
+    return criteri
+
+
+def criteri_status(criteri: dict | None) -> str:
+    """Quanto la scheda è valutabile dai criteri: strutturato / parziale / assente."""
+    count = ((criteri or {}).get("copertura") or {}).get("decisivi", 0)
+    if count >= 2:
+        return "strutturato"
+    if count == 1:
+        return "parziale"
+    return "assente"
 
 
 def enrich_from_detail(bonus: dict) -> dict:
@@ -3015,6 +3700,28 @@ def enrich_from_detail(bonus: dict) -> dict:
         guessed = target_from_destinatari(llm["destinatari"])
         if guessed:
             detail["target"] = guessed
+
+    # Ipotesi 2: i criteri si ricalcolano sul testo del dettaglio, che è la
+    # fonte migliore. Il target diventa la proiezione dei destinatari citati:
+    # se il bando non dichiara chi può accedere, resta il target precedente
+    # (nessuna informazione viene cancellata).
+    final_requirements = list(detail.get("requirements") or bonus.get("requirements") or [])
+    criteri = extract_criteri(
+        f"{bonus.get('title', '')} {text[:12000]} {url}", final_requirements
+    )
+    # Il modello può leggere più criteri delle regex, ma solo con citazioni
+    # validate: se ne trova meno decisivi, restano quelli deterministici.
+    if llm and llm.get("criteri"):
+        llm_decisivi = (llm["criteri"].get("copertura") or {}).get("decisivi", 0)
+        regex_decisivi = ((criteri or {}).get("copertura") or {}).get("decisivi", 0)
+        if llm_decisivi > regex_decisivi:
+            criteri = llm["criteri"]
+    detail["criteri"] = criteri
+    detail["criteri_status"] = criteri_status(criteri)
+    destinatari = (criteri or {}).get("destinatari")
+    if destinatari:
+        detail["target"] = list(destinatari["valori"])
+
     detail["detail_fetched_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if excerpts:
         detail["source_excerpts"] = excerpts

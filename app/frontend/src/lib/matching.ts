@@ -25,10 +25,10 @@
  *   · i controlli `info` (scadenza, pubblico generico) non decidono nulla e
  *     non entrano nel punteggio.
  */
-import { findComuneByCode, findComuniByName } from "@/lib/comuni";
-import type { Bonus, BonusTarget, FamilyMember, Profile } from "@/lib/types";
+import { findComuneByCode, findComuniByName, findProvinceSigla } from "@/lib/comuni";
+import type { Bonus, BonusTarget, Criteri, FamilyMember, Profile } from "@/lib/types";
 
-export type MatchStatus = "eligible" | "maybe" | "not_eligible" | "unknown";
+export type MatchStatus = "eligible" | "probable" | "maybe" | "not_eligible" | "unknown";
 
 export interface MatchCheck {
   /** Etichetta mostrata nella UI (es. "ISEE ok"). */
@@ -43,6 +43,8 @@ export interface MatchCheck {
    * positivamente non si può dire IDONEO.
    */
   gate?: boolean;
+  /** Frase della fonte da cui viene il criterio (solo percorso strutturato). */
+  quote?: string;
 }
 
 export interface MatchResult {
@@ -50,6 +52,8 @@ export interface MatchResult {
   /** Percentuale di affinità 0–100 calcolata sui criteri valutabili. */
   score: number;
   checks: MatchCheck[];
+  /** Criteri decisivi verificati sul totale: la prova dietro lo stato. */
+  criteria?: { verified: number; total: number };
 }
 
 // ---------------------------------------------------------------
@@ -385,24 +389,39 @@ function normalize(s: string): string {
     .trim();
 }
 
-function checkTerritorio(profile: Profile | null, bonus: Bonus): MatchCheck | null {
-  const richiesta = findResidenza(bonus);
-  if (!richiesta) return null;
+interface ResidenzaRichiesta {
+  kind: "comune" | "provincia" | "regione";
+  name: string;
+}
 
+/** Confronto territorio ↔ profilo, condiviso da percorso testuale e strutturato. */
+function verificaTerritorio(
+  profile: Profile | null,
+  richiesta: ResidenzaRichiesta,
+): MatchCheck | null {
   const isComune = richiesta.kind === "comune";
   // Il comune scelto dall'autocomplete porta il codice ISTAT: è quello il dato
-  // affidabile. La regione si ricava dal codice se nel profilo manca.
-  const proprio = isComune ? findComuneByCode(profile?.city_code) : null;
+  // affidabile. Provincia e regione si ricavano dal codice se nel profilo
+  // mancano.
+  const proprio = findComuneByCode(profile?.city_code);
   const city = normalize(proprio?.name ?? profile?.city ?? "");
   const region = normalize(profile?.region || proprio?.region || "");
+  const province = normalize(profile?.province || proprio?.province || "");
   const target = normalize(richiesta.name);
-  const label = isComune
-    ? `Riservato a residenti nel Comune di ${titleCase(richiesta.name)}`
-    : `Riservato a residenti in ${titleCase(richiesta.name)}`;
-  const hasAddress = Boolean(proprio || city || region);
+  const label =
+    richiesta.kind === "comune"
+      ? `Riservato a residenti nel Comune di ${titleCase(richiesta.name)}`
+      : richiesta.kind === "provincia"
+        ? `Riservato a residenti in provincia di ${titleCase(richiesta.name)}`
+        : `Riservato a residenti in ${titleCase(richiesta.name)}`;
+  const hasAddress = Boolean(proprio || city || region || province);
 
   if (!hasAddress) {
-    return { label: `${label} — comune e regione da inserire nel profilo`, state: "warn", gate: true };
+    return {
+      label: `${label} — comune, provincia e regione da inserire nel profilo`,
+      state: "warn",
+      gate: true,
+    };
   }
 
   let ok: boolean;
@@ -419,6 +438,16 @@ function checkTerritorio(profile: Profile | null, bonus: Bonus): MatchCheck | nu
     } else {
       ok = Boolean(city) && (city.includes(target) || target.includes(city));
     }
+  } else if (richiesta.kind === "provincia") {
+    // La provincia del profilo è la sigla ("GE"); il bando usa il nome
+    // ("Genova", "Bolzano"). I comuni omonimi danno la sigla del capoluogo.
+    const sigle = new Set(findComuniByName(richiesta.name).map((c) => normalize(c.province)));
+    const sigla = findProvinceSigla(richiesta.name);
+    ok =
+      Boolean(province) &&
+      (province === target ||
+        sigle.has(province) ||
+        (sigla !== null && province === normalize(sigla)));
   } else {
     ok = Boolean(region) && (region.includes(target) || target.includes(region));
   }
@@ -427,6 +456,11 @@ function checkTerritorio(profile: Profile | null, bonus: Bonus): MatchCheck | nu
     return { label: `Residenza ${titleCase(richiesta.name)} ok`, state: "ok", gate: true };
   }
   return { label, state: "fail", gate: true };
+}
+
+function checkTerritorio(profile: Profile | null, bonus: Bonus): MatchCheck | null {
+  const richiesta = findResidenza(bonus);
+  return richiesta ? verificaTerritorio(profile, richiesta) : null;
 }
 
 function titleCase(s: string): string {
@@ -793,6 +827,288 @@ function checkScadenza(bonus: Bonus): MatchCheck | null {
 }
 
 // ---------------------------------------------------------------
+// Percorso strutturato: criteri + citazione (Ipotesi 2)
+// ---------------------------------------------------------------
+/** Un criterio strutturato è decisivo quando da solo può escludere. */
+interface CriterioCheck extends MatchCheck {
+  decisive: boolean;
+}
+
+const WORK_CRITERI_LABEL: Record<string, string> = {
+  disoccupato: "In cerca di occupazione",
+  dipendente: "Lavoratore dipendente",
+  autonomo: "Lavoratore autonomo",
+  studente: "Studente",
+  pensionato: "Pensionato",
+  casalingo: "Casalingo/a",
+};
+
+function quoteOf(criterio: { quote?: string } | null | undefined): string | undefined {
+  const quote = (criterio?.quote ?? "").trim();
+  return quote.length >= 8 ? quote : undefined;
+}
+
+function profileHasData(profile: Profile | null): boolean {
+  return Boolean(
+    profile &&
+      (profile.isee_value != null ||
+        profile.birth_date ||
+        profile.city ||
+        profile.region ||
+        profile.family_members.length > 0 ||
+        profile.employment_status),
+  );
+}
+
+/** Il bando è per il pubblico del profilo? Usa i destinatari citati, non il testo libero. */
+function checkDestinatariCriterio(profile: Profile | null, criteri: Criteri): CriterioCheck | null {
+  const valori = (criteri.destinatari?.valori ?? []).filter(
+    (t): t is BonusTarget => normalizeTarget(t) !== null,
+  );
+  if (valori.length === 0) return null;
+  const mine = normalizeTarget(profile?.type) ?? "persona";
+  const quote = quoteOf(criteri.destinatari);
+  if (TARGET_COMPATIBILI[mine].some((t) => valori.includes(t))) {
+    return { label: "Destinatari compatibili con il profilo", state: "ok", gate: true, decisive: true, quote };
+  }
+  const who = valori.map((t) => TARGET_LABEL[t]).join(" e ");
+  return {
+    label:
+      mine === "persona"
+        ? `Bando non destinato a privati: è riservato a ${who}`
+        : `Bando riservato a ${who}`,
+    state: "fail",
+    gate: true,
+    decisive: true,
+    quote,
+  };
+}
+
+function checkIseeCriterio(profile: Profile | null, criteri: Criteri): CriterioCheck | null {
+  const isee = criteri.isee;
+  if (!isee || !(isee.max > 0)) return null;
+  const quote = quoteOf(isee);
+  if (profile?.isee_value == null) {
+    return {
+      label: `ISEE richiesto ≤ ${num(isee.max)} € — da inserire nel profilo`,
+      state: "warn",
+      gate: true,
+      decisive: true,
+      quote,
+    };
+  }
+  if (profile.isee_value <= isee.max) {
+    return {
+      label: `ISEE ok (${num(profile.isee_value)} € ≤ ${num(isee.max)} €)`,
+      state: "ok",
+      gate: true,
+      decisive: true,
+      quote,
+    };
+  }
+  return {
+    label: `ISEE sopra il limite richiesto (${num(profile.isee_value)} € > ${num(isee.max)} €)`,
+    state: "fail",
+    gate: true,
+    decisive: true,
+    quote,
+  };
+}
+
+function checkEtaCriterio(profile: Profile | null, eta: NonNullable<Criteri["eta"]>[number]): CriterioCheck {
+  const birth = parseDate(profile?.birth_date);
+  const range: AgeRange = { min: eta.min ?? undefined, max: eta.max ?? undefined };
+  const who = eta.soggetto === "figlio" ? "del figlio" : "del richiedente";
+  const label = `Età ${who} richiesta: ${describeRange(range)}`;
+  const quote = quoteOf(eta);
+
+  if (eta.soggetto === "figlio") {
+    const { kids, aged } = kidsWithAge(profile);
+    if (kids.length === 0) {
+      return { label: "Riservato a famiglie con figli: nessun figlio nel nucleo", state: "fail", gate: true, decisive: true, quote };
+    }
+    if (aged.length === 0) {
+      return { label: `${label} — indica la data di nascita dei figli`, state: "warn", gate: true, decisive: true, quote };
+    }
+    const ok = aged.some(
+      (kid) =>
+        (range.min == null || Math.floor(kid.months / 12) >= range.min) &&
+        (range.max == null || Math.floor(kid.months / 12) <= range.max),
+    );
+    return { label, state: ok ? "ok" : "fail", gate: true, decisive: true, quote };
+  }
+
+  if (!birth) {
+    return { label: `${label} — data di nascita da inserire nel profilo`, state: "warn", gate: true, decisive: true, quote };
+  }
+  const age = ageInYears(birth);
+  if (range.max != null && age > range.max) {
+    return { label: `Età fuori requisito (${age} anni > ${range.max})`, state: "fail", gate: true, decisive: true, quote };
+  }
+  if (range.min != null && age < range.min) {
+    return { label: `Età fuori requisito (${age} anni < ${range.min})`, state: "fail", gate: true, decisive: true, quote };
+  }
+  return { label: `Età ok (${age} anni, ${describeRange(range)})`, state: "ok", gate: true, decisive: true, quote };
+}
+
+function checkNucleoCriterio(profile: Profile | null, nucleo: NonNullable<Criteri["nucleo"]>): CriterioCheck {
+  const quote = quoteOf(nucleo);
+  const { kids, aged } = kidsWithAge(profile);
+  const gate = { gate: true, decisive: true, quote } as const;
+
+  if (nucleo.prima_infanzia) {
+    if (kids.length === 0) {
+      return { label: "Riservato a famiglie con un figlio sotto i 3 anni (nessun figlio nel nucleo)", state: "fail", ...gate };
+    }
+    const youngest = aged.length ? aged.reduce((a, b) => (a.months <= b.months ? a : b)) : null;
+    if (!youngest) {
+      return { label: "Figli senza data di nascita: indica l'età per verificare il limite dei 3 anni", state: "warn", ...gate };
+    }
+    if (youngest.months < TODDLER_MONTHS) {
+      return { label: `Figlio sotto i 3 anni ok (${ageLabel(youngest.birth)})`, state: "ok", ...gate };
+    }
+    return {
+      label: `Nessun figlio sotto i 3 anni: il più piccolo ha ${ageLabel(youngest.birth)}`,
+      state: "fail",
+      ...gate,
+    };
+  }
+
+  if (nucleo.minori) {
+    if (kids.length === 0) {
+      return { label: "Riservato a famiglie con figli minorenni (nessun figlio nel nucleo)", state: "fail", ...gate };
+    }
+    if (aged.length === 0) {
+      return { label: "Figli senza data di nascita: indica l'età per verificare la minore età", state: "warn", ...gate };
+    }
+    const minors = aged.filter((k) => k.months < MINOR_MONTHS).length;
+    return minors > 0
+      ? { label: `Figli minorenni ok (${minors})`, state: "ok", ...gate }
+      : { label: "Nessun figlio minorenne", state: "fail", ...gate };
+  }
+
+  const needed = nucleo.figli_min ?? 0;
+  if (needed > 0) {
+    if (kids.length === 0) {
+      return { label: `Richiesti ${needed > 1 ? `${needed} figli` : "figli"} — nucleo non ancora compilato`, state: "warn", ...gate };
+    }
+    return kids.length >= needed
+      ? { label: `Famiglia ok (${kids.length} ${kids.length === 1 ? "figlio" : "figli"})`, state: "ok", ...gate }
+      : { label: `Richiesti ${needed > 1 ? `${needed} figli` : "figli"} a carico`, state: "fail", ...gate };
+  }
+
+  return { label: "Nucleo familiare compatibile", state: "ok", ...gate };
+}
+
+function checkLavoroCriterio(profile: Profile | null, criteri: Criteri): CriterioCheck | null {
+  const stati = (criteri.lavoro?.stati ?? []).filter((s) => s in WORK_CRITERI_LABEL);
+  if (stati.length === 0) return null;
+  const quote = quoteOf(criteri.lavoro);
+  const label = stati.map((s) => WORK_CRITERI_LABEL[s]).join(" o ");
+  if (!profile?.employment_status) {
+    return { label: `${label} — condizione lavorativa da indicare`, state: "warn", gate: true, decisive: true, quote };
+  }
+  if (stati.includes(profile.employment_status)) {
+    return { label: `${label} ok`, state: "ok", gate: true, decisive: true, quote };
+  }
+  return { label: `Riservato a: ${label.toLowerCase()}`, state: "fail", gate: true, decisive: true, quote };
+}
+
+function checkDisabilitaCriterio(profile: Profile | null, criteri: Criteri): CriterioCheck | null {
+  const disabilita = criteri.disabilita;
+  if (!disabilita) return null;
+  const quote = quoteOf(disabilita);
+  if (disabilita.soggetto === "familiare") {
+    if (!profile) {
+      return { label: "Richiesto un familiare con disabilità — profilo da compilare", state: "warn", gate: true, decisive: true, quote };
+    }
+    const disabled = (profile.family_members ?? []).some((m) => m.disabled);
+    return disabled
+      ? { label: "Familiare con disabilità indicato nel profilo", state: "ok", gate: true, decisive: true, quote }
+      : { label: "Richiesto un familiare con disabilità (nessuno indicato nel nucleo)", state: "fail", gate: true, decisive: true, quote };
+  }
+  // Il profilo non registra la disabilità del richiedente: non si può decidere.
+  return {
+    label: "Disabilità: non registrata nel profilo — verifica il requisito sulla fonte",
+    state: "warn",
+    gate: true,
+    decisive: true,
+    quote,
+  };
+}
+
+/**
+ * Percorso strutturato. IDONEO richiede prova: ≥2 criteri decisivi verificati,
+ * nessun criterio decisivo fallito o ignoto. Il punteggio è la quota di criteri
+ * verificati, non una media di avvisi.
+ */
+function calculateCriteriMatch(profile: Profile | null, bonus: Bonus, criteri: Criteri): MatchResult {
+  const checks: CriterioCheck[] = [];
+  const push = (c: CriterioCheck | null) => {
+    if (c) checks.push(c);
+  };
+
+  if (criteri.destinatari) push(checkDestinatariCriterio(profile, criteri));
+  else {
+    // Senza destinatari citati resta il target del catalogo, ma come criterio
+    // unico: da solo non basta per dire IDONEO.
+    const target = checkTarget(profile, bonus);
+    if (target) checks.push({ ...target, decisive: true });
+  }
+  if (criteri.territorio) {
+    const territorio = criteri.territorio;
+    const richiesta: ResidenzaRichiesta | null = territorio.comune
+      ? { kind: "comune", name: territorio.comune }
+      : territorio.provincia
+        ? { kind: "provincia", name: territorio.provincia }
+        : territorio.regione
+          ? { kind: "regione", name: territorio.regione }
+          : null;
+    const check = richiesta ? verificaTerritorio(profile, richiesta) : null;
+    if (check) checks.push({ ...check, decisive: true, quote: quoteOf(territorio) });
+  }
+  push(checkIseeCriterio(profile, criteri));
+  for (const eta of criteri.eta ?? []) push(checkEtaCriterio(profile, eta));
+  if (criteri.nucleo) push(checkNucleoCriterio(profile, criteri.nucleo));
+  push(checkLavoroCriterio(profile, criteri));
+  push(checkDisabilitaCriterio(profile, criteri));
+
+  const scadenza = checkScadenza(bonus);
+  if (scadenza) checks.push({ ...scadenza, decisive: false });
+
+  const decisive = checks.filter((c) => c.decisive);
+  const verified = decisive.filter((c) => c.state === "ok").length;
+  const failed = decisive.filter((c) => c.state === "fail").length;
+  const unknown = decisive.filter((c) => c.state === "warn").length;
+  const total = decisive.length;
+  const score = total > 0 ? Math.round((verified / total) * 100) : 0;
+  const out: MatchCheck[] = checks.map((check) => {
+    const copy: MatchCheck & { decisive?: boolean } = { ...check };
+    delete copy.decisive;
+    return copy;
+  });
+
+  let status: MatchStatus;
+  if (!profileHasData(profile)) status = "unknown";
+  else if (failed > 0) status = "not_eligible";
+  else if (total >= 2 && verified >= 2 && unknown === 0) status = "eligible";
+  else if (total >= 1 && verified >= 1 && unknown === 0) status = "probable";
+  else status = "maybe";
+
+  if (status === "maybe" && total < 2) {
+    out.push({
+      label:
+        total === 0
+          ? "Nessun criterio decisivo nella scheda: controlla la fonte prima di procedere"
+          : "Criteri decisivi insufficienti: controlla la fonte prima di procedere",
+      state: "warn",
+    });
+  }
+
+  return { status, score, checks: out, criteria: { verified, total } };
+}
+
+// ---------------------------------------------------------------
 // Aggregazione
 // ---------------------------------------------------------------
 /** Pesi dei soli requisiti essenziali: gli avvisi `info` non contano. */
@@ -803,6 +1119,14 @@ const SCORE_WEIGHT = { ok: 100, warn: 40, fail: 0, info: 0 } as const;
  * `profile` null/incompleto → stato "unknown" con invito a completare il profilo.
  */
 export function calculateBonusMatch(profile: Profile | null, bonus: Bonus): MatchResult {
+  // Percorso strutturato quando la scheda ha almeno un criterio citato;
+  // altrimenti il percorso testuale storico, così i cataloghi vecchi e la
+  // ri-misura restano confrontabili.
+  const criteri = bonus.criteri;
+  if (criteri && (criteri.copertura?.decisivi ?? 0) >= 1) {
+    return calculateCriteriMatch(profile, bonus, criteri);
+  }
+
   const checks = [
     checkTarget(profile, bonus),
     checkIsee(profile, bonus),
@@ -883,12 +1207,18 @@ export function calculateBonusMatch(profile: Profile | null, bonus: Bonus): Matc
 
 /** Verifica rapida: l'utente può candidarsi (idoneo o da verificare)? */
 export function isPotentiallyEligible(result: MatchResult): boolean {
-  return result.status === "eligible" || result.status === "maybe" || result.status === "unknown";
+  return (
+    result.status === "eligible" ||
+    result.status === "probable" ||
+    result.status === "maybe" ||
+    result.status === "unknown"
+  );
 }
 
 /** Etichette e classi badge per lo stato di matching. */
 export const MATCH_LABEL: Record<MatchStatus, string> = {
   eligible: "IDONEO",
+  probable: "PROBABILE",
   maybe: "VERIFICA DETTAGLI",
   not_eligible: "NON IDONEO",
   unknown: "PROFILO INCOMPLETO",
@@ -896,6 +1226,7 @@ export const MATCH_LABEL: Record<MatchStatus, string> = {
 
 export const MATCH_CLASS: Record<MatchStatus, string> = {
   eligible: "border-positive/30 bg-positive/10 text-positive",
+  probable: "border-accent/30 bg-accent/10 text-accent",
   maybe: "border-signal/30 bg-signal/10 text-signal",
   not_eligible: "border-negative/30 bg-negative/10 text-negative",
   unknown: "border-line bg-white/5 text-dim",

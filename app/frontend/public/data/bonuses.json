@@ -209,7 +209,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-bb9127e7d336",
@@ -240,7 +242,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: importo",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-5f9d25105df4",
@@ -278,7 +282,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: importo, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-2c7a5f9a064b",
@@ -310,7 +316,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-83644461d463",
@@ -344,7 +352,22 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Destinatari medie imprese piccole imprese"
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "scr-dc72123c2d6c",
@@ -365,8 +388,7 @@
       "source_url": "https://www.lazioinnova.it/bandi/basket-bond-lazio-contributo-sui-costi-di-emissione-sostenuti-dalle-pmi-ammissibili/",
       "source_name": "Lazio Innova",
       "target": [
-        "impresa",
-        "persona"
+        "impresa"
       ],
       "eligibility": "unknown",
       "eligibility_reason": "",
@@ -382,7 +404,26 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Beneficiari del contributo sono le PMI che:"
+        },
+        "territorio": {
+          "regione": "lazio",
+          "quote": "Successivo Sede operativa o residenza nel Lazio Destinatari medie imprese piccole imprese"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "scr-ecd208158d33",
@@ -414,7 +455,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-d0ddd84fb591",
@@ -449,7 +492,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-c04b438e1cbb",
@@ -482,7 +527,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-e39d4f9e12f8",
@@ -522,7 +569,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-8492262f66b3",
@@ -556,7 +605,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, scadenza, importo, requisiti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-a097045913e8",
@@ -595,7 +646,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-46de15aa8416",
@@ -633,7 +686,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-424b455ff955",
@@ -675,7 +730,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-b70315891ea7",
@@ -713,7 +770,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-5d715052430f",
@@ -751,7 +810,22 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Possono presentare la domanda di manifestazione di interesse gli Enti del Terzo Settore con sede operativa nel territorio del Comune di Milano."
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "scr-5f0f94cc6a32",
@@ -777,7 +851,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: importo",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-84061dce2693",
@@ -805,7 +881,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-78272df3e744",
@@ -843,7 +921,29 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, importo, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "L’Assegno unico e universale spetta alle famiglie in cui ricorrono le seguenti condizioni:"
+        },
+        "eta": [
+          {
+            "max": 21,
+            "soggetto": "figlio",
+            "quote": "Il servizio permette di richiedere l’Assegno unico per figli a carico fino a 21 anni, o senza limiti di età se disabili, in base alle nuove regole su residenza, lavoratori non residenti e figli residenti in altri Stati U"
+          }
+        ],
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "scr-f3dfd02639cd",
@@ -875,7 +975,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: url_ufficiale, scadenza, importo",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-8b37c38c13fc",
@@ -918,7 +1020,20 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, importo, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": {
+        "disabilita": {
+          "soggetto": "richiedente",
+          "quote": "Il servizio permette di presentare domanda per beneficiare di assistenza domiciliare e contributo economico per persone non autosufficienti."
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "scr-7e57837cb330",
@@ -948,7 +1063,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-6608850beb5f",
@@ -985,7 +1102,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-221b09cf88e0",
@@ -1008,7 +1127,7 @@
       "source_url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50593.naspi-indennit-mensile-di-disoccupazione.html",
       "source_name": "INPS — NASpI",
       "target": [
-        "impresa"
+        "persona"
       ],
       "eligibility": "unknown",
       "eligibility_reason": "",
@@ -1023,7 +1142,28 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, importo, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "La NASpI spetta ai lavoratori con rapporto di lavoro subordinato che hanno perduto involontariamente l'occupazione , compresi:"
+        },
+        "lavoro": {
+          "stati": [
+            "disoccupato"
+          ],
+          "quote": "Il servizio permette di presentare la domanda di indennità mensile NASpI per lavoratori con rapporto subordinato che hanno perduto involontariamente l'occupazione."
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "scr-781872594aa8",
@@ -1059,7 +1199,22 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, importo, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "Spetta a tutti i cittadini in possesso dei requisiti sanitari residenti in forma stabile in Italia, indipendentemente dal reddito personale annuo e dall’età."
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "scr-bfefbbd6e16c",
@@ -1099,7 +1254,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, requisiti, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-4386529ffa7e",
@@ -1134,7 +1291,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-057be2a966e2",
@@ -1161,7 +1320,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "unknown",
       "gate_reason": "evidenze: url_ufficiale",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-d1b9759b7924",
@@ -1194,7 +1355,9 @@
       "last_seen_at": "2026-12-03T11:12:10Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, documenti",
-      "discovered_at": "2026-12-03T11:15:27Z"
+      "discovered_at": "2026-12-03T11:15:27Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-540230ba5dea",
@@ -1227,7 +1390,9 @@
       "last_seen_at": "2026-12-02T14:57:17Z",
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
-      "discovered_at": "2026-12-02T15:00:34Z"
+      "discovered_at": "2026-12-02T15:00:34Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-6ca517988582",
@@ -1263,7 +1428,9 @@
       "last_seen_at": "2026-12-02T14:57:17Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti, documenti",
-      "discovered_at": "2026-12-02T15:00:34Z"
+      "discovered_at": "2026-12-02T15:00:34Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-50619a687c77",
@@ -1301,7 +1468,9 @@
       "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "unknown",
       "gate_reason": "evidenze: requisiti, documenti",
-      "discovered_at": "2026-11-23T19:54:22Z"
+      "discovered_at": "2026-11-23T19:54:22Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-453cda71b70b",
@@ -1341,7 +1510,20 @@
       "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti, documenti",
-      "discovered_at": "2026-11-23T19:54:22Z"
+      "discovered_at": "2026-11-23T19:54:22Z",
+      "criteri": {
+        "territorio": {
+          "regione": "friuli venezia giulia",
+          "quote": "Sede operativa o residenza in Friuli Venezia Giulia Contributi ai giovani residenti in territorio montano Contributi per il sostegno delle Piccole produzioni locali (PPL) a base di carne deve essere motivata e presentata"
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "scr-0d3306f85598",
@@ -1382,7 +1564,9 @@
       "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "unknown",
       "gate_reason": "evidenze: requisiti, documenti",
-      "discovered_at": "2026-11-23T19:54:22Z"
+      "discovered_at": "2026-11-23T19:54:22Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-c4bce98ceef4",
@@ -1418,7 +1602,9 @@
       "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "unknown",
       "gate_reason": "evidenze: requisiti, documenti",
-      "discovered_at": "2026-11-23T19:54:22Z"
+      "discovered_at": "2026-11-23T19:54:22Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-9bc27c26ccc6",
@@ -1456,7 +1642,9 @@
       "last_seen_at": "2026-11-23T19:53:22Z",
       "status": "unknown",
       "gate_reason": "evidenze: requisiti, documenti",
-      "discovered_at": "2026-11-23T19:54:22Z"
+      "discovered_at": "2026-11-23T19:54:22Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-9ed9c1046ede",
@@ -1491,7 +1679,9 @@
       "last_seen_at": "2026-11-20T10:26:03Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, documenti",
-      "discovered_at": "2026-11-20T10:27:05Z"
+      "discovered_at": "2026-11-20T10:27:05Z",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "scr-0b3bb316cd1a",
@@ -1512,8 +1702,7 @@
       "source_url": "https://www.regione.liguria.it/homepage-bandi-e-avvisi/publiccompetition/4782:avviso-pubblico-per-la-presentazione-di-domande-di-incentivi-a-fondo-perduto-destinati-ai-datori-di-lavoro-privati-per-l-assunzione-di-lavoratori-con-disabilita.html",
       "source_name": "Regione Liguria",
       "target": [
-        "impresa",
-        "persona"
+        "impresa"
       ],
       "eligibility": "unknown",
       "eligibility_reason": "",
@@ -1527,7 +1716,26 @@
       "last_seen_at": "2026-11-17T21:20:07Z",
       "status": "open",
       "gate_reason": "evidenze: scadenza, documenti",
-      "discovered_at": "2026-11-17T21:20:07Z"
+      "discovered_at": "2026-11-17T21:20:07Z",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "A partire dal 30 novembre 2026 e fino al 31 dicembre 2027 , salvo la possibilità da parte di Filse di chiudere anticipatamente lo sportello in caso di significativo overbooking, i datori di lavoro privati, e le cooperati"
+        },
+        "territorio": {
+          "regione": "liguria",
+          "quote": "Residenza in Liguria"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-1534f3d84cd1",
@@ -1563,7 +1771,9 @@
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-bcdb6b3045cf",
@@ -1599,7 +1809,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-4ef47a459efc",
@@ -1634,7 +1846,20 @@
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": {
+        "territorio": {
+          "regione": "abruzzo",
+          "quote": "A chi si rivolge L'incentivo è rivolto ai residenti dell'Area Protetta del Parco Nazionale del Gran Sasso e Monti del… Destinatari: Cittadino Regioni: Abruzzo Forma dell'agevolazione: ['Contributo/Fondo perduto']"
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "inc-5f89685f47c1",
@@ -1669,7 +1894,26 @@
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": {
+        "territorio": {
+          "provincia": "bolzano",
+          "quote": "Persone disoccupate, residenti in provincia di Bolzano, in possesso dello stato di disoccupazione."
+        },
+        "lavoro": {
+          "stati": [
+            "disoccupato"
+          ],
+          "quote": "Persone disoccupate, residenti in provincia di Bolzano, in possesso dello stato di disoccupazione."
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-7581f9f7cb4e",
@@ -1704,7 +1948,9 @@
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-1f927f440f0d",
@@ -1740,7 +1986,9 @@
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-2da8dade355c",
@@ -1777,7 +2025,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-5979226d3b0d",
@@ -1814,7 +2064,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-3615e97811c2",
@@ -1850,7 +2102,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-9c693d1979dc",
@@ -1885,7 +2139,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-f6b9b6ccd044",
@@ -1921,7 +2177,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-92313afe5de1",
@@ -1956,7 +2214,9 @@
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-fc9b86c5fcec",
@@ -1992,7 +2252,9 @@
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-b0656fb5415b",
@@ -2027,7 +2289,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-4be358aec160",
@@ -2062,7 +2326,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-dd84925e1094",
@@ -2097,7 +2363,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-8ab5d9bd8cdc",
@@ -2134,7 +2402,9 @@
       "status": "unknown",
       "gate_reason": "evidenze: importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-c06bda2f5288",
@@ -2169,7 +2439,20 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": {
+        "territorio": {
+          "regione": "campania",
+          "quote": "A chi si rivolge Sono destinatari del sostegno disoccupati, occupati a rischio di perdita di occupazione, giovani e donne con residenza nella Regione Campania."
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "regex"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "inc-fecbfc1dd1a5",
@@ -2205,7 +2488,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-a4d6d7701a87",
@@ -2241,7 +2526,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-307ed7abe34f",
@@ -2277,7 +2564,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-07ee33e4bb59",
@@ -2312,7 +2601,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-f556f02cdf62",
@@ -2348,7 +2639,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-205ca78d6a6f",
@@ -2384,7 +2677,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     },
     {
       "id": "inc-907f7f1f7ffc",
@@ -2420,7 +2715,9 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, importo, requisiti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "source": "incentivitalia"
+      "source": "incentivitalia",
+      "criteri": null,
+      "criteri_status": "assente"
     }
   ],
   "quarantine": [
@@ -3347,7 +3644,8 @@
       "deadline_pct": 55.6,
       "amount_pct": 63.5,
       "requirements_pct": 98.4,
-      "documents_pct": 44.4
+      "documents_pct": 44.4,
+      "criteri_pct": 19.0
     },
     "by_source": {
       "INPS": 1,
@@ -3375,6 +3673,7 @@
       "Ministero del Lavoro": 3,
       "Regione Liguria": 1,
       "MIMIT — Incentivi Italia": 25
-    }
+    },
+    "non_valutabili": 32
   }
 }

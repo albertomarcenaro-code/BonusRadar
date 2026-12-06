@@ -79,7 +79,7 @@ const TONE_CLASS: Record<string, string> = {
 /** 3 bonus del catalogo reale compatibili con il profilo demo. */
 export function demoMatches(bonuses: Bonus[], limit = 3): { bonus: Bonus; result: ReturnType<typeof calculateBonusMatch> }[] {
   const scored = bonuses.map((b) => ({ bonus: b, result: calculateBonusMatch(DEMO_PROFILE, b) }));
-  const rank = { eligible: 0, maybe: 1, unknown: 2, not_eligible: 3 } as const;
+  const rank = { eligible: 0, probable: 1, maybe: 2, unknown: 3, not_eligible: 4 } as const;
   scored.sort((a, b) => rank[a.result.status] - rank[b.result.status] || b.result.score - a.result.score);
   return scored.slice(0, limit);
 }

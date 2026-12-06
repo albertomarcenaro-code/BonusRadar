@@ -44,7 +44,8 @@ export function countNewCompatible(
   return bonuses.filter((bonus) => {
     const seen = Date.parse(bonus.discovered_at);
     if (Number.isNaN(seen) || seen <= from) return false;
-    return calculateBonusMatch(profile, bonus).status === "eligible";
+    const status = calculateBonusMatch(profile, bonus).status;
+    return status === "eligible" || status === "probable";
   }).length;
 }
 

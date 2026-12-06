@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 /** Filtri di idoneità basati sul matching con il profilo dell'utente. */
 const FILTERS: { key: "all" | MatchStatus; label: string }[] = [
   { key: "eligible", label: "Idonei per me" },
+  { key: "probable", label: "Probabili" },
   { key: "maybe", label: "Da verificare" },
   { key: "all", label: "Tutti" },
   { key: "not_eligible", label: "Non idonei" },
@@ -67,6 +68,8 @@ const QUICK_FILTERS: Record<"persona" | "impresa", { label: string; q: string }[
     { label: "Formazione", q: "formazione professionale" },
   ],
 };
+
+const GRID = "grid gap-4 grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]";
 
 export default function BonusCatalog() {
   const { data: catalog } = useScraperCatalog();
@@ -375,7 +378,7 @@ export default function BonusCatalog() {
             </div>
           ) : (
             <>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className={GRID}>
                 {webBonuses.map(({ bonus: b, match }) => (
                   <article
                     key={b.id}
@@ -383,7 +386,7 @@ export default function BonusCatalog() {
                     onClick={() => openDetail(b.id)}
                     data-testid="bonus-web-result"
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                       <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-wider text-dim">
                           {b.authority} · {CATEGORY_LABEL[b.category] ?? b.category}
@@ -464,7 +467,7 @@ export default function BonusCatalog() {
       </div>
 
       {/* Contenitori: preferiti e scartati, sempre visibili sopra il catalogo */}
-      <div className="mb-6 grid gap-4 md:grid-cols-2" data-testid="bonus-collections">
+      <div className={`mb-6 ${GRID}`} data-testid="bonus-collections">
         <CollectionPanel
           title="I tuoi preferiti"
           icon={<Heart className="size-4" />}
@@ -484,7 +487,7 @@ export default function BonusCatalog() {
       </div>
 
       {isError && <p className="text-sm text-muted">Catalogo non disponibile al momento.</p>}
-      <div className="grid gap-4 md:grid-cols-2" data-testid="bonus-list">
+      <div className={GRID} data-testid="bonus-list">
         {list.map((b, i) => (
           <BonusCard
             key={b.id}
@@ -605,14 +608,14 @@ function BonusCard({
       onClick={onOpen}
       data-testid="bonus-card"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-dim">
             {b.authority} · {CATEGORY_LABEL[b.category] ?? b.category}
           </p>
           <h3 className="mt-1 font-display text-lg font-bold leading-snug text-ink" data-testid="bonus-card-title">{b.title}</h3>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-1">
           {/* Cuoricino: aggiunge/rimuove dai preferiti */}
           <button
             className={cn(
