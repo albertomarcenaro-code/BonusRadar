@@ -41,6 +41,7 @@ import hashlib
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timezone
@@ -55,9 +56,6 @@ from pathlib import Path
 # cambia, quindi non serve indovinare la data del giorno.
 DEFAULT_URLS = (
     "https://www.incentivitalia.gov.it/open-data/incentivi/OpenData_Incentivi.json",
-    # Il dataset è censito su dati.gov.it con URL http://: se il sito non ha
-    # un redirect, il solo https può non bastare.
-    "http://www.incentivitalia.gov.it/open-data/incentivi/OpenData_Incentivi.json",
 )
 
 DEFAULT_OUT = "app/frontend/public/data/incentivi_import.json"
@@ -132,7 +130,14 @@ class ImportError_(Exception):
     """Errore di scaricamento o di formato del file aperto."""
 
 
-def read_source(location: str, timeout: int = REQUEST_TIMEOUT) -> bytes:
+def _is_transient_http(exc: urllib.error.HTTPError) -> bool:
+    """Vero per errori HTTP che potrebbero risolversi con un nuovo tentativo."""
+    return exc.code in (429, 500, 502, 503, 504)
+
+
+def read_source(
+    location: str, timeout: int = REQUEST_TIMEOUT, max_retries: int = 3
+) -> bytes:
     """Restituisce i byte del JSON: da file locale se `location` è un percorso."""
     local = Path(location)
     if local.exists():
@@ -148,13 +153,25 @@ def read_source(location: str, timeout: int = REQUEST_TIMEOUT) -> bytes:
             "Accept-Language": "it-IT,it;q=0.9",
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.read()
-    except urllib.error.HTTPError as exc:
-        raise ImportError_(f"HTTP {exc.code} {exc.reason} su {location}") from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise ImportError_(f"{location}: {exc}") from exc
+    last_exc: Exception | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            if _is_transient_http(exc) and attempt < max_retries:
+                delay = min(8, 2 ** attempt)
+                time.sleep(delay)
+                continue
+            raise ImportError_(f"HTTP {exc.code} {exc.reason} su {location}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt < max_retries:
+                delay = min(8, 2 ** attempt)
+                time.sleep(delay)
+                continue
+            raise ImportError_(f"{location}: {exc}") from exc
+    assert last_exc is not None
+    raise ImportError_(f"{location}: nessuno dei tentativi ha avuto successo") from last_exc
 
 
 def download(locations: tuple[str, ...], timeout: int) -> tuple[bytes, str]:

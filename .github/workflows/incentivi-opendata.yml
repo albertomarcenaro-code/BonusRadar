@@ -53,9 +53,12 @@ jobs:
           python-version: "3.12"
 
       - name: Scarica e converti gli open data
-        # Senza --url restano gli endpoint di default dello script (https più
-        # fallback http): un 403 o un redirect sul primo non perde il download.
-        # Lo script scrive il file solo se ha trovato schede valide.
+        continue-on-error: true
+        # Lo script fa retry con backoff su errori transienti (timeout, 5xx, 429);
+        # il fallback http:// è stato rimosso perché l'endpoint è https-only.
+        # Se il download fallisce dopo i retry la run non viene segnata come
+        # fallita: il file di import dell'ultima run riuscita resta valido e il
+        # passo 1d dello scraper è fail-open, quindi il catalogo continua a usarlo.
         run: |
           python3 scripts/import_incentivi.py \
             --out app/frontend/public/data/incentivi_import.json \
