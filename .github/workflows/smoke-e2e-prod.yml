@@ -7,14 +7,29 @@ name: Smoke E2E produzione
 #
 # Il deploy su Sites non passa da Actions e viene lanciato a mano subito dopo il
 # push. Un HTTP 200 non basta a dire che il deploy è arrivato (il sito risponde
-# 200 anche con la versione precedente), quindi il job prende il nome del bundle
-# entry servito all'inizio del run e aspetta che la produzione ne serva un
-# altro: solo allora esegue lo smoke, una volta sola, sul bundle nuovo.
-# Se il commit non tocca app/frontend il bundle non deve cambiare: in quel caso
-# l'attesa viene saltata.
+# 200 anche con la versione precedente), quindi il job aspetta che la
+# produzione serva un build nuovo.
+#
+# Il segnale è `sw.js`: il service worker generato da vite-plugin-pwa contiene
+# il precache manifest, cioè l'elenco con l'hash o il nome di ogni file
+# precacheato — index.html, CSS, catalogo e tutti i chunk, comprese le pagine
+# lazy (Profile, Dashboard, BonusCatalog, Auth, AdminSources). Guardare solo
+# `assets/index-*.js` non basterebbe: una modifica a una pagina lazy cambia
+# solo il chunk di quella pagina. Restano fuori dal precache
+# `assets/comuni-*.js` e `data/incentivi_import.json`: un push che tocca solo
+# quelli non cambierebbe `sw.js`.
+#
+# Lo stato "prima del push" è l'ultima firma vista in produzione da un run
+# precedente, salvata nella cache di Actions. Non basta leggerla all'inizio di
+# questo run: il deploy può essere già arrivato prima di quella lettura, e
+# allora il job aspetterebbe per sempre un cambiamento già avvenuto. Se la
+# firma in cache manca (prima esecuzione, cache scaduta) si usa quella letta
+# sul momento. Quando il push non tocca app/frontend il build non deve
+# cambiare: l'attesa viene saltata.
 #
 # Le chiamate a Supabase e Google Drive sono intercettate a livello di rete dal
 # test (e2e/smoke.mjs): il job non tocca dati reali e non richiede secrets.
+
 on:
   push:
     branches: [main]
@@ -42,19 +57,6 @@ jobs:
           # Serve la storia per capire se questo push tocca app/frontend.
           fetch-depth: 0
 
-      # Va letto subito, prima del deploy: è il termine di confronto.
-      - name: Bundle servito in produzione (baseline)
-        id: baseline
-        run: |
-          set -euo pipefail
-          asset=$(curl -fsS --max-time 20 "${BASE_URL}/" | grep -o -m1 'assets/index-[A-Za-z0-9_-]*\.js' || true)
-          if [ -z "${asset}" ]; then
-            echo "::error::nessun bundle entry trovato nella home di ${BASE_URL}"
-            exit 1
-          fi
-          echo "bundle attualmente servito: ${asset}"
-          echo "asset=${asset}" >> "${GITHUB_OUTPUT}"
-
       - name: Il push tocca il frontend?
         id: changed
         env:
@@ -73,6 +75,18 @@ jobs:
             echo "app/frontend modificato tra ${BEFORE} e HEAD"
           fi
 
+      # Firma lasciata dal run precedente, cioè lo stato della produzione prima
+      # di questo push. `restore-keys` prende la voce più recente con quel
+      # prefisso: la chiave esatta è del run corrente, quindi al primo giro la
+      # cache è vuota e si ricade sulla lettura dal vivo.
+      - name: Ultima firma nota della produzione
+        if: steps.changed.outputs.frontend == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .prod-sw-signature
+          key: prod-sw-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: prod-sw-
+
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
@@ -89,25 +103,80 @@ jobs:
         working-directory: app/frontend
         run: npx playwright install --with-deps chromium
 
-      # Attende il deploy vero e proprio: il bundle entry servito deve cambiare.
-      - name: Attendi il nuovo bundle in produzione
+      # Attende il deploy vero e proprio: la firma del precache servita deve
+      # cambiare rispetto a quella di prima del push.
+      - name: Attendi il nuovo build in produzione
+        id: await
         if: steps.changed.outputs.frontend == 'true'
-        env:
-          BASELINE: ${{ steps.baseline.outputs.asset }}
         run: |
           set -euo pipefail
+
+          # Firma = sha256 dei byte di sw.js (precache manifest compreso),
+          # letti su file così non contano i newline finali. `no-cache` obbliga
+          # Cloudflare a rivalidare con l'origine: sw.js è servito con
+          # `max-age=0, must-revalidate`.
+          signature() {
+            local file entries
+            file=$(mktemp)
+            if ! curl -fsS --max-time 20 -H "cache-control: no-cache" -o "${file}" "${BASE_URL}/sw.js"; then
+              rm -f "${file}"
+              return 1
+            fi
+            entries=$(grep -o 'revision:' "${file}" | wc -l || true)
+            # Un manifest troncato o una pagina d'errore non sono una firma.
+            if [ "${entries}" -lt 10 ]; then
+              echo "sw.js senza precache manifest (${entries} voci): risposta inattesa"
+              rm -f "${file}"
+              return 1
+            fi
+            sha256sum "${file}" | cut -d' ' -f1
+            rm -f "${file}"
+          }
+
+          if [ -s .prod-sw-signature ]; then
+            baseline=$(tr -d '[:space:]' < .prod-sw-signature)
+            echo "produzione prima di questo push (cache): ${baseline:0:12}"
+          else
+            # Prima esecuzione o cache scaduta: l'unico riferimento è lo stato
+            # attuale, quindi resta il caso limite che il deploy sia già
+            # arrivato prima di questa lettura.
+            baseline=$(signature) || {
+              echo "::error::impossibile leggere il precache manifest da ${BASE_URL}/sw.js"
+              exit 1
+            }
+            echo "nessuna firma in cache: riferimento = produzione attuale ${baseline:0:12}"
+          fi
+
+          # Deploy già completato prima di questa lettura: niente da aspettare.
+          current=$(signature) || current=""
+          if [ -n "${current}" ] && [ "${current}" != "${baseline}" ]; then
+            echo "produzione già aggiornata: ${current:0:12}"
+            printf '%s\n' "${current}" > .prod-sw-signature
+            exit 0
+          fi
+
           for attempt in $(seq 1 40); do
-            asset=$(curl -fsS --max-time 20 -H "cache-control: no-cache" "${BASE_URL}/" \
-              | grep -o -m1 'assets/index-[A-Za-z0-9_-]*\.js' || true)
-            echo "tentativo ${attempt}/40 — servito: ${asset:-nessun bundle} (baseline: ${BASELINE})"
-            if [ -n "${asset}" ] && [ "${asset}" != "${BASELINE}" ]; then
-              echo "nuovo bundle servito: ${asset}"
+            sleep 15
+            current=$(signature) || current=""
+            echo "tentativo ${attempt}/40 — servita: ${current:0:12} (prima del push: ${baseline:0:12})"
+            if [ -n "${current}" ] && [ "${current}" != "${baseline}" ]; then
+              echo "nuovo build in produzione: ${current:0:12}"
+              printf '%s\n' "${current}" > .prod-sw-signature
               exit 0
             fi
-            sleep 15
           done
-          echo "::error::dopo 10 minuti ${BASE_URL} serve ancora ${BASELINE}: il deploy non è arrivato"
+          echo "::error::dopo 10 minuti ${BASE_URL} serve ancora la firma ${baseline:0:12}: il deploy non è arrivato"
           exit 1
+
+      # La firma va ricordata solo quando il run l'ha verificata: così un run
+      # che non vede arrivare il deploy lascia il riferimento vecchio e il run
+      # successivo se ne accorge.
+      - name: Registra la firma servita
+        if: steps.await.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .prod-sw-signature
+          key: prod-sw-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Smoke E2E contro la produzione
         working-directory: app/frontend
