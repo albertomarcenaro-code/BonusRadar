@@ -1,0 +1,117 @@
+name: Smoke E2E produzione
+
+# Dopo ogni push su main esegue lo smoke E2E (Playwright) contro il sito
+# pubblicato, così una regressione della landing — per esempio le card PWA che
+# spariscono — si vede subito invece di restare invisibile fino al controllo
+# manuale.
+#
+# Il deploy su Sites non passa da Actions e viene lanciato a mano subito dopo il
+# push. Un HTTP 200 non basta a dire che il deploy è arrivato (il sito risponde
+# 200 anche con la versione precedente), quindi il job prende il nome del bundle
+# entry servito all'inizio del run e aspetta che la produzione ne serva un
+# altro: solo allora esegue lo smoke, una volta sola, sul bundle nuovo.
+# Se il commit non tocca app/frontend il bundle non deve cambiare: in quel caso
+# l'attesa viene saltata.
+#
+# Le chiamate a Supabase e Google Drive sono intercettate a livello di rete dal
+# test (e2e/smoke.mjs): il job non tocca dati reali e non richiede secrets.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {} # riesecuzione manuale dalla tab Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-e2e-prod
+  cancel-in-progress: true
+
+env:
+  BASE_URL: https://bonusradar.freebuff.page
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Serve la storia per capire se questo push tocca app/frontend.
+          fetch-depth: 0
+
+      # Va letto subito, prima del deploy: è il termine di confronto.
+      - name: Bundle servito in produzione (baseline)
+        id: baseline
+        run: |
+          set -euo pipefail
+          asset=$(curl -fsS --max-time 20 "${BASE_URL}/" | grep -o -m1 'assets/index-[A-Za-z0-9_-]*\.js' || true)
+          if [ -z "${asset}" ]; then
+            echo "::error::nessun bundle entry trovato nella home di ${BASE_URL}"
+            exit 1
+          fi
+          echo "bundle attualmente servito: ${asset}"
+          echo "asset=${asset}" >> "${GITHUB_OUTPUT}"
+
+      - name: Il push tocca il frontend?
+        id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          # workflow_dispatch non ha `before`: si guarda l'ultimo commit.
+          if [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ]; then
+            BEFORE="HEAD~1"
+          fi
+          if git diff --quiet "${BEFORE}" HEAD -- app/frontend; then
+            echo "frontend=false" >> "${GITHUB_OUTPUT}"
+            echo "app/frontend invariato tra ${BEFORE} e HEAD"
+          else
+            echo "frontend=true" >> "${GITHUB_OUTPUT}"
+            echo "app/frontend modificato tra ${BEFORE} e HEAD"
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+
+      - name: Install
+        working-directory: app/frontend
+        run: npm ci
+
+      # Chromium headless + le librerie di sistema richieste da Playwright.
+      - name: Installa Chromium per Playwright
+        working-directory: app/frontend
+        run: npx playwright install --with-deps chromium
+
+      # Attende il deploy vero e proprio: il bundle entry servito deve cambiare.
+      - name: Attendi il nuovo bundle in produzione
+        if: steps.changed.outputs.frontend == 'true'
+        env:
+          BASELINE: ${{ steps.baseline.outputs.asset }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 40); do
+            asset=$(curl -fsS --max-time 20 -H "cache-control: no-cache" "${BASE_URL}/" \
+              | grep -o -m1 'assets/index-[A-Za-z0-9_-]*\.js' || true)
+            echo "tentativo ${attempt}/40 — servito: ${asset:-nessun bundle} (baseline: ${BASELINE})"
+            if [ -n "${asset}" ] && [ "${asset}" != "${BASELINE}" ]; then
+              echo "nuovo bundle servito: ${asset}"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::dopo 10 minuti ${BASE_URL} serve ancora ${BASELINE}: il deploy non è arrivato"
+          exit 1
+
+      - name: Smoke E2E contro la produzione
+        working-directory: app/frontend
+        run: |
+          set -euo pipefail
+          echo "### Smoke E2E su ${BASE_URL}" | tee -a "${GITHUB_STEP_SUMMARY}"
+          npm run test:e2e 2>&1 | tee -a "${GITHUB_STEP_SUMMARY}"
