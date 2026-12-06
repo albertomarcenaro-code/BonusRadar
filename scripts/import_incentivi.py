@@ -153,7 +153,6 @@ def read_source(
             "Accept-Language": "it-IT,it;q=0.9",
         },
     )
-    last_exc: Exception | None = None
     for attempt in range(max_retries + 1):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -170,8 +169,7 @@ def read_source(
                 time.sleep(delay)
                 continue
             raise ImportError_(f"{location}: {exc}") from exc
-    assert last_exc is not None
-    raise ImportError_(f"{location}: nessuno dei tentativi ha avuto successo") from last_exc
+    # coperto dai raise nei rami sopra; non raggiungibile
 
 
 def download(locations: tuple[str, ...], timeout: int) -> tuple[bytes, str]:

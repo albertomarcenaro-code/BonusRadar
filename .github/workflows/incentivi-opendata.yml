@@ -18,9 +18,10 @@ name: auto-download opendata incentivi.gov.it
 #  - il push fa `git pull --rebase origin main`, come lo scraper: i due job
 #    scrivono sullo stesso ramo e non devono respingersi il push.
 #
-# Se MIMIT non risponde il passo fallisce e non viene committato niente: il file
-# dell'ultima run riuscita resta valido e il passo 1d dello scraper è fail-open,
-# quindi il catalogo continua a usarlo.
+# Il passo di download fa retry con backoff su errori transienti (timeout, 5xx,
+# 429) e prosegue lo stato se il download fallisce dopo i retry (continue-on-error):
+# il file di import dell'ultima run riuscita resta valido e il passo 1d dello
+# scraper è fail-open, quindi il catalogo continua a usarlo.
 
 on:
   schedule:
