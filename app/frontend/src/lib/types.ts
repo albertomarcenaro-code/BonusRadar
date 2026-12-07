@@ -202,7 +202,7 @@ export interface CatalogStats {
   active?: number;
   /** Fonti davvero scansionabili: `enabled = true` e `status = 'ok'`. */
   sources: number;
-  /** Fonti totali nel registro (`catalog_sources`): ok + slow + down. */
+  /** Fonti abilitate (`enabled = true`): i portali che lo scanner tenta. */
   sources_total?: number;
 }
 

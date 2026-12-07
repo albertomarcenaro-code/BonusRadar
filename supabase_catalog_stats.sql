@@ -1,4 +1,4 @@
--- v4 · 02/12/2026 — Contatori pubblici e stato dei bandi (script unico, ri-eseguibile)
+-- v5 · 07/12/2026 — Contatori pubblici e stato dei bandi (script unico, ri-eseguibile)
 -- ============================================================
 -- BonusRadar Italia — RPC `catalog_stats()` + colonne di stato su `bonuses`
 -- ============================================================
@@ -21,10 +21,13 @@
 --    tabelle `bonuses` e `catalog_sources`. Questa funzione espone SOLO i
 --    numeri (nessun titolo, nessun dato personale): restano quelli del
 --    database e cambiano da soli a ogni run dello scraper.
---    "Portali monitorati" conta solo le fonti davvero scansionabili:
---    `enabled = true` E `status = 'ok'`, lo stesso filtro con cui lo scraper
---    sceglie le pagine da visitare. Una fonte `down`/`slow` non è un portale
---    monitorato: la diagnostica l'ha già esclusa dalla scansione.
+--    Due chiavi distinte, per non gonfiare il numero mostrato in landing:
+--    `sources` conta le fonti davvero leggibili oggi (`enabled = true` E
+--    `status = 'ok'`); `sources_total` conta tutte le fonti abilitate
+--    (`enabled = true`), comprese quelle `down`/`slow`: sono i portali che lo
+--    scanner tenta a ogni run. Le righe disabilitate del registro restano
+--    fuori da entrambi i contatori: il registro ne contiene molte di più
+--    (scoperte ma non attivate) e non vengono mai scansionate.
 --
 -- QUESTO È L'UNICO SCRIPT CHE DEFINISCE `catalog_stats()`: la vecchia
 -- migrazione separata è stata assorbita qui. `create or replace function` lo
@@ -82,6 +85,7 @@ as $$
     'sources_total', (
       select count(*)
         from public.catalog_sources
+       where enabled
     )
   );
 $$;
@@ -89,8 +93,11 @@ $$;
 revoke all on function public.catalog_stats() from public;
 grant execute on function public.catalog_stats() to anon, authenticated;
 
--- Verifica (tre numeri, es. {"bonuses": 61, "active": 56, "sources": 15}):
+-- Verifica (quattro numeri, es. {"bonuses": 113, "active": 63, "sources": 34,
+-- "sources_total": 39}):
 --   select public.catalog_stats();
--- `sources` deve coincidere con le fonti abilitate e `ok`:
---   select count(*) filter (where enabled and status = 'ok')
+-- `sources` deve coincidere con le fonti abilitate e `ok`, `sources_total`
+-- con le fonti abilitate:
+--   select count(*) filter (where enabled and status = 'ok') as sources,
+--          count(*) filter (where enabled)                as sources_total
 --     from public.catalog_sources;
