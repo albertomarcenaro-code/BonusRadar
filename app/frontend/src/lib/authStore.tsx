@@ -14,11 +14,12 @@ import {
   saveProfile,
   signInWithGoogle,
   signOut as revokeGoogleToken,
+  SESSION_STORAGE_KEY,
   type GoogleUser,
   type UserProfile,
 } from "@/lib/googleDrive";
 
-const SESSION_KEY = "br_session";
+const SESSION_KEY = SESSION_STORAGE_KEY;
 
 /** Messaggio unico per il token scaduto (banner in /auth). */
 export const SESSION_EXPIRED_MESSAGE = "Sessione scaduta, accedi di nuovo";

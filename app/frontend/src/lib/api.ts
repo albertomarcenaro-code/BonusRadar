@@ -12,6 +12,15 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DOCUMENTS_BUCKET, attachmentObjectPath, documentObjectPath, isSupabaseConfigured, supabase } from "@/lib/supabase";
+import {
+  isGoogleAuthError,
+  loadUserData,
+  readStoredToken,
+  refreshAccessToken,
+  saveUserData,
+  updateStoredToken,
+  type GoogleUserData,
+} from "@/lib/googleDrive";
 import { demoStore } from "@/lib/demoStore";
 import { buildHtml, makeFileNames, openPrintWindow } from "@/lib/docgen";
 import type { Bonus, BonusCatalogFile, CatalogStats, Dashboard, DocStatus, DocumentFolder, Profile, ProfileIn, ScanStatus, Source } from "@/lib/types";
@@ -212,7 +221,74 @@ export async function fetchCatalogStats(): Promise<CatalogStats | null> {
   }
 }
 
+/**
+ * Preferiti e scarti della sessione Google corrente.
+ *
+ * L'accesso avviene con Google, non con Supabase: le due liste vivono nel
+ * Drive dell'utente (`bonusradar-user-data.json` in appDataFolder), accanto
+ * al profilo. Se il token è scaduto si prova un refresh silenzioso; se il
+ * Drive non risponde la UI resta vuota, senza bloccare il catalogo.
+ */
+async function driveUserData(): Promise<GoogleUserData | null> {
+  const token = readStoredToken();
+  if (!token) return null;
+  try {
+    return await loadUserData(token);
+  } catch (e) {
+    if (!isGoogleAuthError(e)) return null;
+    const fresh = await refreshAccessToken();
+    if (!fresh) return null;
+    updateStoredToken(fresh);
+    try {
+      return await loadUserData(fresh);
+    } catch {
+      return null;
+    }
+  }
+}
+
+/** Toggle di un flag su Google Drive (lista preferiti o scartati). */
+async function setDriveFlag(bonusId: string, isFavorite: boolean): Promise<boolean> {
+  const token = readStoredToken();
+  if (!token) throw new DataError(isFavorite ? "Accedi per salvare i preferiti" : "Accedi per scartare i bonus");
+
+  const apply = (data: GoogleUserData) => {
+    const favorites = new Set(data.favorites);
+    const discarded = new Set(data.discarded);
+    const active = isFavorite ? favorites : discarded;
+    const other = isFavorite ? discarded : favorites;
+    const wasActive = active.delete(bonusId);
+    if (!wasActive) {
+      active.add(bonusId);
+      other.delete(bonusId); // le due liste sono mutually exclusive
+    }
+    return {
+      next: { favorites: [...favorites], discarded: [...discarded] },
+      nowActive: !wasActive,
+    };
+  };
+
+  const run = async (t: string) => {
+    const { next, nowActive } = apply(await loadUserData(t));
+    await saveUserData(t, next);
+    return nowActive;
+  };
+
+  try {
+    return await run(token);
+  } catch (e) {
+    if (!isGoogleAuthError(e)) {
+      throw e instanceof Error ? new DataError(e.message) : new DataError("Salvataggio non riuscito");
+    }
+    const fresh = await refreshAccessToken();
+    if (!fresh) throw new DataError("Sessione Google scaduta: accedi di nuovo per salvare i preferiti.");
+    updateStoredToken(fresh);
+    return run(fresh);
+  }
+}
+
 export async function listFavorites(): Promise<string[]> {
+  if (readStoredToken()) return (await driveUserData())?.favorites ?? [];
   if (!isSupabaseConfigured) return demoStore.getFavorites().map((f) => f.bonus_id);
   const user = await currentUser();
   if (!user) return [];
@@ -226,6 +302,7 @@ export async function listFavorites(): Promise<string[]> {
 }
 
 export async function listDiscarded(): Promise<string[]> {
+  if (readStoredToken()) return (await driveUserData())?.discarded ?? [];
   if (!isSupabaseConfigured) return demoStore.getDiscarded();
   const user = await currentUser();
   if (!user) return [];
@@ -268,11 +345,13 @@ async function setBonusFlag(bonusId: string, isFavorite: boolean): Promise<boole
 }
 
 export async function toggleFavorite(bonusId: string): Promise<boolean> {
+  if (readStoredToken()) return setDriveFlag(bonusId, true);
   if (!isSupabaseConfigured) return demoStore.toggleFavorite(bonusId);
   return setBonusFlag(bonusId, true);
 }
 
 export async function toggleDiscarded(bonusId: string): Promise<boolean> {
+  if (readStoredToken()) return setDriveFlag(bonusId, false);
   if (!isSupabaseConfigured) return demoStore.toggleDiscarded(bonusId);
   return setBonusFlag(bonusId, false);
 }

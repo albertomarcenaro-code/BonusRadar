@@ -66,6 +66,42 @@ const USERINFO = "https://www.googleapis.com/oauth2/v3/userinfo";
 /** Nome del file di profilo nella cartella privata dell'app. */
 export const PROFILE_FILE_NAME = "bonusradar-profile.json";
 
+/** Nome del file con preferiti e scarti, accanto al profilo. */
+export const USER_DATA_FILE_NAME = "bonusradar-user-data.json";
+
+/** Preferiti e bonus scartati salvati nel Drive dell'utente. */
+export interface GoogleUserData {
+  favorites: string[];
+  discarded: string[];
+}
+
+/** Chiave di `sessionStorage` con access token e dati dell'utente Google. */
+export const SESSION_STORAGE_KEY = "br_session";
+
+/** Access token della sessione Google corrente, `null` se non autenticato. */
+export function readStoredToken(): string | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: unknown };
+    return typeof parsed.token === "string" && parsed.token ? parsed.token : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Aggiorna solo il token (dopo un refresh), conservando i dati dell'utente. */
+export function updateStoredToken(token: string): void {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ ...parsed, token }));
+  } catch {
+    // sessionStorage negato: la sessione vive solo in memoria
+  }
+}
+
 /**
  * `drive.appdata` dà accesso solo ai file creati da questa app; `openid email
  * profile` servono a mostrare nome, email e immagine dell'utente.
@@ -202,9 +238,9 @@ async function driveFetch(url: string, token: string, init: RequestInit = {}): P
   return res;
 }
 
-/** Id del file di profilo in appDataFolder, se esiste già. */
-async function findProfileFileId(token: string): Promise<string | null> {
-  const q = encodeURIComponent(`name='${PROFILE_FILE_NAME}'`);
+/** Id di un file in appDataFolder, se esiste già. */
+async function findFileId(token: string, name: string): Promise<string | null> {
+  const q = encodeURIComponent(`name='${name}'`);
   const fields = encodeURIComponent("files(id,name)");
   const url = `${DRIVE_FILES}?spaces=appDataFolder&q=${q}&fields=${fields}&pageSize=10`;
   const res = await driveFetch(url, token);
@@ -212,10 +248,9 @@ async function findProfileFileId(token: string): Promise<string | null> {
   return body.files?.[0]?.id ?? null;
 }
 
-/** Scrive il profilo nel Drive dell'utente: aggiorna il file esistente o lo crea. */
-export async function saveProfile(token: string, profile: UserProfile): Promise<void> {
-  const existingId = await findProfileFileId(token);
-  const content = JSON.stringify(profile, null, 2);
+/** Crea o sostituisce un file JSON in appDataFolder. */
+async function writeAppDataFile(token: string, name: string, content: string): Promise<void> {
+  const existingId = await findFileId(token, name);
 
   if (existingId) {
     // uploadType=media sostituisce il contenuto; i metadati (nome, cartella) restano.
@@ -228,11 +263,7 @@ export async function saveProfile(token: string, profile: UserProfile): Promise<
   }
 
   const boundary = `bonusradar-${Date.now().toString(36)}`;
-  const metadata = JSON.stringify({
-    name: PROFILE_FILE_NAME,
-    parents: ["appDataFolder"],
-    mimeType: "application/json",
-  });
+  const metadata = JSON.stringify({ name, parents: ["appDataFolder"], mimeType: "application/json" });
   const body = [
     `--${boundary}`,
     "Content-Type: application/json; charset=UTF-8",
@@ -253,18 +284,47 @@ export async function saveProfile(token: string, profile: UserProfile): Promise<
   });
 }
 
-/** Legge il profilo dal Drive dell'utente; `null` al primo accesso. */
-export async function loadProfile(token: string): Promise<UserProfile | null> {
-  const id = await findProfileFileId(token);
+/** Contenuto di un file di appDataFolder; `null` se il file non esiste. */
+async function readAppDataFile(token: string, name: string): Promise<string | null> {
+  const id = await findFileId(token, name);
   if (!id) return null;
   const res = await driveFetch(`${DRIVE_FILES}/${id}?alt=media`, token);
-  const text = await res.text();
-  if (!text.trim()) return null;
+  return res.text();
+}
+
+/** Scrive il profilo nel Drive dell'utente: aggiorna il file esistente o lo crea. */
+export async function saveProfile(token: string, profile: UserProfile): Promise<void> {
+  await writeAppDataFile(token, PROFILE_FILE_NAME, JSON.stringify(profile, null, 2));
+}
+
+/** Legge il profilo dal Drive dell'utente; `null` al primo accesso. */
+export async function loadProfile(token: string): Promise<UserProfile | null> {
+  const text = await readAppDataFile(token, PROFILE_FILE_NAME);
+  if (!text || !text.trim()) return null;
   try {
     return JSON.parse(text) as UserProfile;
   } catch {
     throw new Error("Il profilo salvato su Google Drive non è leggibile.");
   }
+}
+
+/** Preferiti e scarti dal Drive; liste vuote al primo accesso. */
+export async function loadUserData(token: string): Promise<GoogleUserData> {
+  const text = await readAppDataFile(token, USER_DATA_FILE_NAME);
+  if (!text || !text.trim()) return { favorites: [], discarded: [] };
+  try {
+    const parsed = JSON.parse(text) as Partial<GoogleUserData>;
+    const list = (value: unknown): string[] =>
+      Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+    return { favorites: list(parsed.favorites), discarded: list(parsed.discarded) };
+  } catch {
+    throw new Error("I preferiti salvati su Google Drive non sono leggibili.");
+  }
+}
+
+/** Salva preferiti e scarti nel Drive dell'utente. */
+export async function saveUserData(token: string, data: GoogleUserData): Promise<void> {
+  await writeAppDataFile(token, USER_DATA_FILE_NAME, JSON.stringify(data, null, 2));
 }
 
 /** Revoca l'access token: il consenso resta, ma il token non è più valido. */

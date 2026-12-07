@@ -386,13 +386,13 @@ export default function BonusCatalog() {
                     onClick={() => openDetail(b.id)}
                     data-testid="bonus-web-result"
                   >
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-dim">
-                          {b.authority} · {CATEGORY_LABEL[b.category] ?? b.category}
-                        </p>
-                        <h3 className="mt-1 font-display text-lg font-bold leading-snug text-ink">{b.title}</h3>
-                      </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-dim">
+                        {b.authority} · {CATEGORY_LABEL[b.category] ?? b.category}
+                      </p>
+                      <h3 className="mt-1 font-display text-lg font-bold leading-snug text-ink">{b.title}</h3>
+                    </div>
+                    <div className="mt-2">
                       <MatchBadge result={match} size="lg" testId="bonus-web-result-badge" />
                     </div>
                     <p className="mt-2 text-sm text-muted">{b.summary}</p>
@@ -608,14 +608,14 @@ function BonusCard({
       onClick={onOpen}
       data-testid="bonus-card"
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-wider text-dim">
             {b.authority} · {CATEGORY_LABEL[b.category] ?? b.category}
           </p>
           <h3 className="mt-1 font-display text-lg font-bold leading-snug text-ink" data-testid="bonus-card-title">{b.title}</h3>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {/* Cuoricino: aggiunge/rimuove dai preferiti */}
           <button
             className={cn(
@@ -644,8 +644,10 @@ function BonusCard({
           >
             <X className="size-4.5" />
           </button>
-          <MatchBadge result={match} testId="bonus-eligibility-badge" />
         </div>
+      </div>
+      <div className="mt-2">
+        <MatchBadge result={match} testId="bonus-eligibility-badge" />
       </div>
       <p className="mt-2 text-sm text-muted">{b.summary}</p>
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
