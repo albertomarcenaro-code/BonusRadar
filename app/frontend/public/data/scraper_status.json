@@ -1,30 +1,26 @@
 {
-  "generated_at": "2026-12-03T11:15:27Z",
+  "generated_at": "2026-12-07T16:39:15Z",
   "run": {
     "ok": true,
     "exit_code": 0,
-    "llm_chiamate": 45,
-    "llm_budget": 50
+    "llm_chiamate": 71,
+    "llm_budget": 200
   },
   "catalog": {
-    "estratti": 63,
-    "in_catalogo": 63,
-    "quarantena": 34,
-    "notizie": 2,
-    "scaduti": 13,
-    "righe_in_bonuses": 113
+    "estratti": 111,
+    "in_catalogo": 82,
+    "quarantena": 78,
+    "notizie": 3,
+    "scaduti": 15,
+    "righe_in_bonuses": 137
   },
   "sources": {
-    "totali": 33,
-    "scansionate": 33,
+    "totali": 34,
+    "scansionate": 34,
     "mute": [],
     "senza_candidati": [
-      "Comune di Genova",
-      "INAIL",
-      "Ministero del Lavoro — Bonus occupazione",
-      "Regione Liguria",
-      "Regione Toscana",
-      "Regione Toscana — Contributi famiglie",
+      "INPS",
+      "Invitalia",
       "SIMEST (Gruppo CDP)"
     ]
   },
@@ -33,7 +29,7 @@
     "progetto": "nlrelfafbvtngifkauuf.supabase.co",
     "service_role": true,
     "scrittura_ok": true,
-    "dettaglio": "63/63 righe",
+    "dettaglio": "82/82 righe",
     "errori": []
   }
 }
