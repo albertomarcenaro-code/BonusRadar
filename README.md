@@ -27,18 +27,34 @@ app/frontend/          # unica app (Vite + React + TS)
 app/backend/           # backend Python legacy (non usato dal frontend attivo)
 scripts/scraper.py     # scraper bandi (eseguito anche da GitHub Actions)
 scripts/check_sources.py  # controllo HEAD/GET delle fonti (workflow diagnostico)
+scripts/import_incentivi.py   # open data MIMIT → incentivi_import.json (non versionato)
+scripts/import_opendata.py    # sorgenti JSON/CSV strutturate → opendata_import.json (non versionato)
+scripts/import_store.py       # copia durevole dei file di import su Supabase Storage
 deploy/worker.js       # Worker del sito: asset statici + API /api/admin/*
 supabase_schema.sql    # schema completo + policy RLS + bucket storage
 supabase_catalog_sources.sql  # tabella catalog_sources: fonti monitorate dallo scraper
 supabase_migration_sources_registry.sql # status/last_checked/min_evidence/trusted
 supabase_catalog_stats.sql    # stato dei bandi (is_active) + RPC catalog_stats(): unico script, rieseguibile
-.github/workflows/     # ci.yml, scraper.yml, check-sources.yml, incentivi-opendata.yml, supabase-keepalive.yml
+supabase_readonly_audit.sql   # ruolo Postgres read-only, schema_migrations, audit di RLS/vincoli/trigger/viste
+.github/workflows/     # ci.yml, scraper.yml, check-sources.yml, incentivi-opendata.yml, opendata-import.yml, supabase-keepalive.yml
 ```
 
 Gli script SQL si eseguono una volta sola, in quest'ordine: `supabase_schema.sql`,
 `supabase_catalog_sources.sql`, `supabase_migration_sources_registry.sql`,
 `supabase_catalog_stats.sql`. Sono tutti idempotenti e si possono rieseguire a
 mano dopo un aggiornamento: non esistono migrazioni separate per `catalog_stats()`.
+
+`supabase_readonly_audit.sql` sta in coda a quell'elenco e raccoglie in un solo
+file le garanzie di sola lettura del database: le policy RLS note, i vincoli
+`check`, i trigger (`handle_new_user`, `schema_migrations` in sola aggiunta), le
+opzioni della vista `verified_bonuses` (`security_invoker = true`), la tabella
+`schema_migrations` completata con `name`/`note`/`applied_by` e il ruolo
+`bonusradar_auditor`. Quest'ultimo è il ruolo da usare per gli audit al posto
+della password principale: può solo leggere (`default_transaction_read_only`,
+solo `select`, nessun accesso a `storage.objects`). Il file è diviso in due
+parti: la **PARTE 0** è DDL idempotente da eseguire come owner (crea solo ciò
+che manca, non cancella dati), la **PARTE 1** è l'audit vero e proprio, solo
+`select`, da lanciare con il ruolo di auditor dentro `begin read only`.
 
 ## Setup locale
 
@@ -108,12 +124,34 @@ Web, ormai sostituito da Sites: non riceve più questi deploy e non va usato.
 - **CI** — typecheck + build su push/PR.
 - **auto-download opendata incentivi.gov.it** — ogni giorno alle 06:00 UTC
   (07:00 in Italia, prima dello scraper del lunedì): scarica il JSON aperto
-  MIMIT con `scripts/import_incentivi.py` e committa
+  MIMIT con `scripts/import_incentivi.py` e produce
   `app/frontend/public/data/incentivi_import.json`, l'input del passo 1d dello
-  scraper. Se il portale non risponde non committa nulla: resta valido il file
-  dell'ultima run riuscita e lo scraper continua a usarlo. Il JSON grezzo
-  scaricato (~22 MB) resta allegato alla run come artifact
-  `opendata-incentivi-grezzo` per 14 giorni, senza entrare nel repo.
+  scraper. Entrano tutte le misure per i pubblici del catalogo (privati,
+  imprese, artigiani, professionisti), non solo quelle per i cittadini; i bandi
+  già scaduti e quelli riservati a enti/PA restano fuori.
+  **Il file non viene committato**: si rigenera a ogni run e la copia durevole
+  sta nel bucket privato Supabase `catalog-imports`; resta anche come artifact
+  `incentivi-import-json` (14 giorni). Il JSON grezzo scaricato (~22 MB) è
+  l'artifact `opendata-incentivi-grezzo`, sempre senza entrare nel repo. Se il
+  portale non risponde resta valida la copia dell'ultima run riuscita, che lo
+  scraper riprende dal bucket.
+- **auto-import open data strutturati** — ogni giorno alle 07:00 UTC:
+  `scripts/import_opendata.py` legge le sorgenti JSON/CSV già pulite (dati.gov.it,
+  Regione Lombardia; OpenCoesione è spenta perché l'host risponde 403 fuori
+  dall'Italia) e produce `opendata_import.json`, fuso dal passo 1e dello
+  scraper con l'etichetta `opendata`. Stesso trattamento del file MIMIT: niente
+  commit, copia durevole su Storage, artifact `opendata-import-json`.
+
+I due file di import sono esclusi da `.gitignore` per non aggiungere un blob al
+giorno alla storia del repo. `scripts/import_store.py` li carica nel bucket
+privato `catalog-imports` (nessuna policy: solo `service_role`) e li riscarica
+quando un checkout non li ha — è l'unico stato che sopravvive alla run. Per
+ripristinarli a mano: `python3 scripts/import_store.py download
+app/frontend/public/data/incentivi_import.json`.
+
+Il build (`npm run build`) li toglie da `dist/`: vivono in `public/data` perché
+lo scraper li cerca accanto a `bonuses.json`, ma sono input della pipeline, non
+asset del sito, e non vanno pubblicati.
 - **Scraper fonti bonus** — ogni lunedì 08:00 UTC: scarica i bandi, upsert su
   `bonuses` e committa `app/frontend/public/data/bonuses.json` se cambiato.
   Usa i secret `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e (per la scrittura)

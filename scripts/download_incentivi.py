@@ -22,10 +22,10 @@ Flusso:
    titolo/link). Se CKAN non espone URL utilizzabili, prova il mirror europeo
    (`https://data.europa.eu/api/hub/search/`), che però rimanda agli stessi URL
    ministeriali.
-4. Con `--import` normalizza subito le schede (solo "Cittadino") nel file che
-   il passo 1d di `scripts/scraper.py` legge: `incentivi_import.json` accanto al
-   catalogo. Così il download alimenta il catalogo principale invece di
-   restare un file isolato.
+4. Con `--import` normalizza subito le schede nel file che il passo 1d di
+   `scripts/scraper.py` legge: `incentivi_import.json` accanto al catalogo.
+   Entrano tutti i pubblici del catalogo (privati, imprese, artigiani,
+   professionisti), non più i soli "Cittadino".
 
 Solo libreria standard (Python 3.10+): nessuna dipendenza da installare.
 
@@ -70,7 +70,7 @@ CKAN_ROWS = 100
 EU_HUB_SEARCH = "https://data.europa.eu/api/hub/search/search"
 EU_HUB_DATASET = "https://data.europa.eu/api/hub/search/datasets/{id}"
 
-# Dataset che contiene il catalogo completo delle schede per i cittadini.
+# Dataset che contiene il catalogo completo delle misure.
 CATALOG_DATASET = "open-data-incentivi"
 
 # Parole che rendono un dataset pertinente (incentivi, agevolazioni, misure).
@@ -630,7 +630,7 @@ def write_output(
 def import_into_catalog(records: list[dict], out: Path) -> tuple[int, int]:
     """Normalizza le schede nel file letto dal passo 1d della pipeline.
 
-    Restituisce (bandi scritti, schede "Cittadino" trovate). Riusa
+    Restituisce (bandi scritti, schede selezionate dal dataset). Riusa
     `scripts/import_incentivi.py` così la normalizzazione resta una sola.
     """
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -796,12 +796,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.do_import:
         import_out = Path(args.import_out)
-        written, citizens = import_into_catalog(unique, import_out)
+        written, selected = import_into_catalog(unique, import_out)
         if written:
-            print(f"  ✓ import catalogo: {written} bandi ({citizens} schede \"Cittadino\") → {import_out}")
+            print(f"  ✓ import catalogo: {written} bandi ({selected} schede per il catalogo) → {import_out}")
         else:
             print(
-                f"  ! import catalogo: nessun bando per i cittadini nelle {len(unique)} schede scaricate "
+                f"  ! import catalogo: nessun bando importabile nelle {len(unique)} schede scaricate "
                 f"(file {import_out} invariato)"
             )
 

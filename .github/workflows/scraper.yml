@@ -76,10 +76,9 @@ jobs:
           # Supabase): l'esito si legge dal repo, senza aprire i log.
           git add app/frontend/public/data/scraper_status.json 2>/dev/null \
             || echo "scraper_status.json assente: nessun riepilogo da committare."
-          # File generato dal passo open data: al primo giro non è ancora
-          # tracciato, quindi l'add non deve far fallire il commit.
-          git add app/frontend/public/data/incentivi_import.json 2>/dev/null \
-            || echo "incentivi_import.json assente: niente da aggiungere."
+          # I file di import (incentivi_import.json, opendata_import.json) NON
+          # si committano: sono esclusi da .gitignore e la loro copia durevole
+          # sta nel bucket Supabase `catalog-imports` (scripts/import_store.py).
           if git diff --cached --quiet; then
             echo "Nessuna modifica al catalogo: nessun commit."
           else

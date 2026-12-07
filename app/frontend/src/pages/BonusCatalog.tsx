@@ -71,6 +71,9 @@ const QUICK_FILTERS: Record<"persona" | "impresa", { label: string; q: string }[
 
 const GRID = "grid gap-4 grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]";
 
+/** Schede disegnate per volta: il catalogo MIMIT completo ne ha centinaia. */
+const PAGE_SIZE = 24;
+
 export default function BonusCatalog() {
   const { data: catalog } = useScraperCatalog();
   const { data: scan } = useScanStatus();
@@ -93,6 +96,10 @@ export default function BonusCatalog() {
   // La ricerca rapida dalla landing arriva come ?q=...; ?bonus=<id> apre il drawer.
   const [q, setQ] = useState(params.get("q") ?? "");
   const openId = params.get("bonus");
+  // La griglia disegna le schede a blocchi: con il catalogo importato per
+  // intero (centinaia di bandi) montare tutte le card insieme bloccherebbe la
+  // pagina, e nessuno legge oltre le prime schermate.
+  const [visible, setVisible] = useState(PAGE_SIZE);
 
   // Senza indicazione nell'URL il catalogo segue il pubblico del profilo.
   useEffect(() => {
@@ -149,6 +156,10 @@ export default function BonusCatalog() {
     const scored = new Map(localMatches.map((r) => [r.bonus.id, r.relevance]));
     return base.filter((b) => scored.has(b.id)).sort((a, b) => (scored.get(b.id) ?? 0) - (scored.get(a.id) ?? 0));
   }, [bonuses, discSet, filter, category, audience, q, localMatches, matchMap]);
+
+  /** Cambio di ricerca o filtri: si riparte dal primo blocco. */
+  useEffect(() => setVisible(PAGE_SIZE), [filter, category, audience, q]);
+  const shown = useMemo(() => list.slice(0, visible), [list, visible]);
 
   const count = (k: "all" | MatchStatus) =>
     k === "all" ? (bonuses ?? []).length : [...matchMap.values()].filter((m) => m.status === k).length;
@@ -488,7 +499,7 @@ export default function BonusCatalog() {
 
       {isError && <p className="text-sm text-muted">Catalogo non disponibile al momento.</p>}
       <div className={GRID} data-testid="bonus-list">
-        {list.map((b, i) => (
+        {shown.map((b, i) => (
           <BonusCard
             key={b.id}
             bonus={b}
@@ -510,6 +521,22 @@ export default function BonusCatalog() {
           </div>
         )}
       </div>
+
+      {list.length > shown.length && (
+        <div className="mt-6 flex flex-col items-center gap-2">
+          <Button
+            variant="outline"
+            className="h-11"
+            onClick={() => setVisible((n) => n + PAGE_SIZE)}
+            data-testid="bonus-load-more"
+          >
+            Mostra altri {Math.min(PAGE_SIZE, list.length - shown.length)} bandi
+          </Button>
+          <span className="text-xs text-dim">
+            {shown.length} di {list.length} bandi mostrati
+          </span>
+        </div>
+      )}
 
       {catalog?.quarantine && catalog.quarantine.length > 0 && (
         <details className="mt-6 rounded-xl border border-line bg-white/[0.03] p-4" data-testid="bonus-quarantine">

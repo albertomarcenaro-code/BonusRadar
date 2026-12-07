@@ -123,6 +123,14 @@ IMPORT_JSON_NAME = "incentivi_import.json"
 # esito Supabase si leggono dal repo senza aprire i log di GitHub Actions.
 STATUS_JSON_NAME = "scraper_status.json"
 IMPORT_SOURCE = "incentivitalia"
+# Import dalle sorgenti open data strutturate (JSON/CSV, zero LLM): file
+# separato prodotto da `scripts/import_opendata.py` e fuso con la stessa
+# deduplica per URL dell'import MIMIT, ma con l'etichetta della fonte.
+OPENDATA_JSON_NAME = "opendata_import.json"
+OPENDATA_SOURCE = "opendata"
+# Import da dataset strutturati (MIMIT e sorgenti open data): le schede hanno
+# già i campi dichiarati dalla fonte, quindi il gate euristico non serve.
+STRUCTURED_IMPORT_SOURCES = (IMPORT_SOURCE, OPENDATA_SOURCE)
 # Campi che una scheda importata può aggiornare su una già in catalogo: identità
 # (`id`), data di scoperta e contatori di obsolescenza restano quelli della run.
 IMPORT_UPDATABLE = (
@@ -2361,6 +2369,20 @@ def split_catalog(
         # entrano né in catalogo né in quarantena (spazzatura di navigazione).
         if GENERIC_TITLE_RE.search((row.get("title") or "").strip()):
             continue
+        if row.get("source") in STRUCTURED_IMPORT_SOURCES:
+            # Import da open data strutturati: i campi sono quelli dichiarati
+            # dalla fonte, non c'è testo da interpretare e il gate euristico
+            # non ha evidenze da misurare. Restano fuori solo i bandi con
+            # scadenza passata. Senza questo ramo le schede importate finivano
+            # in quarantena alla run successiva: il merge le ritrovava, le
+            # fonti dirette no, quindi risultavano senza evidenze.
+            status = deadline_status(row.get("deadline", ""), today)
+            entry = {**row, "status": status, "gate_reason": "import open data strutturato"}
+            if status == "closed":
+                expired.append(entry)
+            else:
+                verified.append(entry)
+            continue
         verdict, reason = classify_bonus(row)
         # `trusted` e `min_evidence` servono solo al gate: non sono campi del
         # catalogo pubblico (e PostgREST rifiuterebbe colonne inesistenti).
@@ -3990,6 +4012,48 @@ IMPORT_REFRESH_RETRIES = 2
 IMPORT_REFRESH_MAX_RESOURCES = 4
 
 
+def restore_import_files(data_dir: Path) -> None:
+    """Riprende dal bucket i file di import assenti (fail-open).
+
+    I file di import non stanno più in git (vedi `.gitignore`): un checkout
+    pulito non li ha. Prima di rigenerarli si prova a riprendere l'ultima copia
+    buona da Supabase Storage, così un runner che non raggiunge i portali non
+    parte senza import. Se il modulo o le credenziali mancano, si prosegue.
+    """
+    script_dir = Path(__file__).resolve().parent
+    if str(script_dir) not in sys.path:
+        sys.path.insert(0, str(script_dir))
+    try:
+        import import_store  # noqa: PLC0415  (import locale, opzionale)
+    except ImportError as exc:
+        print(f"  import: copia durevole non disponibile ({exc})")
+        return
+    try:
+        import_store.restore([data_dir / IMPORT_JSON_NAME, data_dir / OPENDATA_JSON_NAME])
+    except Exception as exc:  # rete o formato: il catalogo non deve cadere
+        print(f"  import: ripristino dal bucket saltato ({exc})")
+
+
+def backup_import_files(data_dir: Path) -> None:
+    """Aggiorna la copia durevole dei file di import appena rigenerati.
+
+    Stessa fail-open del ripristino: un bucket non raggiungibile non deve far
+    fallire la run settimanale del catalogo.
+    """
+    script_dir = Path(__file__).resolve().parent
+    if str(script_dir) not in sys.path:
+        sys.path.insert(0, str(script_dir))
+    try:
+        import import_store  # noqa: PLC0415  (import locale, opzionale)
+    except ImportError as exc:
+        print(f"  import: copia durevole non disponibile ({exc})")
+        return
+    try:
+        import_store.backup([data_dir / IMPORT_JSON_NAME, data_dir / OPENDATA_JSON_NAME])
+    except Exception as exc:
+        print(f"  import: copia durevole saltata ({exc})")
+
+
 def refresh_import_file(json_path: Path) -> bool:
     """Scarica gli open data MIMIT via CKAN e rigenera il file di import.
 
@@ -4046,7 +4110,12 @@ def refresh_import_file(json_path: Path) -> bool:
     return written > 0
 
 
-def imported_row(item: dict, now: str) -> dict:
+def imported_row(
+    item: dict,
+    now: str,
+    source: str = IMPORT_SOURCE,
+    gate_label: str = "import open data MIMIT",
+) -> dict:
     """Scheda importata nella stessa forma delle 36 schede estratte dalle fonti."""
     requirements = list(item.get("requirements") or [])
     documents = list(item.get("required_documents") or [])
@@ -4077,13 +4146,18 @@ def imported_row(item: dict, now: str) -> dict:
         "miss_streak": 0,
         "last_seen_at": now,
         "status": deadline_status(deadline),
-        "gate_reason": "import open data MIMIT",
+        "gate_reason": gate_label,
         "discovered_at": now,
-        "source": IMPORT_SOURCE,
+        "source": source,
     }
 
 
-def merge_imported(rows: list[dict], imported: list[dict]) -> tuple[list[dict], int, int]:
+def merge_imported(
+    rows: list[dict],
+    imported: list[dict],
+    source: str = IMPORT_SOURCE,
+    gate_label: str = "import open data MIMIT",
+) -> tuple[list[dict], int, int]:
     """Unisce i bandi importati al catalogo della run.
 
     Deduplica per `source_url`, poi per titolo normalizzato e per `id`: così la
@@ -4125,11 +4199,11 @@ def merge_imported(rows: list[dict], imported: list[dict]) -> tuple[list[dict], 
                 value = item.get(field)
                 if value not in (None, "", [], {}):
                     existing[field] = value
-            existing["source"] = IMPORT_SOURCE
+            existing["source"] = source
             # Una scheda già in catalogo non è "nuova" e non si duplica.
             updated += 1
             continue
-        row = imported_row(item, now)
+        row = imported_row(item, now, source, gate_label)
         rows.append(row)
         by_url[key] = len(rows) - 1
         if title_key:
@@ -4422,13 +4496,18 @@ def main() -> int:
         rows = verified
         verified_count = len(verified)
 
-    # 1d) import dagli open data di Incentivi Italia (solo persone fisiche):
+    # 1d) import dagli open data di Incentivi Italia (tutti i pubblici del
+    # catalogo: privati, imprese, artigiani, professionisti):
     # entra nel catalogo prima di Supabase, così le schede compaiono anche per
     # gli utenti loggati. Priorità bassa (in fondo all'elenco) e deduplica per
     # `source_url`; le scadenze passate sono già scartate da `load_imported_bonuses`.
     # Il file lo rigenera la pipeline stessa dalle API CKAN di dati.gov.it:
     # nessun passo manuale, e se la rete blocca gli host MIMIT resta quello
     # dell'ultima run andata a buon fine (fail-open).
+    # I file di import non sono versionati: se questo checkout non li ha (prima
+    # run dopo un deploy, runner senza rete verso i portali) si riprende dal
+    # bucket l'ultima copia buona, poi si tenta comunque di rigenerarli.
+    restore_import_files(json_path.parent)
     refresh_import_file(json_path)
     imported = load_imported_bonuses(json_path.parent / IMPORT_JSON_NAME)
     if imported:
@@ -4437,6 +4516,40 @@ def main() -> int:
             f"✓ Import Incentivi Italia ({IMPORT_JSON_NAME}): {added} nuove · "
             f"{updated} aggiornate per URL"
         )
+
+    # 1e) import dalle sorgenti open data strutturate (OpenCoesione, dati.gov.it,
+    # Regione Lombardia): JSON/CSV già puliti, nessuna chiamata LLM. Stesso
+    # percorso del passo 1d — file accanto al catalogo, deduplica per
+    # `source_url` — con l'etichetta della fonte `opendata`. Fail-open: se il
+    # modulo o la rete mancano, il catalogo prosegue senza questo import.
+    script_dir = Path(__file__).resolve().parent
+    if str(script_dir) not in sys.path:
+        sys.path.insert(0, str(script_dir))
+    try:
+        import import_opendata  # noqa: PLC0415  (import locale, opzionale)
+
+        od_result = import_opendata.run(
+            out_path=str(json_path.parent / OPENDATA_JSON_NAME)
+        )
+        print(
+            f"[opendata] {od_result['count']} bandi importati da "
+            f"{od_result['sources']} fonti"
+        )
+    except Exception as exc:  # rete, formato o modulo assente: non blocca
+        print(f"[opendata] skip: {exc}")
+    opendata = load_imported_bonuses(json_path.parent / OPENDATA_JSON_NAME)
+    if opendata:
+        rows, added, updated = merge_imported(
+            rows, opendata, source=OPENDATA_SOURCE, gate_label="import open data"
+        )
+        print(
+            f"✓ Import open data ({OPENDATA_JSON_NAME}): {added} nuove · "
+            f"{updated} aggiornate per URL"
+        )
+
+    # Copia durevole dei file appena rigenerati: è l'unica traccia che resta di
+    # una run, dato che non vengono più committati.
+    backup_import_files(json_path.parent)
 
     # 2) Supabase (se configurato)
     db_rows: int | None = None

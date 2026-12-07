@@ -157,12 +157,24 @@ export async function recordQuestionnaire(p: ProfileIn): Promise<void> {
 // ============================================================
 export async function listBonuses(): Promise<Bonus[]> {
   if (!isSupabaseConfigured) return demoStore.bonuses(); // demo: catalogo scraper se presente, altrimenti statico
-  const { data, error } = await requireSupabase()
-    .from("bonuses")
-    .select("*")
-    .order("created_at", { ascending: true });
-  dbx(error);
-  const rows = (data ?? []) as BonusRow[];
+  // PostgREST tronca ogni risposta a `max-rows` (1000 su Supabase): con il
+  // catalogo MIMIT completo le righe sono di più, quindi si pagina finché una
+  // pagina non torna corta. `id` come secondo ordinamento evita che righe con
+  // lo stesso `created_at` finiscano due volte o spariscano fra le pagine.
+  const PAGE = 1000;
+  const rows: BonusRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await requireSupabase()
+      .from("bonuses")
+      .select("*")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    dbx(error);
+    const page = (data ?? []) as BonusRow[];
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
   // La tabella conserva anche i bandi non più rintracciati, marcati
   // `is_active = false`: restano come storico per il contatore pubblico ma non
   // devono comparire nel catalogo né entrare nel matching con il profilo.

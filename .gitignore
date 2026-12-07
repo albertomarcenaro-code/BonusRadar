@@ -13,3 +13,11 @@ isolate/
 
 # open data grezzi (file MIMIT da 22 MB): fuori dal repo e dal build
 data/raw/
+
+# File di import delle run (open data MIMIT e sorgenti strutturate): sono un
+# prodotto della pipeline, cambiano ogni giorno e non sono codice. Non si
+# versionano: la copia durevole sta nel bucket privato Supabase
+# `catalog-imports` (scripts/import_store.py) e il dettaglio della run negli
+# artifact di GitHub Actions. Si rigenerano a ogni run dello scraper.
+app/frontend/public/data/incentivi_import.json
+app/frontend/public/data/opendata_import.json

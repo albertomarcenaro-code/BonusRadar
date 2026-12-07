@@ -7,9 +7,11 @@ Scarica il JSON aperto della piattaforma Incentivi Italia, il file con nome
 
     https://www.incentivitalia.gov.it/open-data/incentivi/OpenData_Incentivi.json
 
-tiene le sole schede rivolte alle **persone fisiche** — cioè i record in cui
-`Tipologia_Soggetto` contiene "Cittadino" — e le converte nel formato bando di
-BonusRadar.
+converte nel formato bando di BonusRadar **tutte** le schede del catalogo, non
+solo quelle per i privati: il campo `Tipologia_Soggetto` di ogni scheda
+diventa il pubblico del catalogo (`persona`, `impresa`, `artigiano`,
+`professionista`). Le misure riservate a enti, associazioni e PA restano fuori
+(non sono destinatari di BonusRadar), come i bandi già scaduti.
 
 L'output è `app/frontend/public/data/incentivi_import.json`, il file che il
 passo 1d di `scripts/scraper.py` fonde nel catalogo principale
@@ -73,11 +75,19 @@ REQUEST_TIMEOUT = 60
 # Il catalogo non usa "persona_fisica": l'etichetta è "Cittadino".
 CITIZEN = "cittadino"
 
-# Tipologia dichiarata dalla scheda → target del catalogo. La persona fisica è
-# il motivo per cui importiamo, quindi `persona` è sempre presente.
+# Tipologia dichiarata dalla scheda → pubblico del catalogo. Le misure per
+# imprese/professionisti/artigiani sono la maggior parte del dataset: senza
+# queste voci il catalogo usava solo la fetta dei privati.
 TARGET_MAP = (
     ("cittadin", "persona"),
+    ("persona fisica", "persona"),
+    ("privato", "persona"),
+    ("famigli", "persona"),
     ("impres", "impresa"),
+    ("pmi", "impresa"),
+    ("aziend", "impresa"),
+    ("societ", "impresa"),
+    ("startup", "impresa"),
     ("professionist", "professionista"),
     ("artigian", "artigiano"),
 )
@@ -277,14 +287,35 @@ def guess_category(text: str) -> str:
 
 
 def targets_for(record: dict) -> list[str]:
-    """Target del catalogo dichiarati dalla scheda (almeno `persona`)."""
+    """Pubblici del catalogo dichiarati dalla scheda (vuoto = non è per noi).
+
+    `Tipologia_Soggetto` può elencare più soggetti ("Cittadino, Impresa"): la
+    scheda vale per tutti i pubblici riconosciuti. Se il campo manca del tutto
+    la misura si considera aperta a privati e imprese; se elenca solo soggetti
+    fuori dal catalogo (enti, associazioni, PA) la lista resta vuota e la
+    scheda non entra.
+    """
+    labels = as_list(record.get("Tipologia_Soggetto"))
     targets: list[str] = []
-    for label in as_list(record.get("Tipologia_Soggetto")):
+    for label in labels:
         lowered = label.lower()
         for needle, target in TARGET_MAP:
             if needle in lowered and target not in targets:
                 targets.append(target)
-    return targets or ["persona"]
+    if targets:
+        return targets
+    return [] if labels else ["persona", "impresa"]
+
+
+def is_expired(record: dict, today: date | None = None) -> bool:
+    """Vero se `Data_chiusura` è una data già passata.
+
+    Una data illeggibile o assente non è una scadenza: la scheda resta, come fa
+    `deadline_is_past` nello scraper (meglio un bando incerto che uno vero
+    scartato).
+    """
+    end = close_date(record)
+    return bool(end and end < (today or date.today()))
 
 
 def format_amount(record: dict) -> str:
@@ -345,16 +376,54 @@ def stable_id(record: dict) -> str:
     return "inc-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
 
 
-def bonuses_from_records(
-    records: list[dict], source_name: str = DEFAULT_SOURCE_NAME
-) -> tuple[list[dict], int]:
-    """Schede per i cittadini normalizzate, già deduplicate.
+def unmapped_tipologie(records: list[dict]) -> dict[str, int]:
+    """Etichette di `Tipologia_Soggetto` che non corrispondono a nessun target.
 
-    Restituisce (bandi, schede con "Cittadino" in `Tipologia_Soggetto`).
+    Servono a sapere *cosa* resta fuori dall'import: se compare una tipologia
+    nuova (es. "Cooperativa") si aggiunge a `TARGET_MAP` invece di perderla.
+    Le etichette di schede scartate per altri motivi (scadenza, link mancante)
+    non sono contate qui.
     """
-    citizens = [r for r in records if is_citizen(r)]
-    bonuses = [b for b in (to_bonus(r, source_name) for r in citizens) if b]
-    return dedupe_bonuses(bonuses), len(citizens)
+    counts: dict[str, int] = {}
+    for record in records:
+        labels = as_list(record.get("Tipologia_Soggetto"))
+        if labels and not targets_for(record):
+            for label in labels:
+                counts[label] = counts.get(label, 0) + 1
+    return counts
+
+
+def selectable_records(
+    records: list[dict], citizens_only: bool = False, include_expired: bool = False
+) -> list[dict]:
+    """Schede del dataset che entrano nel catalogo.
+
+    Di default tutte quelle per i pubblici di BonusRadar e non ancora scadute;
+    `citizens_only` ripristina il vecchio filtro sui soli privati e
+    `include_expired` tiene anche i bandi chiusi.
+    """
+    if citizens_only:
+        return [r for r in records if is_citizen(r)]
+    return [
+        r
+        for r in records
+        if targets_for(r) and (include_expired or not is_expired(r))
+    ]
+
+
+def bonuses_from_records(
+    records: list[dict],
+    source_name: str = DEFAULT_SOURCE_NAME,
+    citizens_only: bool = False,
+    include_expired: bool = False,
+) -> tuple[list[dict], int]:
+    """Schede normalizzate per tutti i pubblici del catalogo, già deduplicate.
+
+    Restituisce (bandi, schede selezionate dal dataset).
+    """
+    selected = selectable_records(records, citizens_only, include_expired)
+    bonuses = [b for b in (to_bonus(r, source_name) for r in selected) if b]
+    return dedupe_bonuses(bonuses), len(selected)
 
 
 def dedupe_bonuses(bonuses: list[dict]) -> list[dict]:
@@ -378,14 +447,21 @@ def dedupe_bonuses(bonuses: list[dict]) -> list[dict]:
 def write_import_file(bonuses: list[dict], out: Path) -> Path:
     """Scrive il file di import nel formato atteso dal passo 1d della pipeline."""
     out.parent.mkdir(parents=True, exist_ok=True)
+    by_target: dict[str, int] = {}
+    for bonus in bonuses:
+        for target in bonus.get("target") or ["persona"]:
+            by_target[target] = by_target.get(target, 0) + 1
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": DEFAULT_SOURCE_NAME,
         "count": len(bonuses),
+        # Copertura per pubblico: si legge dal file senza rifare i conti.
+        "by_target": by_target,
         "bonuses": bonuses,
     }
     out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\nOutput: {out} ({len(bonuses)} bandi)")
+    size_kb = out.stat().st_size / 1024
+    print(f"\nOutput: {out} ({len(bonuses)} bandi, {size_kb:.0f} KB)")
     return out
 
 
@@ -393,7 +469,8 @@ def to_bonus(record: dict, source_name: str) -> dict | None:
     """Converte una scheda open data nel formato bando del catalogo."""
     title = clean_text(record.get("Titolo"))
     url = clean_text(record.get("Link_istituzionale"))
-    if not title or not url.startswith(("http://", "https://")):
+    targets = targets_for(record)
+    if not title or not targets or not url.startswith(("http://", "https://")):
         return None
 
     description = clean_text(record.get("Descrizione"))
@@ -409,7 +486,7 @@ def to_bonus(record: dict, source_name: str) -> dict | None:
         "summary": summary,
         "description": description[:2000],
         "requirements": build_requirements(record),
-        "target": targets_for(record),
+        "target": targets,
         "source_url": url,
         "source_name": source_name,
         "opening_date": open_date(record),
@@ -444,7 +521,10 @@ def show_examples(records: list[dict], count: int) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Importa le schede per i cittadini dal JSON open data di Incentivi Italia."
+        description=(
+            "Importa dal JSON open data di Incentivi Italia tutte le schede per i "
+            "pubblici di BonusRadar (privati, imprese, artigiani, professionisti)."
+        )
     )
     parser.add_argument(
         "--file",
@@ -469,6 +549,16 @@ def main(argv: list[str] | None = None) -> int:
         "--raw-out",
         help="salva anche il JSON grezzo scaricato in questo percorso (es. artifact della run)",
     )
+    parser.add_argument(
+        "--citizens-only",
+        action="store_true",
+        help="solo le schede per i privati (comportamento precedente)",
+    )
+    parser.add_argument(
+        "--include-expired",
+        action="store_true",
+        help="tieni anche i bandi con `Data_chiusura` già passata",
+    )
     args = parser.parse_args(argv)
 
     locations = tuple(args.file or args.url or DEFAULT_URLS)
@@ -488,17 +578,42 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERRORE: {exc}", file=sys.stderr)
         return 2
 
-    bonuses, citizens_count = bonuses_from_records(records)
-    citizens = [r for r in records if is_citizen(r)]
-    skipped = citizens_count - len(bonuses)
+    bonuses, selected_count = bonuses_from_records(
+        records,
+        citizens_only=args.citizens_only,
+        include_expired=args.include_expired,
+    )
+    selected = selectable_records(
+        records, citizens_only=args.citizens_only, include_expired=args.include_expired
+    )
+    skipped = selected_count - len(bonuses)
 
     print(f"Sorgente: {used_source}")
     print(f"Schede totali scaricate: {len(records)}")
-    print(f"Schede con \"Cittadino\" in Tipologia_Soggetto: {citizens_count}")
-    print(f"Scartate per dati mancanti (titolo o link ufficiale) o duplicate: {skipped}")
+    print(
+        "Schede per i pubblici del catalogo: "
+        f"{selected_count}" + (" (solo privati)" if args.citizens_only else "")
+    )
+    print(f"Scartate per dati mancanti (titolo, link o pubblico) o duplicate: {skipped}")
     print(f"Scritte nel file di import: {len(bonuses)}")
+    by_target: dict[str, int] = {}
+    for bonus in bonuses:
+        for target in bonus.get("target") or []:
+            by_target[target] = by_target.get(target, 0) + 1
+    if by_target:
+        print("Per pubblico: " + " · ".join(f"{t} {n}" for t, n in sorted(by_target.items())))
+    unmapped = unmapped_tipologie(records)
+    if unmapped:
+        top = sorted(unmapped.items(), key=lambda item: -item[1])[:10]
+        print(
+            "Tipologie non mappate (schede scartate): "
+            + " · ".join(f"{label} {n}" for label, n in top)
+        )
+        if len(unmapped) > len(top):
+            print(f"  ... e altre {len(unmapped) - len(top)} tipologie")
 
-    show_examples(citizens, args.examples)
+
+    show_examples(selected, args.examples)
 
     if bonuses:
         write_import_file(bonuses, Path(args.out))

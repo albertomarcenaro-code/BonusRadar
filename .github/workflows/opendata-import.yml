@@ -1,0 +1,78 @@
+name: auto-import open data strutturati
+
+# Sorgenti open data strutturate (OpenCoesione, dati.gov.it, Regione Lombardia):
+# JSON/CSV già puliti, quindi nessuna chiamata LLM. Lo script converte i record
+# nel formato scheda di BonusRadar e scrive
+# `app/frontend/public/data/opendata_import.json`, che il passo 1e di
+# `scripts/scraper.py` fonde nel catalogo (`bonuses.json`).
+#
+# Il file di import **non è più versionato** (vedi `.gitignore`), come quello
+# MIMIT: si rigenera a ogni run e la copia durevole sta nel bucket privato
+# Supabase `catalog-imports`, con l'artifact della run come secondo posto da cui
+# recuperarlo. Nessun commit, nessun blob giornaliero nella storia del repo.
+#
+# Orario: 07:00 UTC, un'ora dopo gli open data MIMIT (06:00 UTC) e prima dello
+# scraper del lunedì (08:00 UTC), così ogni job trova i file dell'altro già
+# aggiornati se ne ha bisogno.
+#
+# Lo script è fail-open: un endpoint che risponde 404/403 o un formato inatteso
+# produce un avviso e la sorgente viene saltata, senza far fallire la run. Se
+# nessun bando è importabile il file non viene riscritto: resta valido quello
+# dell'ultima run riuscita.
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch: {} # avvio manuale dalla tab Actions
+
+# Nessun commit: la run produce solo artifact e l'oggetto su Storage.
+permissions:
+  contents: read
+
+concurrency:
+  # Stessa coda di scraper.yml e incentivi-opendata.yml: scrivono tutti lo
+  # stesso bucket e non devono sovrapporsi.
+  group: scraper
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Importa le sorgenti open data
+        continue-on-error: true
+        run: |
+          python3 scripts/import_opendata.py \
+            --out app/frontend/public/data/opendata_import.json \
+            --examples 3
+
+      - name: Copia durevole su Supabase Storage
+        # Sostituisce il commit giornaliero: l'ultima copia buona resta nel
+        # bucket privato `catalog-imports` e lo scraper la riprende se il
+        # checkout non ha il file. Fail-open: senza secrets si prosegue.
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 scripts/import_store.py upload \
+            app/frontend/public/data/opendata_import.json
+
+      - name: Allega il file di import alla run
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: opendata-import-json
+          path: app/frontend/public/data/opendata_import.json
+          retention-days: 14
+          if-no-files-found: warn

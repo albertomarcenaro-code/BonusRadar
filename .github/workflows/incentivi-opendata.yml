@@ -3,25 +3,25 @@ name: auto-download opendata incentivi.gov.it
 # Open data MIMIT — Incentivi Italia. Ogni giorno scarica il JSON aperto e lo
 # converte nel file che la pipeline legge davvero:
 # `app/frontend/public/data/incentivi_import.json`, l'input del passo 1d di
-# `scripts/scraper.py` (le schede per i cittadini vengono fuse nel catalogo).
+# `scripts/scraper.py` (tutte le schede per i pubblici del catalogo — privati,
+# imprese, artigiani, professionisti — vengono fuse in `bonuses.json`).
 #
-# Rispetto alla prima versione di questo workflow:
-#  - lo scaricamento passa da `scripts/import_incentivi.py`, la stessa
-#    implementazione usata dalla pipeline (User-Agent del bot, timeout,
-#    fallback https→http, pulizia dei caratteri di controllo): niente curl
-#    separato con regole proprie;
-#  - non si committa più il JSON grezzo spezzato in `data/incentivi/`: nessuno
-#    leggeva quei file e aggiungevano decine di MB al repository ogni giorno.
-#    Resta il file di import (poche centinaia di KB), che è ciò che il catalogo
-#    consuma davvero; il JSON grezzo viene allegato alla run come artifact
-#    (14 giorni), così è recuperabile senza pesare sulla storia di git;
-#  - il push fa `git pull --rebase origin main`, come lo scraper: i due job
-#    scrivono sullo stesso ramo e non devono respingersi il push.
+# Il file di import **non è più versionato** (vedi `.gitignore`): cambia ogni
+# giorno, non è codice, e un commit al giorno aggiungeva un blob di centinaia di
+# KB alla storia del repo per un dato che si rigenera in pochi secondi. Al suo
+# posto:
+#  · copia durevole nel bucket privato Supabase `catalog-imports`
+#    (`scripts/import_store.py`), che lo scraper riprende se il checkout non ce
+#    l'ha;
+#  · artifact della run (14 giorni), per controllare cosa è entrato senza
+#    aprire i log;
+#  · il JSON grezzo scaricato (~22 MB) resta anch'esso un artifact.
 #
-# Il passo di download fa retry con backoff su errori transienti (timeout, 5xx,
-# 429) e prosegue lo stato se il download fallisce dopo i retry (continue-on-error):
-# il file di import dell'ultima run riuscita resta valido e il passo 1d dello
-# scraper è fail-open, quindi il catalogo continua a usarlo.
+# Lo scaricamento passa da `scripts/import_incentivi.py`, la stessa
+# implementazione usata dalla pipeline (User-Agent del bot, timeout, retry con
+# backoff su timeout/5xx/429, pulizia dei caratteri di controllo). Il passo di
+# download è `continue-on-error`: se il portale non risponde il file dell'ultima
+# run riuscita resta valido e il passo 1d dello scraper è fail-open.
 
 on:
   schedule:
@@ -30,12 +30,13 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch: {} # avvio manuale dalla tab Actions
 
+# Nessun commit: la run produce solo artifact e l'oggetto su Storage.
 permissions:
-  contents: write # commit del file di import su main
+  contents: read
 
 concurrency:
-  # Stessa coda dello scraper: entrambi committano su main e il file di import
-  # è condiviso, quindi le due run non devono sovrapporsi.
+  # Stessa coda di scraper.yml e opendata-import.yml: scrivono tutti lo stesso
+  # bucket e non devono sovrapporsi.
   group: scraper
   cancel-in-progress: false
 
@@ -55,11 +56,10 @@ jobs:
 
       - name: Scarica e converti gli open data
         continue-on-error: true
-        # Lo script fa retry con backoff su errori transienti (timeout, 5xx, 429);
-        # il fallback http:// è stato rimosso perché l'endpoint è https-only.
         # Se il download fallisce dopo i retry la run non viene segnata come
-        # fallita: il file di import dell'ultima run riuscita resta valido e il
-        # passo 1d dello scraper è fail-open, quindi il catalogo continua a usarlo.
+        # fallita: la copia durevole dell'ultima run riuscita resta valida,
+        # viene ripresa dal passo successivo e il passo 1d dello scraper è
+        # fail-open.
         run: |
           python3 scripts/import_incentivi.py \
             --out app/frontend/public/data/incentivi_import.json \
@@ -67,9 +67,9 @@ jobs:
             --examples 3
 
       - name: Allega il JSON grezzo alla run
-        # ~22 MB per run: resta scaricabile dalla tab Actions per 14 giorni,
-        # senza essere committato. Se lo scaricamento è fallito il file non c'è
-        # e il passo avvisa soltanto (la run è già rossa per il passo sopra).
+        # ~22 MB per run: scaricabile dalla tab Actions per 14 giorni, senza
+        # essere committato. Se lo scaricamento è fallito il file non c'è e il
+        # passo avvisa soltanto.
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
@@ -78,44 +78,25 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-      - name: Le schede sono cambiate?
-        id: changed
-        # `import_incentivi.py` riscrive `generated_at` a ogni run: confrontando
-        # il solo elenco delle schede si evita un commit al giorno con lo
-        # stesso contenuto (e 685 KB di blob inutili nella storia del repo).
+      - name: Copia durevole su Supabase Storage
+        # Sostituisce il commit giornaliero: il bucket privato `catalog-imports`
+        # tiene l'ultima copia buona del file di import. Fail-open: senza
+        # secrets la run prosegue (resta l'artifact della riga sotto).
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
-          import subprocess
-          from pathlib import Path
+          python3 scripts/import_store.py upload \
+            app/frontend/public/data/incentivi_import.json
 
-          path = Path("app/frontend/public/data/incentivi_import.json")
-          if not path.exists():
-              print("cambiato=false")
-              raise SystemExit
-          nuovo = json.loads(path.read_text(encoding="utf-8")).get("bonuses") or []
-          vecchio = subprocess.run(
-              ["git", "show", f"HEAD:{path}"], capture_output=True, text=True
-          )
-          if vecchio.returncode != 0:
-              precedente = None  # file non ancora nel repo: si committa
-          else:
-              precedente = json.loads(vecchio.stdout or "{}").get("bonuses") or []
-          print("cambiato=" + ("true" if nuovo != precedente else "false"))
-          PY
-
-      - name: Commit del file di import (se cambiato)
-        if: ${{ !cancelled() && steps.changed.outputs.cambiato == 'true' }}
-        run: |
-          git config user.name "bonusradar-scraper-bot"
-          git config user.email "bonusradar-scraper-bot@users.noreply.github.com"
-          # Al primo giro il file non è ancora tracciato: l'add non deve far
-          # fallire il passo.
-          git add app/frontend/public/data/incentivi_import.json 2>/dev/null \
-            || echo "incentivi_import.json assente: niente da committare."
-          git commit -m "Aggiornamento open data incentivi.gov.it"
-          # main può essersi mosso durante la run (scraper o un deploy): senza
-          # rebase il push viene rifiutato e le schede appena scaricate vanno
-          # perse.
-          git pull --rebase origin main
-          git push
+      - name: Allega il file di import alla run
+        # Anche se lo Storage non è configurato: il file resta recuperabile
+        # dalla tab Actions per 14 giorni, senza pesare sulla storia di git.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: incentivi-import-json
+          path: app/frontend/public/data/incentivi_import.json
+          retention-days: 14
+          if-no-files-found: warn
