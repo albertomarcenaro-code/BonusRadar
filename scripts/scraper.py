@@ -90,7 +90,7 @@ BROWSER_UA = (
 )
 REQUEST_TIMEOUT = 20          # secondi
 DELAY_BETWEEN_REQUESTS = 1.0  # richiesta educata tra una fonte e l'altra
-MAX_ITEMS_PER_SOURCE = 12
+MAX_ITEMS_PER_SOURCE = 20
 
 # Archiviazione di `bonuses`: niente viene cancellato. Un bando che la run non
 # rintraccia più resta in tabella come storico (`is_active = false`), esce dal
@@ -2704,7 +2704,7 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
-LLM_MAX_CALLS = _env_int("LLM_MAX_CALLS", 50)
+LLM_MAX_CALLS = _env_int("LLM_MAX_CALLS", 200)
 
 LLM_PROMPT = """Sei un assistente che estrae dati strutturati da pagine web di bandi italiani.
 Dal testo seguente estrai SOLO queste informazioni, rispondendo in JSON:
