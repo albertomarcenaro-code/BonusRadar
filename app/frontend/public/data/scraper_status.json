@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-12-07T16:39:15Z",
+  "generated_at": "2026-12-07T21:35:47Z",
   "run": {
     "ok": true,
     "exit_code": 0,
-    "llm_chiamate": 71,
+    "llm_chiamate": 70,
     "llm_budget": 200
   },
   "catalog": {
-    "estratti": 111,
-    "in_catalogo": 82,
-    "quarantena": 78,
+    "estratti": 110,
+    "in_catalogo": 84,
+    "quarantena": 75,
     "notizie": 3,
     "scaduti": 15,
-    "righe_in_bonuses": 137
+    "righe_in_bonuses": 262
   },
   "sources": {
     "totali": 34,
@@ -29,7 +29,7 @@
     "progetto": "nlrelfafbvtngifkauuf.supabase.co",
     "service_role": true,
     "scrittura_ok": true,
-    "dettaglio": "82/82 righe",
+    "dettaglio": "207/207 righe",
     "errori": []
   }
 }
