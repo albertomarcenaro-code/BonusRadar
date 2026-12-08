@@ -338,6 +338,16 @@ grant usage on schema public to bonusradar_auditor;
 grant select on all tables in schema public to bonusradar_auditor;
 grant select on storage.buckets to bonusradar_auditor;
 
+-- Funzione usata dalla PARTE 1 (contatori del catalogo). `grant execute on all
+-- functions` non si usa: includerebbe le RPC di scrittura.
+do $$
+begin
+  if to_regprocedure('public.catalog_stats()') is not null then
+    execute 'grant execute on function public.catalog_stats() to bonusradar_auditor';
+  end if;
+end
+$$;
+
 -- Tabelle e viste create in futuro nel schema public.
 alter default privileges in schema public grant select on tables to bonusradar_auditor;
 
