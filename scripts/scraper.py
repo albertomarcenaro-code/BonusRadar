@@ -2309,6 +2309,44 @@ def _title_tokens(title: str) -> set[str]:
     return {t for t in re.findall(r"[a-zà-ù0-9]+", title.lower()) if len(t) > 3}
 
 
+# Numeri e numerali romani: la parte che distingue annualità, assi e edizioni
+# ("FESR 1/2024" / "FESR 2/2024", "Asse I" / "Asse II"). `_title_tokens`
+# scarta le parole di 3 lettere o meno, quindi senza questi token due titoli
+# diversi finirebbero con lo stesso insieme.
+_DISTINCTIVE_RE = re.compile(r"\b(?:\d+|[ivxl]{1,4})\b", re.I)
+
+
+def _distinctive_tokens(title: str) -> set[str]:
+    """Numeri e numerali romani del titolo, normalizzati."""
+    return set(_DISTINCTIVE_RE.findall(title.lower()))
+
+
+def _normalized_authority(row: dict) -> str:
+    return re.sub(r"\s+", " ", str(row.get("authority") or "").strip().lower())
+
+
+def _is_structured_import(row: dict) -> bool:
+    return row.get("source") in STRUCTURED_IMPORT_SOURCES
+
+
+def _same_imported_bando(a: dict, b: dict, tokens: set[str], other: set[str]) -> bool:
+    """Identità forte per le schede degli open data.
+
+    I titoli importati sono lunghi e condividono quasi tutto ("Dote Impresa
+    Collocamento Mirato Asse II - Provincia di Lodi" / "… Asse I - Provincia
+    di Lecco"): la similarità Jaccard resta alta anche fra bandi diversi, e
+    accorparli perderebbe misure vere. Per queste schede si accorpa solo a
+    parità di ente concedente, di parole del titolo (`tokens`/`other`, già
+    calcolati dal chiamante) e di numeri/numerali.
+    """
+    authority = _normalized_authority(a)
+    if not authority or authority != _normalized_authority(b) or tokens != other:
+        return False
+    return _distinctive_tokens(str(a.get("title") or "")) == _distinctive_tokens(
+        str(b.get("title") or "")
+    )
+
+
 def _evidence_score(bonus: dict) -> int:
     return (
         (1 if (bonus.get("deadline") or "").strip() else 0)
@@ -2323,6 +2361,11 @@ def dedupe_similar(rows: list[dict], threshold: float = 0.7) -> list[dict]:
 
     Resta la scheda con più evidenze (meglio una con scadenza e importo che due
     con metà dei dati), a parità quella già in catalogo da più tempo.
+
+    Se una delle due schede viene da un import strutturato (open data), la
+    sola similarità non basta: si accorpa solo con identità forte (vedi
+    `_same_imported_bando`), perché i titoli lunghi degli open data rendono
+    simile ciò che è distinto.
     """
     kept: list[dict] = []
     for row in rows:
@@ -2333,9 +2376,13 @@ def dedupe_similar(rows: list[dict], threshold: float = 0.7) -> list[dict]:
             if not tokens or not other:
                 continue
             similarity = len(tokens & other) / len(tokens | other)
-            if similarity >= threshold:
-                duplicate = index
-                break
+            if similarity < threshold:
+                continue
+            if _is_structured_import(row) or _is_structured_import(existing):
+                if not _same_imported_bando(row, existing, tokens, other):
+                    continue
+            duplicate = index
+            break
         if duplicate is None:
             kept.append(row)
             continue
@@ -4546,6 +4593,20 @@ def main() -> int:
             f"✓ Import open data ({OPENDATA_JSON_NAME}): {added} nuove · "
             f"{updated} aggiornate per URL"
         )
+
+    # 1f) deduplica finale dopo gli import. Il gate (1c) deduplica solo le
+    # schede delle fonti dirette, perché gira prima di 1d/1e: i doppioni
+    # introdotti dagli import (stessa misura su fonti diverse, o scheda
+    # importata che ripete una già in catalogo con URL diverso) restavano in
+    # JSON e in `bonuses` per una run intera. Rifarla qui rende stabile il
+    # conteggio: alla run successiva le schede accorpate non si riaggiungono.
+    rows_before_dedupe = len(rows)
+    rows = dedupe_similar(rows)
+    merged_after_import = rows_before_dedupe - len(rows)
+    print(
+        f"✓ Deduplica dopo gli import: {merged_after_import} doppioni accorpati "
+        f"({len(rows)} bandi in catalogo)"
+    )
 
     # Copia durevole dei file appena rigenerati: è l'unica traccia che resta di
     # una run, dato che non vengono più committati.
