@@ -4368,7 +4368,17 @@ def main() -> int:
             f"(default: {MISS_LIMIT})"
         ),
     )
+    ap.add_argument(
+        "--offline",
+        action="store_true",
+        help=(
+            "nessuna richiesta di rete: non scandisce le fonti e non rigenera i "
+            "file di import (usa quelli accanto al JSON); serve a verificare la "
+            "pipeline in locale su un seme fisso"
+        ),
+    )
     args = ap.parse_args()
+    offline = bool(args.offline)
     json_path = Path(args.json)
     status_path = Path(args.status) if args.status else json_path.with_name(STATUS_JSON_NAME)
 
@@ -4382,6 +4392,11 @@ def main() -> int:
         or os.environ.get("VITE_SUPABASE_ANON_KEY")
         or ""
     )
+    if offline:
+        # Verifica locale su un seme fisso: nessuna lettura né scrittura remota,
+        # anche se le credenziali fossero presenti nell'ambiente.
+        url = key = service_key = ""
+        print("ℹ︎ --offline: solo file locali (nessuna chiamata ai portali o a Supabase)")
     host = supabase_host(url) if url else ""
     archive = not args.no_archive
     # Errori che devono far fallire la run: un database fermo non deve passare
@@ -4458,22 +4473,25 @@ def main() -> int:
     source_targets = {
         s["name"]: list(s.get("target") or ("persona", "impresa")) for s in sources
     }
-    for source in sources:
-        found, reached = scrape_source(source)
-        if not reached:
-            failed_sources.add(source["name"])
-        elif found:
-            healthy_sources.add(source["name"])
-        for bonus in found:
-            # Attenzione: `key` qui è la chiave Supabase. Riusarla come chiave
-            # di deduplica la sovrascrive con un titolo e la scrittura sul
-            # database parte con `Authorization: Bearer <titolo>`.
-            title_key = normalize_title(bonus["title"])
-            if title_key in seen:
-                continue
-            seen.add(title_key)
-            rows.append(bonus)
-        time.sleep(DELAY_BETWEEN_REQUESTS)
+    if offline:
+        print("ℹ︎ --offline: fonti non scandite, riparto dal catalogo del file JSON")
+    else:
+        for source in sources:
+            found, reached = scrape_source(source)
+            if not reached:
+                failed_sources.add(source["name"])
+            elif found:
+                healthy_sources.add(source["name"])
+            for bonus in found:
+                # Attenzione: `key` qui è la chiave Supabase. Riusarla come chiave
+                # di deduplica la sovrascrive con un titolo e la scrittura sul
+                # database parte con `Authorization: Bearer <titolo>`.
+                title_key = normalize_title(bonus["title"])
+                if title_key in seen:
+                    continue
+                seen.add(title_key)
+                rows.append(bonus)
+            time.sleep(DELAY_BETWEEN_REQUESTS)
     extracted_count = len(rows)
     print(f"\nTotale bonus estratti: {extracted_count}")
     idle_sources = sorted(
@@ -4484,7 +4502,7 @@ def main() -> int:
 
     # 1b) unione con il catalogo esistente, prima di Supabase: così anche
     # l'archiviazione e i contatori vedono le schede conservate come attive.
-    if rows:
+    if rows or offline:
         if args.replace:
             print("ℹ︎ --replace: il catalogo sarà sostituito dalla sola run")
         else:
@@ -4553,9 +4571,13 @@ def main() -> int:
     # dell'ultima run andata a buon fine (fail-open).
     # I file di import non sono versionati: se questo checkout non li ha (prima
     # run dopo un deploy, runner senza rete verso i portali) si riprende dal
-    # bucket l'ultima copia buona, poi si tenta comunque di rigenerarli.
-    restore_import_files(json_path.parent)
-    refresh_import_file(json_path)
+    # bucket l'ultima copia buona, poi si tenta comunque di rigenerarli. Con
+    # --offline nessuno dei due passi gira: valgono i file accanto al catalogo.
+    if offline:
+        print("· import: --offline, uso i file accanto al catalogo (niente bucket, niente refresh)")
+    else:
+        restore_import_files(json_path.parent)
+        refresh_import_file(json_path)
     imported = load_imported_bonuses(json_path.parent / IMPORT_JSON_NAME)
     if imported:
         rows, added, updated = merge_imported(rows, imported)
@@ -4569,21 +4591,24 @@ def main() -> int:
     # percorso del passo 1d — file accanto al catalogo, deduplica per
     # `source_url` — con l'etichetta della fonte `opendata`. Fail-open: se il
     # modulo o la rete mancano, il catalogo prosegue senza questo import.
-    script_dir = Path(__file__).resolve().parent
-    if str(script_dir) not in sys.path:
-        sys.path.insert(0, str(script_dir))
-    try:
-        import import_opendata  # noqa: PLC0415  (import locale, opzionale)
+    if offline:
+        print("· opendata: --offline, uso il file esistente")
+    else:
+        script_dir = Path(__file__).resolve().parent
+        if str(script_dir) not in sys.path:
+            sys.path.insert(0, str(script_dir))
+        try:
+            import import_opendata  # noqa: PLC0415  (import locale, opzionale)
 
-        od_result = import_opendata.run(
-            out_path=str(json_path.parent / OPENDATA_JSON_NAME)
-        )
-        print(
-            f"[opendata] {od_result['count']} bandi importati da "
-            f"{od_result['sources']} fonti"
-        )
-    except Exception as exc:  # rete, formato o modulo assente: non blocca
-        print(f"[opendata] skip: {exc}")
+            od_result = import_opendata.run(
+                out_path=str(json_path.parent / OPENDATA_JSON_NAME)
+            )
+            print(
+                f"[opendata] {od_result['count']} bandi importati da "
+                f"{od_result['sources']} fonti"
+            )
+        except Exception as exc:  # rete, formato o modulo assente: non blocca
+            print(f"[opendata] skip: {exc}")
     opendata = load_imported_bonuses(json_path.parent / OPENDATA_JSON_NAME)
     if opendata:
         rows, added, updated = merge_imported(
@@ -4610,7 +4635,8 @@ def main() -> int:
 
     # Copia durevole dei file appena rigenerati: è l'unica traccia che resta di
     # una run, dato che non vengono più committati.
-    backup_import_files(json_path.parent)
+    if not offline:
+        backup_import_files(json_path.parent)
 
     # 2) Supabase (se configurato)
     db_rows: int | None = None

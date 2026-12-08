@@ -176,6 +176,51 @@ asset del sito, e non vanno pubblicati.
   `VITE_SUPABASE_ANON_KEY`: se i secret non coincidono con il progetto reale il
   ping fallisce (404 PGRST125) e il progetto rischia la pausa dopo 7 giorni.
 
+## Verifica locale della pipeline
+
+Il controllo dei passi gate → import → deduplica si rifà in locale su un seme
+fisso, senza rete e senza toccare Supabase:
+
+```bash
+python3 scripts/verify_pipeline.py          # ~2 s, scrive in data/verify/
+```
+
+Il seme sono tre file, non i portali: `app/frontend/public/data/bonuses.json`
+(il catalogo pubblico versionato) più `incentivi_import.json` e
+`opendata_import.json` nella stessa cartella. I due file di import non stanno in
+git: se mancano, si prendono dal bucket con
+`python3 scripts/import_store.py download <percorso>`. Servono entrambi —
+`incentivi_import.json` per il passo 1d, `opendata_import.json` per 1e — e il
+download richiede le credenziali del progetto (`SUPABASE_URL` o
+`VITE_SUPABASE_URL`, più `SUPABASE_SERVICE_ROLE_KEY`): il bucket privato
+`catalog-imports` si legge solo con la service role, senza credenziali lo
+script risponde «Ripristinati 0/1 file» senza scaricare nulla. Lo script non li
+rigenera: se `incentivi_import.json` manca si ferma, perché un file rigenerato
+dallo snapshot non è quello delle run e i conteggi attesi non tornano.
+
+Lo scraper gira con `--offline`: non scandisce le fonti, non rigenera i file di
+import, non legge né scrive su Supabase e non tocca il bucket. Restano quindi
+deterministici i conteggi di:
+
+| Passo | Baseline dell'8 dicembre 2026 |
+| --- | --- |
+| gate (1c) | 73 bandi (41 aperti, 32 senza scadenza), 82 in quarantena, 0 notizie, 0 scaduti |
+| import MIMIT (1d) | 545 nuove · 26 aggiornate per URL |
+| import open data (1e) | 122 nuove · 1 aggiornata per URL |
+| deduplica (1f) | 0 accorpati · 740 bandi in catalogo |
+
+I numeri valgono per quei tre file esatti: lo script ne calcola l'impronta
+(primi 16 caratteri dello sha256 dei contenuti) e confronta con la baseline
+registrata in `EXPECTED` dentro `scripts/verify_pipeline.py`. Se il seme o i
+file di import cambiano, non finge che tornino: stampa i valori misurati,
+segnala che manca una baseline per quell'impronta (uscita 2) e suggerisce la
+riga da aggiungere in `EXPECTED`. Con input invariati la verifica esce 0; con un
+conteggio diverso esce 1.
+
+Nota sul seme: il catalogo pubblico porta con sé qualche `miss_streak` già a 3,
+quindi in modalità offline 5 schede vengono archiviate subito (155 conservate ·
+5 archiviate). È deterministico e dipende solo dal file, non dalla rete.
+
 ## Fonti: gestione centralizzata e pagina admin
 
 Le fonti monitorate vivono in **`public.catalog_sources`** (non in `public.sources`,

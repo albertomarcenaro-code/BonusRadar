@@ -21,3 +21,6 @@ data/raw/
 # artifact di GitHub Actions. Si rigenerano a ogni run dello scraper.
 app/frontend/public/data/incentivi_import.json
 app/frontend/public/data/opendata_import.json
+
+# Cartella della verifica locale della pipeline (seme copiato dai file di import)
+data/verify/
