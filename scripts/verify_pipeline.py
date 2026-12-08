@@ -52,6 +52,12 @@ EXPECTED: dict[str, dict[str, tuple[int, ...]]] = {
         "import_1e": (122, 1),
         "deduplica_1f": (0, 740),
     },
+    "fda9f7f3b9645690": {
+        "gate": (190, 159, 31, 59, 0, 0),
+        "import_1d": (544, 27),
+        "import_1e": (0, 123),
+        "deduplica_1f": (0, 734),
+    },
 }
 
 PATTERNS = {
