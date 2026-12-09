@@ -735,7 +735,15 @@ export default function AdminSources() {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setActiveTab(t)}
+                  onClick={() => {
+                    setActiveTab(t);
+                    // La tab Aggiungi serve solo a creare una fonte: il modulo si
+                    // apre subito, senza un secondo click sul pulsante.
+                    if (t === "Aggiungi") {
+                      setCreating(true);
+                      setNewDraft(EMPTY_DRAFT);
+                    }
+                  }}
                   className={cn(
                     "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                     activeTab === t ? "bg-white/10 text-ink" : "text-muted hover:bg-white/5 hover:text-ink",
