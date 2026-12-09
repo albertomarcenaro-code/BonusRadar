@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AdminDashboard } from "@/components/admin/AdminDashboard";
 
 /**
  * /admin/sources — registro centrale delle fonti (`catalog_sources`).
@@ -266,6 +267,7 @@ export default function AdminSources() {
   const [busy, setBusy] = useState(false);
   const [loadingRows, setLoadingRows] = useState(false);
   const [filter, setFilter] = useState<SourceStatus | null>(null);
+  const [activeTab, setActiveTab] = useState<"Dashboard" | "Fonti" | "Import CSV" | "Aggiungi">("Dashboard");
 
   const [creating, setCreating] = useState(false);
   const [newDraft, setNewDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -728,6 +730,26 @@ export default function AdminSources() {
 
         {auth === "in" && (
           <>
+            <div className="mb-6 flex flex-wrap gap-2 border-b border-line pb-3">
+              {(["Dashboard", "Fonti", "Import CSV", "Aggiungi"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setActiveTab(t)}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                    activeTab === t ? "bg-white/10 text-ink" : "text-muted hover:bg-white/5 hover:text-ink",
+                  )}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === "Dashboard" && <AdminDashboard />}
+
+            {activeTab === "Fonti" && (
+              <>
             <div className="mb-6 flex flex-wrap items-center gap-2 text-xs">
               {(["ok", "slow", "down", "unknown"] as SourceStatus[]).map((status) => {
                 const active = filter === status;
@@ -774,6 +796,11 @@ export default function AdminSources() {
               )}
             </div>
 
+              </>
+            )}
+
+            {activeTab === "Import CSV" && (
+              <>
             <div className="mb-6 rounded-xl border border-line bg-white/[0.03] p-5">
               <h2 className="font-display text-lg font-semibold text-ink">Upload massivo di fonti</h2>
               <p className="mt-1 max-w-2xl text-sm text-muted">
@@ -966,6 +993,11 @@ export default function AdminSources() {
               </p>
             </div>
 
+              </>
+            )}
+
+            {activeTab === "Aggiungi" && (
+              <>
             <div className="mb-6">
               {!creating ? (
                 <Button onClick={() => { setCreating(true); setNewDraft(EMPTY_DRAFT); }}>
@@ -1002,6 +1034,11 @@ export default function AdminSources() {
               )}
             </div>
 
+              </>
+            )}
+
+            {activeTab === "Fonti" && (
+              <>
             {selected.size > 0 && (
               <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm">
                 <span className="mr-1 text-muted">
@@ -1202,6 +1239,8 @@ export default function AdminSources() {
                   </Button>
                 </div>
               </div>
+            )}
+              </>
             )}
           </>
         )}
