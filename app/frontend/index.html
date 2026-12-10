@@ -25,9 +25,13 @@
       href="/fonts/inter-latin.woff2"
       crossorigin
     />
-    <!-- Splash: sfondo blu a tutto schermo e marchio centrato. Va in cache con
-         l'app-shell, così compare subito anche alla riapertura offline. -->
-    <link rel="preload" as="image" href="/logo/splash-lockup.webp" />
+    <!-- Splash: identico allo splash nativo di Android. Android disegna
+         l'icona di /icon-splash.png in un riquadro di 288 dp (visibile solo il
+         cerchio centrale da 192 dp): qui lo stesso PNG è grande 288 px, quindi
+         glifo, misura e blu coincidono. La scritta compare sotto con una
+         dissolvenza, senza spostare il glifo. -->
+    <link rel="preload" as="image" href="/icon-splash.png" />
+    <link rel="preload" as="image" href="/logo/splash-wordmark.webp" />
     <style>
       #splash {
         position: fixed;
@@ -36,16 +40,30 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        /* Blu piatto identico a background_color del manifest e a icon-splash.png:
-           lo splash nativo di Android e questo si fondono senza stacchi. */
+        /* Blu piatto identico a background_color del manifest e a icon-splash.png. */
         background: #1a50d0;
         transition: opacity 0.35s ease;
       }
-      #splash img {
+      /* Stessa misura del riquadro dell'icona nativa: 288 dp = 288 px CSS. */
+      #splash img.glyph {
         display: block;
-        width: min(62vmin, 320px);
+        width: 288px;
+        height: 288px;
+      }
+      #splash img.wordmark {
+        position: absolute;
+        top: calc(50% + 91px);
+        left: 50%;
+        width: 172px;
         height: auto;
-        /* Lo stesso PNG/WebP conserva le proporzioni del marchio: mai stirato. */
+        transform: translateX(-50%);
+        opacity: 0;
+        animation: splash-wordmark 250ms ease 100ms forwards;
+      }
+      @keyframes splash-wordmark {
+        to {
+          opacity: 1;
+        }
       }
       #splash.is-hidden {
         opacity: 0;
@@ -55,12 +73,23 @@
         #splash {
           transition: none;
         }
+        #splash img.wordmark {
+          animation: none;
+          opacity: 1;
+        }
       }
     </style>
   </head>
   <body>
     <div id="splash" aria-hidden="true">
-      <img src="/logo/splash-lockup.webp" alt="" width="706" height="811" />
+      <img class="glyph" src="/icon-splash.png" alt="" width="512" height="512" />
+      <img
+        class="wordmark"
+        src="/logo/splash-wordmark.webp"
+        alt=""
+        width="706"
+        height="144"
+      />
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

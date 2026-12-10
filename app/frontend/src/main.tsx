@@ -29,14 +29,17 @@ createRoot(root).render(
   </StrictMode>,
 );
 
-// Splash di index.html: resta finché il primo frame dell'app non è dipinto,
-// poi sfuma e si toglie dal DOM (nessun blocco se il preferisce reduced motion).
+// Splash di index.html: dopo il primo frame dell'app resta un momento, così la
+// scritta sotto al glifo ha il tempo di comparire, poi sfuma e si toglie dal DOM.
+const SPLASH_HOLD_MS = 600;
 const splash = document.getElementById("splash");
 if (splash) {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      splash.classList.add("is-hidden");
-      window.setTimeout(() => splash.remove(), 400);
+      window.setTimeout(() => {
+        splash.classList.add("is-hidden");
+        window.setTimeout(() => splash.remove(), 400);
+      }, SPLASH_HOLD_MS);
     });
   });
 }
