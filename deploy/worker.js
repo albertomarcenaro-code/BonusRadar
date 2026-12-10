@@ -824,27 +824,6 @@ async function adminStats(env) {
 }
 
 /**
- * Conteggi di `criteri_status` sui bandi: quanti sono strutturati,
- * parziali o assenti. Serve alla dashboard admin (schema 4).
- */
-async function adminCriteriStats(env) {
-  const data = await supabase(
-    env,
-    "?select=criteri_status&criteri_status=not.is.null",
-    {},
-    TABLE_BONUSES,
-  );
-  const stats = { strutturato: 0, parziale: 0, assente: 0, totale: Array.isArray(data) ? data.length : 0 };
-  for (const row of data || []) {
-    const value = row?.criteri_status;
-    if (value && Object.prototype.hasOwnProperty.call(stats, value)) {
-      stats[value] += 1;
-    }
-  }
-  return jsonResponse(stats);
-}
-
-/**
  * Una richiesta HEAD o GET (pochi byte) verso la fonte: non solleva mai.
  * Stessa strategia di `scripts/check_sources.py`, così il pulsante «Verifica
  * ora» e il workflow giornaliero classificano una fonte allo stesso modo.
@@ -1176,12 +1155,6 @@ async function handleAdmin(request, env, url) {
         return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
       }
       return await adminStats(env);
-    }
-    if (path === "/api/admin/criteri-stats" && method === "GET") {
-      if (!(await isAuthenticated(request, env))) {
-        return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
-      }
-      return await adminCriteriStats(env);
     }
     if (path === "/api/admin/check-sources" && method === "POST") {
       if (!(await isAuthenticated(request, env))) {

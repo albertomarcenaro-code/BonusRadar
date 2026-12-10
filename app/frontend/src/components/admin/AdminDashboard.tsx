@@ -19,6 +19,14 @@ type ScraperStatus = {
 
 type SourceRow = { name: string; status: "ok" | "slow" | "down" | "unknown" };
 
+type BonusRow = {
+  requirements?: unknown[];
+  deadline?: string | null;
+  amount?: string | null;
+  source_name?: string | null;
+  criteri_status?: "strutturato" | "parziale" | "assente";
+};
+
 type CriteriStats = { strutturato: number; parziale: number; assente: number; totale: number };
 
 const CIRC = 289;
@@ -59,11 +67,10 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-function PipelineSchema({ status }: { status: ScraperStatus }) {
+function PipelineSchema({ status, pubblicati }: { status: ScraperStatus; pubblicati: number }) {
   const totali = status.sources.totali;
   const conCandidati = totali - (status.sources.senza_candidati?.length ?? 0);
   const estrattiDb = status.catalog.righe_in_bonuses;
-  const pubblicati = status.catalog.estratti;
   const max = Math.max(totali, conCandidati, estrattiDb, pubblicati, 1);
   const nodes = [
     { label: "Fonti registrate", value: totali, color: "#3b82f6" },
@@ -115,15 +122,17 @@ function CatalogDonut({
   openDataCount: number;
   quality: { requirements: number; deadline: number; amount: number } | null;
 }) {
-  const total = status.catalog.righe_in_bonuses || 0;
   const aperti = Math.max(0, status.catalog.estratti - status.catalog.notizie);
   const segments = [
     { label: "Aperti", value: aperti, color: "#22c55e" },
-    { label: "Open data MIMIT", value: openDataCount, color: "#8b5cf6" },
+    { label: "Open data incentivi", value: openDataCount, color: "#8b5cf6" },
     { label: "Quarantena", value: status.catalog.quarantena, color: "#f59e0b" },
     { label: "Scaduti", value: status.catalog.scaduti, color: "#ef4444" },
     { label: "Notizie", value: status.catalog.notizie, color: "#3b82f6" },
   ];
+  // Il totale è la somma degli spicchi: `righe_in_bonuses` conta anche righe
+  // fuori da queste categorie e lascerebbe un vuoto nell'anello.
+  const total = segments.reduce((sum, seg) => sum + seg.value, 0);
   let offset = 0;
   const circles = segments.map((seg) => {
     const frac = total > 0 ? seg.value / total : 0;
@@ -202,10 +211,10 @@ function CatalogDonut({
 
 function SourcesDistribution({
   sources,
-  mute,
+  senzaCandidati,
 }: {
   sources: SourceRow[];
-  mute: string[];
+  senzaCandidati: string[];
 }) {
   const cats: Record<string, number> = { ministeriale: 0, regionale: 0, ente: 0, opendata: 0 };
   for (const s of sources) cats[categorizeSource(s.name)]++;
@@ -243,11 +252,11 @@ function SourcesDistribution({
           <span>unknown {statusCounts.unknown}</span>
         </div>
       </div>
-      {mute?.length > 0 && (
+      {senzaCandidati?.length > 0 && (
         <div className="mt-4">
-          <div className="mb-2 text-xs text-dim">Fonti mute</div>
+          <div className="mb-2 text-xs text-dim">Fonti senza candidati</div>
           <div className="flex flex-wrap gap-1">
-            {mute.map((m) => (
+            {senzaCandidati.map((m) => (
               <span key={m} className="rounded-full border border-red-400/30 bg-red-400/10 px-2 py-0.5 text-[11px] text-red-400">
                 {m}
               </span>
@@ -267,7 +276,17 @@ function CriteriSchema({ stats, error }: { stats: CriteriStats | null; error: st
           {error ? error : "Dati non disponibili."}
         </div>
         <div className="mt-2 text-xs text-dim">
-          Implementa endpoint <code>/api/admin/criteri-stats</code>.
+          La lettura di <code>bonuses.json</code> non è riuscita.
+        </div>
+      </Card>
+    );
+  }
+  if (stats.totale === 0) {
+    return (
+      <Card title="Criteri & match">
+        <div className="text-sm text-muted">Nessun bando con criteri_status in bonuses.json.</div>
+        <div className="mt-2 text-xs text-dim">
+          I conteggi arrivano dalle run dello scraper che scrivono <code>criteri_status</code>.
         </div>
       </Card>
     );
@@ -295,7 +314,7 @@ function CriteriSchema({ stats, error }: { stats: CriteriStats | null; error: st
           </div>
         ))}
       </div>
-      <div className="mt-3 text-xs text-dim">Totale con criteri_status: {stats.totale}</div>
+      <div className="mt-3 text-xs text-dim">Totale bandi con criteri_status: {stats.totale}</div>
     </Card>
   );
 }
@@ -307,6 +326,7 @@ export function AdminDashboard() {
   const [sourcesError, setSourcesError] = useState<string | null>(null);
   const [criteri, setCriteri] = useState<CriteriStats | null>(null);
   const [criteriError, setCriteriError] = useState<string | null>(null);
+  const [publishedCount, setPublishedCount] = useState(0);
   const [openDataCount, setOpenDataCount] = useState(0);
   const [quality, setQuality] = useState<{ requirements: number; deadline: number; amount: number } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -317,10 +337,9 @@ export function AdminDashboard() {
     setStatusError(null);
     setSourcesError(null);
     setCriteriError(null);
-    const [statusRes, sourcesRes, criteriRes, bonusesRes] = await Promise.allSettled([
+    const [statusRes, sourcesRes, bonusesRes] = await Promise.allSettled([
       fetch("/data/scraper_status.json"),
       fetch("/api/admin/sources", { credentials: "include" }),
-      fetch("/api/admin/criteri-stats", { credentials: "include" }),
       fetch("/data/bonuses.json"),
     ]);
 
@@ -347,30 +366,34 @@ export function AdminDashboard() {
       setSourcesError("Errore lettura fonti");
     }
 
-    if (criteriRes.status === "fulfilled" && criteriRes.value.ok) {
-      try {
-        const data = await criteriRes.value.json();
-        setCriteri(data);
-      } catch {
-        setCriteriError("Endpoint non disponibile");
-      }
-    } else {
-      setCriteriError("Endpoint non disponibile");
-    }
-
     if (bonusesRes.status === "fulfilled" && bonusesRes.value.ok) {
       try {
         const data = await bonusesRes.value.json();
-        const arr = Array.isArray(data.bonuses) ? data.bonuses : [];
+        const arr: BonusRow[] = Array.isArray(data.bonuses) ? data.bonuses : [];
+        setPublishedCount(Number.isFinite(Number(data.count)) ? Number(data.count) : arr.length);
+        // `criteri_status` vive nel catalogo pubblicato: la tabella `bonuses`
+        // non ha la colonna, quindi i conteggi si fanno qui.
+        const criteriCounts: CriteriStats = { strutturato: 0, parziale: 0, assente: 0, totale: arr.length };
+        for (const b of arr) {
+          const value = b.criteri_status;
+          if (value === "strutturato" || value === "parziale" || value === "assente") criteriCounts[value] += 1;
+        }
+        setCriteri(criteriCounts);
+        setCriteriError(null);
         const total = arr.length || 1;
-        const req = arr.filter((b: any) => Array.isArray(b.requirements) && b.requirements.length > 0).length;
-        const dl = arr.filter((b: any) => b.deadline && String(b.deadline).trim()).length;
-        const am = arr.filter((b: any) => b.amount && String(b.amount).trim()).length;
+        const req = arr.filter((b) => Array.isArray(b.requirements) && b.requirements.length > 0).length;
+        const dl = arr.filter((b) => b.deadline && String(b.deadline).trim()).length;
+        const am = arr.filter((b) => b.amount && String(b.amount).trim()).length;
         setQuality({ requirements: (req / total) * 100, deadline: (dl / total) * 100, amount: (am / total) * 100 });
-        setOpenDataCount(arr.filter((b: any) => String(b.source_name || "").toLowerCase().includes("incentivi")).length);
+        setOpenDataCount(arr.filter((b) => String(b.source_name || "").toLowerCase().includes("incentivi")).length);
       } catch {
         setQuality(null);
+        setCriteri(null);
+        setCriteriError("Lettura di bonuses.json non riuscita.");
       }
+    } else {
+      setCriteri(null);
+      setCriteriError("Lettura di bonuses.json non riuscita.");
     }
 
     setLoading(false);
@@ -413,14 +436,14 @@ export function AdminDashboard() {
         </button>
       </div>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        <PipelineSchema status={status} />
+        <PipelineSchema status={status} pubblicati={publishedCount} />
         <CatalogDonut status={status} openDataCount={openDataCount} quality={quality} />
         {sourcesError ? (
           <Card title="Distribuzione fonti">
             <div className="text-sm text-red-400">{sourcesError}</div>
           </Card>
         ) : (
-          <SourcesDistribution sources={sources} mute={status.sources.senza_candidati ?? []} />
+          <SourcesDistribution sources={sources} senzaCandidati={status.sources.senza_candidati ?? []} />
         )}
         <CriteriSchema stats={criteri} error={criteriError} />
       </div>
