@@ -5,6 +5,8 @@ import {
   ArrowLeft,
   Ban,
   Check,
+  LayoutDashboard,
+  ListTree,
   Loader2,
   LogOut,
   Pencil,
@@ -21,6 +23,15 @@ import { Label } from "@/components/ui/label";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
+
+/** Sezioni dell'area admin: in cima su desktop, nella barra in basso su mobile. */
+const ADMIN_TABS = [
+  { id: "Dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "Fonti", label: "Fonti", icon: ListTree },
+  { id: "Importa", label: "Importa", icon: Upload },
+  { id: "Aggiungi", label: "Aggiungi", icon: Plus },
+] as const;
+type AdminTab = (typeof ADMIN_TABS)[number]["id"];
 
 /**
  * /admin/sources — registro centrale delle fonti (`catalog_sources`).
@@ -267,7 +278,7 @@ export default function AdminSources() {
   const [busy, setBusy] = useState(false);
   const [loadingRows, setLoadingRows] = useState(false);
   const [filter, setFilter] = useState<SourceStatus | null>(null);
-  const [activeTab, setActiveTab] = useState<"Dashboard" | "Fonti" | "Import CSV" | "Aggiungi">("Dashboard");
+  const [activeTab, setActiveTab] = useState<AdminTab>("Dashboard");
 
   const [creating, setCreating] = useState(false);
   const [newDraft, setNewDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -650,8 +661,18 @@ export default function AdminSources() {
     }
   };
 
+  // La tab Aggiungi serve solo a creare una fonte: il modulo si apre subito,
+  // senza un secondo click sul pulsante.
+  const selectTab = (tab: AdminTab) => {
+    setActiveTab(tab);
+    if (tab === "Aggiungi") {
+      setCreating(true);
+      setNewDraft(EMPTY_DRAFT);
+    }
+  };
+
   return (
-    <div className="min-h-svh bg-canvas px-4 py-8 sm:px-8 sm:py-12">
+    <div className="min-h-svh bg-canvas px-4 pt-8 pb-28 sm:px-8 sm:pt-12 lg:pb-12">
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -730,26 +751,19 @@ export default function AdminSources() {
 
         {auth === "in" && (
           <>
-            <div className="mb-6 flex flex-wrap gap-2 border-b border-line pb-3">
-              {(["Dashboard", "Fonti", "Import CSV", "Aggiungi"] as const).map((t) => (
+            <div className="mb-6 hidden flex-wrap gap-2 border-b border-line pb-3 lg:flex">
+              {ADMIN_TABS.map((t) => (
                 <button
-                  key={t}
+                  key={t.id}
                   type="button"
-                  onClick={() => {
-                    setActiveTab(t);
-                    // La tab Aggiungi serve solo a creare una fonte: il modulo si
-                    // apre subito, senza un secondo click sul pulsante.
-                    if (t === "Aggiungi") {
-                      setCreating(true);
-                      setNewDraft(EMPTY_DRAFT);
-                    }
-                  }}
+                  onClick={() => selectTab(t.id)}
+                  aria-pressed={activeTab === t.id}
                   className={cn(
                     "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                    activeTab === t ? "bg-white/10 text-ink" : "text-muted hover:bg-white/5 hover:text-ink",
+                    activeTab === t.id ? "bg-white/10 text-ink" : "text-muted hover:bg-white/5 hover:text-ink",
                   )}
                 >
-                  {t}
+                  {t.label}
                 </button>
               ))}
             </div>
@@ -807,7 +821,7 @@ export default function AdminSources() {
               </>
             )}
 
-            {activeTab === "Import CSV" && (
+            {activeTab === "Importa" && (
               <>
             <div className="mb-6 rounded-xl border border-line bg-white/[0.03] p-5">
               <h2 className="font-display text-lg font-semibold text-ink">Upload massivo di fonti</h2>
@@ -1250,6 +1264,31 @@ export default function AdminSources() {
             )}
               </>
             )}
+
+            {/* Navigazione in basso su mobile, come nella shell dell'app. */}
+            <nav
+              aria-label="Sezioni amministrazione"
+              className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-white/10 bg-[#04060d]/90 backdrop-blur-xl lg:hidden"
+            >
+              {ADMIN_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => selectTab(t.id)}
+                  aria-pressed={activeTab === t.id}
+                  data-testid={`admin-nav-${t.id}`}
+                  className={cn(
+                    "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-150",
+                    activeTab === t.id
+                      ? "text-accent [filter:drop-shadow(0_0_6px_rgba(34,211,238,0.7))]"
+                      : "text-dim",
+                  )}
+                >
+                  <t.icon className="size-5" />
+                  {t.label}
+                </button>
+              ))}
+            </nav>
           </>
         )}
       </div>
