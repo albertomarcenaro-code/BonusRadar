@@ -15,7 +15,9 @@ const queryClient = new QueryClient({
   },
 });
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root")!;
+
+createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
@@ -26,3 +28,15 @@ createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// Splash di index.html: resta finché il primo frame dell'app non è dipinto,
+// poi sfuma e si toglie dal DOM (nessun blocco se il preferisce reduced motion).
+const splash = document.getElementById("splash");
+if (splash) {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      splash.classList.add("is-hidden");
+      window.setTimeout(() => splash.remove(), 400);
+    });
+  });
+}

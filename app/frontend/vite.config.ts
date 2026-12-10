@@ -21,9 +21,9 @@ export default defineConfig({
         // Coerente con <meta name="theme-color"> di index.html: la UI è
         // scura, quindi l'app installata non deve avere un chrome blu.
         theme_color: "#04060d",
-        // Splash dell'app installata: stesso canvas della UI, così non c'è
-        // un lampo chiaro prima del primo paint.
-        background_color: "#04060d",
+        // Splash dell'app installata: blu del marchio, lo stesso dello splash
+        // HTML (`#splash` in index.html), così la transizione non ha salti.
+        background_color: "#1a50d0",
         display: "standalone",
         start_url: "/",
         icons: [
