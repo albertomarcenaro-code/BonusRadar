@@ -28,7 +28,10 @@ export default defineConfig({
         start_url: "/",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+          // Icona dedicata allo splash nativo Android: marchio completo su fondo
+          // blu piatto, identico a background_color, così non appare un riquadro
+          // e non c'è il doppio passaggio icona → logo. Il launcher usa le maskable.
+          { src: "icon-splash.png", sizes: "512x512", type: "image/png" },
           // Variante maskable: stesso marchio con più margine, così il ritaglio
           // circolare/arrotondato di Android non tocca il glifo.
           {
