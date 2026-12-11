@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, CalendarClock, Check, ExternalLink, FileText, Heart, Loader2, RefreshCw, RotateCcw, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowUpDown, CalendarClock, Check, ExternalLink, FileText, Heart, Loader2, RefreshCw, RotateCcw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader";
 import { MatchBadge, MatchChecks, MatchFallbackCta } from "@/components/match";
 import { useComuniReady } from "@/hooks/useComuni";
-import { calculateBonusMatch, normalizeTarget } from "@/lib/matching";
+import { calculateBonusMatch, findDeadline, normalizeTarget } from "@/lib/matching";
 import { kindFromTarget } from "@/lib/userType";
 import type { MatchStatus } from "@/lib/matching";
 import { searchLocalBonuses } from "@/lib/webSearch";
@@ -74,6 +74,58 @@ const GRID = "grid gap-4 grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]";
 /** Schede disegnate per volta: il catalogo MIMIT completo ne ha centinaia. */
 const PAGE_SIZE = 24;
 
+/** Ordine scelto dall'utente per la griglia. */
+type SortKey = "consigliato" | "scadenza" | "affinita" | "novita";
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "consigliato", label: "Consigliati" },
+  { key: "scadenza", label: "Scadenza più vicina" },
+  { key: "affinita", label: "Affinità col profilo" },
+  { key: "novita", label: "Novità" },
+];
+
+/** Giorni al termine: negativo se è passato, null se la data non si legge. */
+function deadlineDays(deadline?: string | null): number | null {
+  const end = findDeadline({ deadline: deadline ?? "" });
+  if (!end) return null;
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((end.getTime() - today) / 86_400_000);
+}
+
+type BonusStatus = "open" | "soon" | "closed";
+
+/** Stato leggibile del bando, ricavato dalla sola data di scadenza. */
+function bonusStatus(deadline?: string | null): { key: BonusStatus; label: string } | null {
+  const days = deadlineDays(deadline);
+  if (days === null) return null;
+  if (days < 0) return { key: "closed", label: "Chiuso" };
+  if (days === 0) return { key: "soon", label: "Scade oggi" };
+  if (days <= 14) return { key: "soon", label: `Scade tra ${days} ${days === 1 ? "giorno" : "giorni"}` };
+  return { key: "open", label: "Aperto" };
+}
+
+const STATUS_TONE: Record<BonusStatus, string> = {
+  closed: "bg-negative/10 text-negative",
+  soon: "bg-signal/10 text-signal",
+  open: "bg-white/[0.06] text-muted",
+};
+
+/** Etichetta compatta dello stato; verde riservato al badge «Nuovo». */
+function StatusBadge({ deadline, testId }: { deadline?: string | null; testId: string }) {
+  const status = bonusStatus(deadline);
+  if (!status) return null;
+  return (
+    <span
+      className={cn("rounded-md px-2 py-1 font-medium", STATUS_TONE[status.key])}
+      data-testid={testId}
+      data-status={status.key}
+    >
+      {status.label}
+    </span>
+  );
+}
+
 export default function BonusCatalog() {
   const { data: catalog } = useScraperCatalog();
   const { data: scan } = useScanStatus();
@@ -89,6 +141,7 @@ export default function BonusCatalog() {
   const discSet = useMemo(() => new Set(discarded ?? []), [discarded]);
   const [filter, setFilter] = useState<"all" | MatchStatus>("all");
   const [category, setCategory] = useState("tutte");
+  const [sort, setSort] = useState<SortKey>("consigliato");
   const [params, setParams] = useSearchParams();
   // Destinatario: arriva da ?audience= (scelta fatta in landing) oppure dal
   // pubblico del profilo. Assente = bandi per tutti.
@@ -144,27 +197,85 @@ export default function BonusCatalog() {
     [matchMap],
   );
 
+  /** Rilevanza della ricerca per id: filtra e ordina senza una seconda mappa. */
+  const relevance = useMemo(() => new Map(localMatches.map((r) => [r.bonus.id, r.relevance])), [localMatches]);
+  /** Bandi che passano ricerca e scartati: base dei conteggi. */
+  const afterSearch = useMemo(
+    () => (bonuses ?? []).filter((b) => !discSet.has(b.id) && (!q.trim() || relevance.has(b.id))),
+    [bonuses, discSet, q, relevance],
+  );
+
   // I bonus scartati escono dalla griglia del catalogo: restano nel contenitore "Scartati".
   // Con una query attiva l'elenco è ordinato per rilevanza decrescente.
   const list = useMemo(() => {
-    const base = (bonuses ?? []).filter(
+    const base = afterSearch.filter(
       (b) =>
-        !discSet.has(b.id) &&
         (filter === "all" || matchMap.get(b.id)?.status === filter) &&
         (category === "tutte" || b.category === category) &&
         matchesAudience(b, audience),
     );
-    if (!q.trim()) return base;
-    const scored = new Map(localMatches.map((r) => [r.bonus.id, r.relevance]));
-    return base.filter((b) => scored.has(b.id)).sort((a, b) => (scored.get(b.id) ?? 0) - (scored.get(a.id) ?? 0));
-  }, [bonuses, discSet, filter, category, audience, q, localMatches, matchMap]);
+    const ordered = q.trim()
+      ? [...base].sort((a, b) => (relevance.get(b.id) ?? 0) - (relevance.get(a.id) ?? 0))
+      : base;
+    if (sort === "consigliato") return ordered;
+    const byDeadline = (a: Bonus, b: Bonus) => {
+      // Chi non ha una data leggibile va dopo gli aperti; i chiusi in fondo.
+      const rank = (d: number | null) => (d === null ? 1 : d >= 0 ? 0 : 2);
+      const da = deadlineDays(a.deadline);
+      const db = deadlineDays(b.deadline);
+      return rank(da) - rank(db) || (da ?? 0) - (db ?? 0);
+    };
+    return [...ordered].sort((a, b) => {
+      if (sort === "affinita") return (matchMap.get(b.id)?.score ?? 0) - (matchMap.get(a.id)?.score ?? 0);
+      if (sort === "novita") return Number(Boolean(b.is_new)) - Number(Boolean(a.is_new)) || byDeadline(a, b);
+      return byDeadline(a, b);
+    });
+  }, [afterSearch, filter, category, audience, q, relevance, sort, matchMap]);
 
-  /** Cambio di ricerca o filtri: si riparte dal primo blocco. */
-  useEffect(() => setVisible(PAGE_SIZE), [filter, category, audience, q]);
+  /** Cambio di ricerca, filtri o ordine: si riparte dal primo blocco. */
+  useEffect(() => setVisible(PAGE_SIZE), [filter, category, audience, q, sort]);
   const shown = useMemo(() => list.slice(0, visible), [list, visible]);
 
+  // Conteggi contestuali: ogni numero dice quanti bandi darebbe quella scelta
+  // con gli altri filtri già attivi, così non si clicca a vuoto.
+  const contextBase = useMemo(
+    () =>
+      afterSearch.filter(
+        (b) => (category === "tutte" || b.category === category) && matchesAudience(b, audience),
+      ),
+    [afterSearch, category, audience],
+  );
   const count = (k: "all" | MatchStatus) =>
-    k === "all" ? (bonuses ?? []).length : [...matchMap.values()].filter((m) => m.status === k).length;
+    k === "all" ? contextBase.length : contextBase.filter((b) => matchMap.get(b.id)?.status === k).length;
+
+  const categoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of afterSearch) {
+      if (!matchesAudience(b, audience)) continue;
+      map.set(b.category, (map.get(b.category) ?? 0) + 1);
+    }
+    return map;
+  }, [afterSearch, audience]);
+
+  const audienceCounts = useMemo(() => {
+    const map = new Map<Audience, number>();
+    for (const b of afterSearch) {
+      if (category !== "tutte" && b.category !== category) continue;
+      for (const a of AUDIENCES) {
+        if (matchesAudience(b, a.key)) map.set(a.key, (map.get(a.key) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [afterSearch, category]);
+
+  // Il destinatario resta: è la scelta di catalogo (anche dal profilo), non un filtro da azzerare.
+  const filtersActive = filter !== "all" || category !== "tutte" || q.trim() !== "" || sort !== "consigliato";
+  const resetFilters = () => {
+    setFilter("all");
+    setCategory("tutte");
+    setSort("consigliato");
+    setQ("");
+  };
   const docBonusIds = new Set((docs ?? []).map((d) => d.bonus_id));
   const favoriteBonuses = (bonuses ?? []).filter((b) => favSet.has(b.id));
   const discardedBonuses = (bonuses ?? []).filter((b) => discSet.has(b.id));
@@ -173,6 +284,8 @@ export default function BonusCatalog() {
   // Ricerca nell'ultimo catalogo dello scraper settimanale
   // ------------------------------------------------------------------
   const { start: startWeb, reset: resetWeb, isScanning, result, webBonuses, lastQuery } = useWebSearch();
+  /** Bandi in griglia, risultati web compresi. */
+  const totalShown = list.length + (result ? webBonuses.length : 0);
 
   const runQuickFilter = (value: string) => {
     setQ(value);
@@ -334,7 +447,7 @@ export default function BonusCatalog() {
           </span>
         )}
         <span className="font-medium text-ink" data-testid="bonus-results-count">
-          {list.length + (result ? webBonuses.length : 0)} {list.length + (result ? webBonuses.length : 0) === 1 ? "bando" : "bandi"}
+          {totalShown} {totalShown === 1 ? "bando" : "bandi"}
         </span>
         {q.trim() && <span>per «{q.trim()}»</span>}
         {isScanning && (
@@ -352,8 +465,8 @@ export default function BonusCatalog() {
         )}
       </div>
 
-      {/* Filtri: una riga sola, sopra la griglia. */}
-      <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
+      {/* Filtri e ordine: sopra la griglia, con i conteggi per ogni scelta. */}
+      <div className="mb-4 flex flex-col gap-2">
         <div className="flex flex-wrap gap-1 rounded-lg bg-white/[0.05] p-1" data-testid="bonus-match-filters">
           {FILTERS.map((f) => (
             <button
@@ -369,28 +482,68 @@ export default function BonusCatalog() {
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
-          <Select value={category} onValueChange={(v: string) => setCategory(v)}>
-            <SelectTrigger className="h-11 flex-1 lg:w-52 lg:flex-none" data-testid="bonus-filter-category-select">
-              <SelectValue placeholder="Tutte le categorie" />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:flex-row lg:items-center">
+          <Select value={sort} onValueChange={(v: string) => setSort(v as SortKey)}>
+            <SelectTrigger className="h-10 lg:w-52" aria-label="Ordina i bandi" data-testid="bonus-sort-select">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <ArrowUpDown className="size-3.5 shrink-0 text-dim" />
+                <SelectValue placeholder="Consigliati">
+                  {SORTS.find((s) => s.key === sort)?.label ?? "Consigliati"}
+                </SelectValue>
+              </span>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="tutte">Tutte le categorie</SelectItem>
+              {SORTS.map((s) => (
+                <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={category} onValueChange={(v: string) => setCategory(v)}>
+            <SelectTrigger className="h-10 lg:w-52" data-testid="bonus-filter-category-select">
+              <SelectValue placeholder="Tutte le categorie">
+                {category === "tutte" ? "Tutte le categorie" : CATEGORY_LABEL[category] ?? category}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="tutte">
+                Tutte le categorie{" "}
+                <span className="ml-auto font-mono text-xs text-dim">
+                  {[...categoryCounts.values()].reduce((s, n) => s + n, 0)}
+                </span>
+              </SelectItem>
               {Object.entries(CATEGORY_LABEL).map(([k, l]) => (
-                <SelectItem key={k} value={k}>{l}</SelectItem>
+                <SelectItem key={k} value={k}>
+                  {l}{" "}
+                  <span className="ml-auto font-mono text-xs text-dim">{categoryCounts.get(k) ?? 0}</span>
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={audience} onValueChange={(v: string) => pickAudience(v as Audience)}>
-            <SelectTrigger className="h-11 flex-1 lg:w-52 lg:flex-none" data-testid="bonus-filter-audience-select">
-              <SelectValue placeholder="Tutti i destinatari" />
+            <SelectTrigger className="h-10 lg:w-52" data-testid="bonus-filter-audience-select">
+              <SelectValue placeholder="Tutti i destinatari">
+                {AUDIENCES.find((a) => a.key === audience)?.label ?? "Tutti i destinatari"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {AUDIENCES.map((a) => (
-                <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
+                <SelectItem key={a.key} value={a.key}>
+                  {a.label}{" "}
+                  <span className="ml-auto font-mono text-xs text-dim">{audienceCounts.get(a.key) ?? 0}</span>
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {filtersActive && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-white/[0.03] px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent/30 hover:text-ink"
+              data-testid="btn-reset-filters"
+            >
+              <RotateCcw className="size-3.5" /> Azzera filtri
+            </button>
+          )}
         </div>
       </div>
 
@@ -479,11 +632,11 @@ export default function BonusCatalog() {
           <div className="rounded-xl border border-dashed border-line bg-white/[0.03] p-8 text-center text-sm text-muted md:col-span-2" data-testid="bonus-empty">
             {result && webBonuses.length === 0
               ? `Nessun bando nuovo nell'ultimo catalogo per «${lastQuery}». Prova con altre parole.`
-              : filter === "eligible" && eligibleCount === 0
-                ? "Nessun bonus risulta idoneo con i dati attuali del profilo: completa o aggiorna il tuo profilo, oppure esplora tutto il catalogo."
-                : q.trim()
-                  ? `Nessun risultato per «${q.trim()}». Premi «Cerca» per cercare anche nell'ultimo catalogo aggiornato.`
-                  : "Nessun bonus corrisponde ai filtri selezionati."}
+              : q.trim()
+                ? `Nessun risultato per «${q.trim()}». Premi «Cerca» per cercare anche nell'ultimo catalogo aggiornato.`
+                : filter === "eligible" && eligibleCount === 0
+                  ? "Nessun bonus risulta idoneo con i dati attuali del profilo: completa o aggiorna il tuo profilo, oppure esplora tutto il catalogo."
+                  : "Nessun bonus corrisponde ai filtri attivi. Usa «Azzera filtri» per vedere tutto il catalogo."}
           </div>
         )}
       </div>
@@ -682,6 +835,7 @@ function BonusCard({
             {b.amount}
           </span>
         )}
+        <StatusBadge deadline={b.deadline} testId="bonus-status-badge" />
         {b.deadline && (
           <span className="flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 text-muted" data-testid="bonus-deadline">
             <CalendarClock className="size-3" /> {b.deadline}
@@ -794,6 +948,7 @@ function BonusDetailPanel({
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <MatchBadge result={match} size="lg" testId="bonus-detail-badge" />
+        <StatusBadge deadline={b.deadline} testId="bonus-detail-status" />
         {b.amount && <span className="rounded-md bg-accent/10 px-2 py-1 font-mono text-sm font-medium text-accent">{b.amount}</span>}
         {b.deadline && (
           <span className="flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 text-sm text-muted">

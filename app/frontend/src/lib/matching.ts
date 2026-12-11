@@ -794,9 +794,12 @@ const MESI = [
 ];
 
 /** Data del termine, se `bonus.deadline` contiene una data interpretabile. */
-function findDeadline(bonus: Bonus): Date | null {
+export function findDeadline(bonus: Pick<Bonus, "deadline">): Date | null {
   const raw = (bonus.deadline ?? "").trim();
   if (!raw) return null;
+  // Formato ISO, usato da parte del catalogo: 2030-12-31.
+  const iso = raw.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+  if (iso) return new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
   const numeric = raw.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b/);
   if (numeric) {
     const year = Number(numeric[3]) < 100 ? 2000 + Number(numeric[3]) : Number(numeric[3]);
