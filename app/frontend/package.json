@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:all": "concurrently -k -n api,web -c blue,green \"npm:api\" \"vite\"",
     "api": "cd ../backend && python3 -m uvicorn server:app --host 0.0.0.0 --port 8001",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && VITE_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) vite build",
     "lint": "eslint .",
     "test:e2e": "node e2e/smoke.mjs",
     "test:e2e:offline": "node e2e/offline-profile.mjs",

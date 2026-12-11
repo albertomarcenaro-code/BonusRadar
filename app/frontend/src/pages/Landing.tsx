@@ -554,10 +554,18 @@ function GoogleDriveIcon({ className = "size-[30px]" }: { className?: string }) 
 }
 
 /**
- * Forza il caricamento dell'ultima versione pubblicata scartando
- * l'app-shell in cache (chiave ?v= nuova ad ogni click).
+ * Forza il caricamento dell'ultima versione pubblicata: chiede al service
+ * worker di aggiornarsi, poi ricarica scartando l'app-shell in cache
+ * (chiave ?v= nuova ad ogni click).
  */
-function loadLatestVersion() {
+async function loadLatestVersion() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    // Non blocca la ricarica se la rete o il service worker non rispondono.
+    if (reg) await Promise.race([reg.update(), new Promise((r) => setTimeout(r, 2500))]);
+  } catch {
+    /* nessun service worker: si ricarica comunque */
+  }
   const url = new URL(window.location.href);
   url.searchParams.set("v", Date.now().toString(36));
   window.location.replace(url.toString());
@@ -568,7 +576,10 @@ function Footer() {
   const { data: catalog } = useScraperCatalog();
   const [reloading, setReloading] = useState(false);
 
-  const stamp = catalog?.generated_at ? fmtDate(catalog.generated_at) : null;
+  // Data di pubblicazione: istante del build, così cambia a ogni deploy.
+  // Solo in sviluppo (senza VITE_BUILD_TIME) si usa la data del catalogo.
+  const publishedAt = import.meta.env.VITE_BUILD_TIME ?? catalog?.generated_at;
+  const stamp = publishedAt ? fmtDate(publishedAt) : null;
 
   return (
     <footer className="border-t border-line bg-canvas-2/70" data-testid="landing-footer">
@@ -595,7 +606,7 @@ function Footer() {
               type="button"
               onClick={() => {
                 setReloading(true);
-                loadLatestVersion();
+                void loadLatestVersion();
               }}
               disabled={reloading}
               title="Ricarica la pagina per scaricare l'ultima versione pubblicata"
