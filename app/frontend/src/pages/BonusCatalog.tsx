@@ -157,10 +157,18 @@ export default function BonusCatalog() {
   const favSet = useMemo(() => new Set(favorites ?? []), [favorites]);
   const discSet = useMemo(() => new Set(discarded ?? []), [discarded]);
   const [filter, setFilter] = useState<"all" | MatchStatus>("all");
-  const [category, setCategory] = useState("tutte");
   const [sort, setSort] = useState<SortKey>("consigliato");
-  const [deadline, setDeadline] = useState<DeadlineFilter>("tutti");
   const [params, setParams] = useSearchParams();
+  // Ricerca, categoria e stato stanno nell'URL: un link condiviso riapre gli
+  // stessi filtri. Un valore non valido torna al filtro neutro.
+  const [category, setCategory] = useState(() => {
+    const c = params.get("categoria");
+    return c && c in CATEGORY_LABEL ? c : "tutte";
+  });
+  const [deadline, setDeadline] = useState<DeadlineFilter>(() => {
+    const d = params.get("stato");
+    return d === "aperti" || d === "chiusi" ? d : "tutti";
+  });
   // Destinatario: arriva da ?audience= (scelta fatta in landing) oppure dal
   // pubblico del profilo. Assente = bandi per tutti.
   const [audience, setAudience] = useState<Audience>(() => normalizeTarget(params.get("audience")) ?? "tutti");
@@ -173,6 +181,20 @@ export default function BonusCatalog() {
   const [visible, setVisible] = useState(PAGE_SIZE);
   // Preferiti e scartati stanno chiusi: la griglia parte subito sotto i filtri.
   const [openCollections, setOpenCollections] = useState<null | "favorites" | "discarded">(null);
+
+  // Ricerca, categoria e stato viaggiano nell'URL insieme a destinatario e
+  // bando aperto. Si scrive solo quando qualcosa cambia, senza aggiungere voci
+  // alla cronologia.
+  useEffect(() => {
+    const next = new URLSearchParams(params);
+    if (q.trim()) next.set("q", q.trim());
+    else next.delete("q");
+    if (category !== "tutte") next.set("categoria", category);
+    else next.delete("categoria");
+    if (deadline !== "tutti") next.set("stato", deadline);
+    else next.delete("stato");
+    if (next.toString() !== params.toString()) setParams(next, { replace: true });
+  }, [q, category, deadline, params, setParams]);
 
   // Senza indicazione nell'URL il catalogo segue il pubblico del profilo.
   useEffect(() => {
