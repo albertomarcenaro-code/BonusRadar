@@ -156,6 +156,26 @@ try {
   check("header + hero della landing renderizzati", true);
   check("CTA verso /auth presente", (await page.getByTestId("landing-login").count()) > 0);
 
+  // Footer: la data è quella dell'ultimo build, quindi deve essere oggi.
+  // Il click deve ricaricare la pagina con una chiave ?v= nuova, per saltare
+  // l'app-shell in cache e scaricare l'ultima versione pubblicata.
+  const reloadBtn = page.getByTestId("landing-reload");
+  await reloadBtn.waitFor({ state: "visible", timeout: 15000 });
+  const today = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" }).format(
+    new Date(),
+  );
+  const footerDate = (await reloadBtn.innerText()).trim();
+  check("footer con la data di oggi", footerDate === today, `atteso ${today}, letto ${footerDate}`);
+  const urlBefore = page.url();
+  await Promise.all([
+    page.waitForURL((u) => u.searchParams.has("v") && u.toString() !== urlBefore, { timeout: 15000 }),
+    reloadBtn.click(),
+  ]);
+  const vKey = new URL(page.url()).searchParams.get("v");
+  check("click sulla data → ricarica con ?v=", Boolean(vKey), page.url());
+  await page.getByTestId("landing-brand").waitFor({ state: "visible", timeout: 15000 });
+  check("landing visibile dopo il refresh", true);
+
   // Sezione finale: le card di installazione PWA devono restare visibili,
   // altrimenti una regressione le fa sparire senza che nessuno se ne accorga.
   const androidCard = page.getByTestId("landing-pwa-android");
