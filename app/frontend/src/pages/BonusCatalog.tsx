@@ -255,19 +255,25 @@ export default function BonusCatalog() {
         matchesDeadline(b, deadline) &&
         matchesAudience(b, audience),
     );
+    // Ultimo criterio sempre l'id: due bandi a pari merito non si scambiano più
+    // di posto tra una visita e l'altra (l'ordine del catalogo non è stabile).
+    const byId = (a: Bonus, b: Bonus) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     const ordered = q.trim()
-      ? [...base].sort((a, b) => (relevance.get(b.id) ?? 0) - (relevance.get(a.id) ?? 0))
-      : base;
+      ? [...base].sort(
+          (a, b) => (relevance.get(b.id) ?? 0) - (relevance.get(a.id) ?? 0) || byId(a, b),
+        )
+      : [...base].sort(byId);
     if (sort === "consigliato") return ordered;
     const byDeadline = (a: Bonus, b: Bonus) => {
       // Chi non ha una data leggibile va dopo gli aperti; i chiusi in fondo.
       const rank = (d: number | null) => (d === null ? 1 : d >= 0 ? 0 : 2);
       const da = deadlineDays(a.deadline);
       const db = deadlineDays(b.deadline);
-      return rank(da) - rank(db) || (da ?? 0) - (db ?? 0);
+      return rank(da) - rank(db) || (da ?? 0) - (db ?? 0) || byId(a, b);
     };
     return [...ordered].sort((a, b) => {
-      if (sort === "affinita") return (matchMap.get(b.id)?.score ?? 0) - (matchMap.get(a.id)?.score ?? 0);
+      if (sort === "affinita")
+        return (matchMap.get(b.id)?.score ?? 0) - (matchMap.get(a.id)?.score ?? 0) || byId(a, b);
       if (sort === "novita") return Number(Boolean(b.is_new)) - Number(Boolean(a.is_new)) || byDeadline(a, b);
       return byDeadline(a, b);
     });
