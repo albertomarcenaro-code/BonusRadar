@@ -95,6 +95,23 @@ function deadlineDays(deadline?: string | null): number | null {
 
 type BonusStatus = "open" | "soon" | "closed";
 
+/** Filtro sulla scadenza: gli aperti comprendono quelli in scadenza. */
+type DeadlineFilter = "tutti" | "aperti" | "chiusi";
+
+const DEADLINES: { key: DeadlineFilter; label: string }[] = [
+  { key: "tutti", label: "Tutti gli stati" },
+  { key: "aperti", label: "Aperti" },
+  { key: "chiusi", label: "Chiusi" },
+];
+
+/** Un bando senza data leggibile non è né aperto né chiuso. */
+function matchesDeadline(bonus: Bonus, deadline: DeadlineFilter): boolean {
+  if (deadline === "tutti") return true;
+  const status = bonusStatus(bonus.deadline);
+  if (!status) return false;
+  return deadline === "chiusi" ? status.key === "closed" : status.key !== "closed";
+}
+
 /** Stato leggibile del bando, ricavato dalla sola data di scadenza. */
 function bonusStatus(deadline?: string | null): { key: BonusStatus; label: string } | null {
   const days = deadlineDays(deadline);
@@ -142,6 +159,7 @@ export default function BonusCatalog() {
   const [filter, setFilter] = useState<"all" | MatchStatus>("all");
   const [category, setCategory] = useState("tutte");
   const [sort, setSort] = useState<SortKey>("consigliato");
+  const [deadline, setDeadline] = useState<DeadlineFilter>("tutti");
   const [params, setParams] = useSearchParams();
   // Destinatario: arriva da ?audience= (scelta fatta in landing) oppure dal
   // pubblico del profilo. Assente = bandi per tutti.
@@ -212,6 +230,7 @@ export default function BonusCatalog() {
       (b) =>
         (filter === "all" || matchMap.get(b.id)?.status === filter) &&
         (category === "tutte" || b.category === category) &&
+        matchesDeadline(b, deadline) &&
         matchesAudience(b, audience),
     );
     const ordered = q.trim()
@@ -230,10 +249,10 @@ export default function BonusCatalog() {
       if (sort === "novita") return Number(Boolean(b.is_new)) - Number(Boolean(a.is_new)) || byDeadline(a, b);
       return byDeadline(a, b);
     });
-  }, [afterSearch, filter, category, audience, q, relevance, sort, matchMap]);
+  }, [afterSearch, filter, category, audience, deadline, q, relevance, sort, matchMap]);
 
   /** Cambio di ricerca, filtri o ordine: si riparte dal primo blocco. */
-  useEffect(() => setVisible(PAGE_SIZE), [filter, category, audience, q, sort]);
+  useEffect(() => setVisible(PAGE_SIZE), [filter, category, audience, deadline, q, sort]);
   const shown = useMemo(() => list.slice(0, visible), [list, visible]);
 
   // Conteggi contestuali: ogni numero dice quanti bandi darebbe quella scelta
@@ -257,6 +276,16 @@ export default function BonusCatalog() {
     return map;
   }, [afterSearch, audience]);
 
+  const deadlineCounts = useMemo(() => {
+    const map = new Map<DeadlineFilter, number>();
+    for (const b of contextBase) {
+      for (const d of DEADLINES) {
+        if (matchesDeadline(b, d.key)) map.set(d.key, (map.get(d.key) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [contextBase]);
+
   const audienceCounts = useMemo(() => {
     const map = new Map<Audience, number>();
     for (const b of afterSearch) {
@@ -269,10 +298,12 @@ export default function BonusCatalog() {
   }, [afterSearch, category]);
 
   // Il destinatario resta: è la scelta di catalogo (anche dal profilo), non un filtro da azzerare.
-  const filtersActive = filter !== "all" || category !== "tutte" || q.trim() !== "" || sort !== "consigliato";
+  const filtersActive =
+    filter !== "all" || category !== "tutte" || deadline !== "tutti" || q.trim() !== "" || sort !== "consigliato";
   const resetFilters = () => {
     setFilter("all");
     setCategory("tutte");
+    setDeadline("tutti");
     setSort("consigliato");
     setQ("");
   };
@@ -482,7 +513,7 @@ export default function BonusCatalog() {
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:flex-row lg:items-center">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-row lg:items-center">
           <Select value={sort} onValueChange={(v: string) => setSort(v as SortKey)}>
             <SelectTrigger className="h-10 lg:w-52" aria-label="Ordina i bandi" data-testid="bonus-sort-select">
               <span className="flex min-w-0 items-center gap-1.5">
@@ -519,6 +550,21 @@ export default function BonusCatalog() {
               ))}
             </SelectContent>
           </Select>
+          <Select value={deadline} onValueChange={(v: string) => setDeadline(v as DeadlineFilter)}>
+            <SelectTrigger className="h-10 lg:w-44" data-testid="bonus-filter-deadline-select">
+              <SelectValue placeholder="Tutti gli stati">
+                {DEADLINES.find((d) => d.key === deadline)?.label ?? "Tutti gli stati"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {DEADLINES.map((d) => (
+                <SelectItem key={d.key} value={d.key}>
+                  {d.label}{" "}
+                  <span className="ml-auto font-mono text-xs text-dim">{deadlineCounts.get(d.key) ?? 0}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={audience} onValueChange={(v: string) => pickAudience(v as Audience)}>
             <SelectTrigger className="h-10 lg:w-52" data-testid="bonus-filter-audience-select">
               <SelectValue placeholder="Tutti i destinatari">
@@ -538,7 +584,7 @@ export default function BonusCatalog() {
             <button
               type="button"
               onClick={resetFilters}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-white/[0.03] px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent/30 hover:text-ink"
+              className="flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-white/[0.03] px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent/30 hover:text-ink"
               data-testid="btn-reset-filters"
             >
               <RotateCcw className="size-3.5" /> Azzera filtri
