@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarClock, ExternalLink, FileText, Heart, Loader2, RefreshCw, RotateCcw, Search, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, ExternalLink, FileText, Heart, Loader2, RefreshCw, RotateCcw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -100,6 +100,8 @@ export default function BonusCatalog() {
   // intero (centinaia di bandi) montare tutte le card insieme bloccherebbe la
   // pagina, e nessuno legge oltre le prime schermate.
   const [visible, setVisible] = useState(PAGE_SIZE);
+  // Preferiti e scartati stanno chiusi: la griglia parte subito sotto i filtri.
+  const [openCollections, setOpenCollections] = useState<null | "favorites" | "discarded">(null);
 
   // Senza indicazione nell'URL il catalogo segue il pubblico del profilo.
   useEffect(() => {
@@ -172,18 +174,6 @@ export default function BonusCatalog() {
   // ------------------------------------------------------------------
   const { start: startWeb, reset: resetWeb, isScanning, result, webBonuses, lastQuery } = useWebSearch();
 
-  // Se la ricerca locale non trova nulla per una query "complessa", legge in
-  // background l'ultimo catalogo senza che l'utente debba premere nulla.
-  useEffect(() => {
-    const trimmed = q.trim();
-    if (trimmed.length < 8 || isScanning) return;
-    const t = setTimeout(() => {
-      const localCount = searchLocalBonuses(bonuses ?? [], trimmed).filter((r) => !discSet.has(r.bonus.id)).length;
-      if (localCount === 0 && lastQuery !== trimmed) void startWeb(trimmed);
-    }, 900);
-    return () => clearTimeout(t);
-  }, [q, bonuses, discSet, isScanning, lastQuery, startWeb]);
-
   const runQuickFilter = (value: string) => {
     setQ(value);
     void startWeb(value);
@@ -249,70 +239,35 @@ export default function BonusCatalog() {
         }
       />
 
-      {catalog?.generated_at && (
-        <p className="mb-4 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted" data-testid="bonus-last-update">
-          <RefreshCw className="size-3.5" />
-          <span>
-            Ultimo aggiornamento: <span className="font-medium text-ink">{fmtDateTime(catalog.generated_at)}</span>
-          </span>
-          <span className="text-dim">· scansione automatica delle fonti ufficiali (ogni lunedì)</span>
-        </p>
-      )}
-
-      {catalog?.quality && (
-        <p
-          className="mb-4 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-dim"
-          data-testid="bonus-quality"
-        >
-          <span>
-            <span className="font-medium text-ink">{catalog.quality.verified}</span> bandi verificati
-          </span>
-          {catalog.quality.unknown_deadline > 0 && (
-            <span>· {catalog.quality.unknown_deadline} senza scadenza indicata</span>
-          )}
-          {catalog.quality.quarantine > 0 && (
-            <span>· {catalog.quality.quarantine} segnalazioni in verifica</span>
-          )}
-          {catalog.quality.news > 0 && <span>· {catalog.quality.news} notizie scartate</span>}
-          <span className="text-dim/70">
-            · ogni voce entra solo con scadenza, importo o requisiti verificabili
-          </span>
-        </p>
-      )}
-
-      {dash && !dash.has_profile && (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-signal/30 bg-signal/10 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="bonus-no-profile-banner">
-          <p className="text-sm text-signal">Completa il tuo profilo per verificare se hai diritto ai bonus del catalogo.</p>
+      {/* Un solo avviso, e solo se serve: prima il profilo, poi il pubblico. */}
+      {dash && !dash.has_profile ? (
+        <div className="mb-4 flex flex-col gap-2 rounded-xl border border-signal/30 bg-signal/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" data-testid="bonus-no-profile-banner">
+          <p className="text-sm text-signal">Completa il profilo per sapere quali bonus sono tuoi.</p>
           <Link to="/profile" className="text-sm font-semibold text-accent hover:underline" data-testid="link-to-profile">
             Vai al profilo →
           </Link>
         </div>
-      )}
-      {/* Pubblico scelto diverso da quello del profilo: la scelta resta
-          esplicita, non riscriviamo il profilo dell'utente. */}
-      {profile && audienceKind && kindFromTarget(profile.type) !== audienceKind && (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-white/[0.03] p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="bonus-audience-mismatch">
-          <p className="text-sm text-muted">
-            Stai vedendo i bandi per {audienceKind === "persona" ? "privati" : "imprese"}; il tuo profilo è impostato
-            come {kindFromTarget(profile.type) === "impresa" ? "impresa" : "privato"}.
-          </p>
-          <Link to="/profile" className="shrink-0 text-sm font-semibold text-accent hover:underline" data-testid="link-profile-audience">
-            Aggiorna il profilo →
-          </Link>
-        </div>
-      )}
-      {running && (
-        <div className="mb-6 flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] p-4 text-sm" data-testid="bonus-scan-running">
-          <Loader2 className="size-4 animate-spin text-accent" />
-          <span className="font-mono text-xs text-muted">{scan?.phase || "Analisi in corso…"}</span>
-        </div>
-      )}
+      ) : profile && audienceKind && kindFromTarget(profile.type) !== audienceKind ? (
+        <p className="mb-4 text-xs text-dim" data-testid="bonus-audience-mismatch">
+          Stai vedendo i bandi per {audienceKind === "persona" ? "privati" : "imprese"}.
+          <button
+            type="button"
+            className="ml-1 font-medium text-accent hover:underline"
+            onClick={() => {
+              const own = kindFromTarget(profile.type);
+              if (own) pickAudience(own);
+            }}
+            data-testid="link-profile-audience"
+          >
+            Usa il pubblico del tuo profilo
+          </button>
+        </p>
+      ) : null}
 
-      {/* ------------------------------------------------------------
-          Ricerca potenziata: contenitore dedicato + scansione web on-demand
-      */}
-      <div className="mb-4" data-testid="bonus-search-box">
-        <div className="panel flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:items-center">
+      {/* Un solo campo: digitando filtri il catalogo, con «Cerca» allarghi la
+          ricerca all'ultimo catalogo aggiornato. I risultati restano in griglia. */}
+      <div className="panel-sub mb-3 p-3 sm:p-4" data-testid="bonus-search-box">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 size-4.5 -translate-y-1/2 text-dim" />
             <Input
@@ -321,30 +276,43 @@ export default function BonusCatalog() {
               onKeyDown={(e) => {
                 if (e.key === "Enter" && q.trim()) void startWeb(q);
               }}
-              placeholder="Cerca un bando, un argomento o un ente… es. «pannelli solari», «ristrutturazione»"
-              className="h-12 rounded-xl bg-white/[0.04] pl-12 pr-4"
-              aria-label="Cerca bonus nel catalogo e nell'ultimo aggiornamento dello scraper"
+              placeholder="Cerca un bando, un argomento o un ente…"
+              className="h-12 rounded-xl bg-white/[0.04] pl-12 pr-10"
+              aria-label="Cerca bonus nel catalogo e nell'ultimo aggiornamento"
               data-testid="bonus-search-input"
             />
+            {q && (
+              <button
+                type="button"
+                onClick={() => setQ("")}
+                aria-label="Cancella la ricerca"
+                className="absolute right-3 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-dim hover:bg-white/[0.06] hover:text-ink"
+                data-testid="btn-clear-search"
+              >
+                <X className="size-4" />
+              </button>
+            )}
           </div>
           <Button
             className="h-12 shrink-0"
             disabled={!q.trim() || isScanning}
             onClick={() => void startWeb(q)}
+            title="Cerca anche nell'ultimo catalogo aggiornato"
             data-testid="btn-web-scan"
           >
             {isScanning ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
-            {isScanning ? "Ricerca in corso…" : "Cerca nel catalogo"}
+            {isScanning ? "Cerco…" : "Cerca"}
           </Button>
         </div>
+        {/* I chip vanno a capo: nessun chip tagliato sul bordo. */}
         <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="bonus-quick-filters">
-          <span className="text-xs text-dim">Ricerche rapide:</span>
+          <span className="shrink-0 text-xs text-dim">Ricerche rapide:</span>
           {quickFilters.map((f) => (
             <button
               key={f.q}
               onClick={() => runQuickFilter(f.q)}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150",
+                "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150",
                 q === f.q
                   ? "border-accent/40 bg-accent/10 text-accent"
                   : "border-line bg-white/[0.03] text-muted hover:border-accent/30 hover:text-ink",
@@ -357,95 +325,42 @@ export default function BonusCatalog() {
         </div>
       </div>
 
-      {/* La lettura del catalogo è locale: nessuna barra di avanzamento finta */}
-      {isScanning && (
-        <div className="panel mb-6 flex items-center gap-3 rounded-2xl px-5 py-4" data-testid="bonus-web-scan-status">
-          <Loader2 className="size-4 animate-spin text-accent" />
-          <p className="text-sm text-muted">Lettura del catalogo aggiornato…</p>
-        </div>
-      )}
+      {/* Riga risultati: un solo conteggio, lo stato della ricerca e la data del catalogo. */}
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim" data-testid="bonus-results-bar">
+        {running && (
+          <span className="flex items-center gap-1.5 text-muted" data-testid="bonus-scan-running">
+            <Loader2 className="size-3.5 animate-spin text-accent" />
+            <span className="font-mono">{scan?.phase || "Analisi in corso…"}</span>
+          </span>
+        )}
+        <span className="font-medium text-ink" data-testid="bonus-results-count">
+          {list.length + (result ? webBonuses.length : 0)} {list.length + (result ? webBonuses.length : 0) === 1 ? "bando" : "bandi"}
+        </span>
+        {q.trim() && <span>per «{q.trim()}»</span>}
+        {isScanning && (
+          <span className="flex items-center gap-1.5 text-muted" data-testid="bonus-web-scan-status">
+            <Loader2 className="size-3.5 animate-spin text-accent" /> Cerco nell'ultimo catalogo…
+          </span>
+        )}
+        {result && !isScanning && (
+          <span data-testid="bonus-web-catalog-date">catalogo aggiornato al {fmtDateTime(result.catalogGeneratedAt)}</span>
+        )}
+        {result && !isScanning && (
+          <button type="button" onClick={resetWeb} className="text-accent hover:underline" data-testid="btn-close-web-results">
+            Azzera i risultati aggiornati
+          </button>
+        )}
+      </div>
 
-      {/* Risultati della scansione web: nuovi bandi con badge di idoneità dinamici */}
-      {!isScanning && result && (
-        <section className="mb-8" data-testid="bonus-web-results">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="flex items-center gap-2 font-display text-xl font-bold text-ink" data-testid="bonus-web-results-title">
-                <Sparkles className="size-5 text-accent" />
-                Risultati dal catalogo aggiornato
-                <span className="font-mono text-sm font-normal text-dim">({webBonuses.length})</span>
-              </h2>
-              <p className="mt-1 font-mono text-xs text-dim" data-testid="bonus-web-catalog-date">
-                Catalogo dello scraper aggiornato al {fmtDateTime(result.catalogGeneratedAt)}
-              </p>
-            </div>
-            <button onClick={resetWeb} className="text-sm text-dim hover:text-ink" data-testid="btn-close-web-results">
-              Chiudi risultati
-            </button>
-          </div>
-          {webBonuses.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-line bg-white/[0.03] p-6 text-sm text-muted" data-testid="bonus-web-results-empty">
-              Nessun bando nuovo nel catalogo aggiornato per «{lastQuery}». Prova a riformulare la ricerca o esplora il catalogo locale.
-            </div>
-          ) : (
-            <>
-              <div className={GRID}>
-                {webBonuses.map(({ bonus: b, match }) => (
-                  <article
-                    key={b.id}
-                    className="panel interactive flex cursor-pointer flex-col rounded-2xl p-5"
-                    onClick={() => openDetail(b.id)}
-                    data-testid="bonus-web-result"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-dim">
-                        {b.authority} · {CATEGORY_LABEL[b.category] ?? b.category}
-                      </p>
-                      <h3 className="mt-1 font-display text-lg font-bold leading-snug text-ink">{b.title}</h3>
-                    </div>
-                    <div className="mt-2">
-                      <MatchBadge result={match} size="lg" testId="bonus-web-result-badge" />
-                    </div>
-                    <p className="mt-2 text-sm text-muted">{b.summary}</p>
-                    <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                      {b.amount && <span className="rounded-md bg-accent/10 px-2 py-1 font-mono font-medium text-accent">{b.amount}</span>}
-                      {b.deadline && (
-                        <span className="flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 text-muted">
-                          <CalendarClock className="size-3" /> {b.deadline}
-                        </span>
-                      )}
-                      <span className="rounded-md bg-positive/10 px-2 py-1 font-semibold text-positive">Dal catalogo aggiornato</span>
-                    </div>
-                    <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                      <span className="text-xs text-dim">Aggiornamento settimanale</span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openDetail(b.id);
-                        }}
-                        data-testid="btn-open-web-result"
-                      >
-                        Apri scheda
-                      </Button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-      )}
-
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
+      {/* Filtri: una riga sola, sopra la griglia. */}
+      <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
         <div className="flex flex-wrap gap-1 rounded-lg bg-white/[0.05] p-1" data-testid="bonus-match-filters">
           {FILTERS.map((f) => (
             <button
               key={f.key}
               onClick={() => setFilter(f.key)}
               className={cn(
-                "min-h-9 rounded-md px-3 text-sm transition-colors duration-150",
+                "min-h-9 shrink-0 rounded-md px-3 text-sm transition-colors duration-150",
                 filter === f.key ? "bg-white/[0.1] font-semibold text-ink shadow-xs" : "text-muted hover:text-ink",
               )}
               data-testid={`bonus-filter-eligibility-${f.key}`}
@@ -454,70 +369,121 @@ export default function BonusCatalog() {
             </button>
           ))}
         </div>
-        <Select value={category} onValueChange={(v: string) => setCategory(v)}>
-          <SelectTrigger className="h-11 w-full lg:w-52" data-testid="bonus-filter-category-select">
-            <SelectValue placeholder="Tutte le categorie" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="tutte">Tutte le categorie</SelectItem>
-            {Object.entries(CATEGORY_LABEL).map(([k, l]) => (
-              <SelectItem key={k} value={k}>{l}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={audience} onValueChange={(v: string) => pickAudience(v as Audience)}>
-          <SelectTrigger className="h-11 w-full lg:w-52" data-testid="bonus-filter-audience-select">
-            <SelectValue placeholder="Tutti i destinatari" />
-          </SelectTrigger>
-          <SelectContent>
-            {AUDIENCES.map((a) => (
-              <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex gap-2">
+          <Select value={category} onValueChange={(v: string) => setCategory(v)}>
+            <SelectTrigger className="h-11 flex-1 lg:w-52 lg:flex-none" data-testid="bonus-filter-category-select">
+              <SelectValue placeholder="Tutte le categorie" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="tutte">Tutte le categorie</SelectItem>
+              {Object.entries(CATEGORY_LABEL).map(([k, l]) => (
+                <SelectItem key={k} value={k}>{l}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={audience} onValueChange={(v: string) => pickAudience(v as Audience)}>
+            <SelectTrigger className="h-11 flex-1 lg:w-52 lg:flex-none" data-testid="bonus-filter-audience-select">
+              <SelectValue placeholder="Tutti i destinatari" />
+            </SelectTrigger>
+            <SelectContent>
+              {AUDIENCES.map((a) => (
+                <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      {/* Contenitori: preferiti e scartati, sempre visibili sopra il catalogo */}
-      <div className={`mb-6 ${GRID}`} data-testid="bonus-collections">
-        <CollectionPanel
-          title="I tuoi preferiti"
-          icon={<Heart className="size-4" />}
-          tone="favorite"
-          testId="favorites-panel"
-          items={favoriteBonuses}
-          emptyHint="Nessun preferito: tocca il cuoricino su una scheda per salvarlo qui."
-        />
-        <CollectionPanel
-          title="Scartati"
-          icon={<X className="size-4" />}
-          tone="discarded"
-          testId="discarded-panel"
-          items={discardedBonuses}
-          emptyHint="Nessun bonus scartato: puoi escluderli dal catalogo con il pulsante × su ogni scheda."
-        />
+      {/* Preferiti e scartati: una riga sola, il pannello si apre a richiesta. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="bonus-collections-bar">
+        <button
+          type="button"
+          onClick={() => setOpenCollections(openCollections === "favorites" ? null : "favorites")}
+          aria-expanded={openCollections === "favorites"}
+          className={cn(
+            "flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-150",
+            openCollections === "favorites"
+              ? "border-negative/40 bg-negative/10 text-negative"
+              : "border-line bg-white/[0.03] text-muted hover:text-ink",
+          )}
+          data-testid="btn-open-favorites"
+        >
+          <Heart className={cn("size-3.5", favoriteBonuses.length > 0 && "fill-current")} />
+          Preferiti <span className="font-mono">{favoriteBonuses.length}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpenCollections(openCollections === "discarded" ? null : "discarded")}
+          aria-expanded={openCollections === "discarded"}
+          className={cn(
+            "flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-150",
+            openCollections === "discarded"
+              ? "border-line-strong bg-white/[0.06] text-ink"
+              : "border-line bg-white/[0.03] text-muted hover:text-ink",
+          )}
+          data-testid="btn-open-discarded"
+        >
+          <X className="size-3.5" /> Scartati <span className="font-mono">{discardedBonuses.length}</span>
+        </button>
       </div>
+      {openCollections && (
+        <div className={`mb-4 ${GRID}`} data-testid="bonus-collections">
+          {openCollections === "favorites" ? (
+            <CollectionPanel
+              title="I tuoi preferiti"
+              icon={<Heart className="size-4" />}
+              tone="favorite"
+              testId="favorites-panel"
+              items={favoriteBonuses}
+              emptyHint="Nessun preferito: tocca il cuoricino su una scheda per salvarlo qui."
+            />
+          ) : (
+            <CollectionPanel
+              title="Scartati"
+              icon={<X className="size-4" />}
+              tone="discarded"
+              testId="discarded-panel"
+              items={discardedBonuses}
+              emptyHint="Nessun bonus scartato: puoi escluderli dal catalogo con il pulsante × su ogni scheda."
+            />
+          )}
+        </div>
+      )}
 
       {isError && <p className="text-sm text-muted">Catalogo non disponibile al momento.</p>}
       <div className={GRID} data-testid="bonus-list">
+        {/* I bandi trovati con «Cerca» entrano nella stessa griglia, in cima. */}
+        {result &&
+          webBonuses.map(({ bonus: b, match }, i) => (
+            <BonusCard
+              key={`web-${b.id}`}
+              bonus={b}
+              index={i}
+              match={match}
+              isFavorite={favSet.has(b.id)}
+              onOpen={() => openDetail(b.id)}
+              fromWeb
+            />
+          ))}
         {shown.map((b, i) => (
           <BonusCard
             key={b.id}
             bonus={b}
             index={i}
-            profile={(profile ?? null) as UserProfile | null}
             match={matchMap.get(b.id) ?? calculateBonusMatch((profile ?? null) as UserProfile | null, b)}
-            hasDocs={docBonusIds.has(b.id)}
             isFavorite={favSet.has(b.id)}
             onOpen={() => openDetail(b.id)}
           />
         ))}
         {bonuses && list.length === 0 && (
           <div className="rounded-xl border border-dashed border-line bg-white/[0.03] p-8 text-center text-sm text-muted md:col-span-2" data-testid="bonus-empty">
-            {filter === "eligible" && eligibleCount === 0
-              ? "Nessun bonus risulta idoneo con i dati attuali del profilo: completa o aggiorna il tuo profilo, oppure esplora tutto il catalogo."
-              : q.trim()
-                ? `Nessun risultato locale per «${q.trim()}». Premi «Cerca nel catalogo» per cercare anche nell'ultimo aggiornamento dello scraper.`
-                : "Nessun bonus corrisponde ai filtri selezionati."}
+            {result && webBonuses.length === 0
+              ? `Nessun bando nuovo nell'ultimo catalogo per «${lastQuery}». Prova con altre parole.`
+              : filter === "eligible" && eligibleCount === 0
+                ? "Nessun bonus risulta idoneo con i dati attuali del profilo: completa o aggiorna il tuo profilo, oppure esplora tutto il catalogo."
+                : q.trim()
+                  ? `Nessun risultato per «${q.trim()}». Premi «Cerca» per cercare anche nell'ultimo catalogo aggiornato.`
+                  : "Nessun bonus corrisponde ai filtri selezionati."}
           </div>
         )}
       </div>
@@ -536,6 +502,39 @@ export default function BonusCatalog() {
             {shown.length} di {list.length} bandi mostrati
           </span>
         </div>
+      )}
+
+      {/* Dati tecnici del catalogo: chiusi, sotto la griglia. */}
+      {(catalog?.generated_at || catalog?.quality) && (
+        <details className="mt-6 rounded-xl border border-line bg-white/[0.03] px-4 py-3" data-testid="bonus-catalog-info">
+          <summary className="cursor-pointer text-sm font-semibold text-ink">Informazioni sul catalogo</summary>
+          <div className="mt-3 space-y-2 text-xs">
+            {catalog?.generated_at && (
+              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted" data-testid="bonus-last-update">
+                <RefreshCw className="size-3.5" />
+                <span>
+                  Ultimo aggiornamento: <span className="font-medium text-ink">{fmtDateTime(catalog.generated_at)}</span>
+                </span>
+                <span className="text-dim">· scansione automatica delle fonti ufficiali (ogni lunedì)</span>
+              </p>
+            )}
+            {catalog?.quality && (
+              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-dim" data-testid="bonus-quality">
+                <span>
+                  <span className="font-medium text-ink">{catalog.quality.verified}</span> bandi verificati
+                </span>
+                {catalog.quality.unknown_deadline > 0 && (
+                  <span>· {catalog.quality.unknown_deadline} senza scadenza indicata</span>
+                )}
+                {catalog.quality.quarantine > 0 && (
+                  <span>· {catalog.quality.quarantine} segnalazioni in verifica</span>
+                )}
+                {catalog.quality.news > 0 && <span>· {catalog.quality.news} notizie scartate</span>}
+                <span className="text-dim/70">· ogni voce entra solo con scadenza, importo o requisiti verificabili</span>
+              </p>
+            )}
+          </div>
+        </details>
       )}
 
       {catalog?.quarantine && catalog.quarantine.length > 0 && (
@@ -610,30 +609,30 @@ export default function BonusCatalog() {
 function BonusCard({
   bonus: b,
   index,
-  profile,
   match,
-  hasDocs,
   isFavorite,
   onOpen,
+  fromWeb = false,
 }: {
   bonus: Bonus;
   index: number;
-  profile: UserProfile | null;
   match: ReturnType<typeof calculateBonusMatch>;
-  hasDocs: boolean;
   isFavorite: boolean;
   onOpen: () => void;
+  fromWeb?: boolean;
 }) {
-  const gen = useGenerateDocs();
   const fav = useToggleFavorite();
   const discard = useToggleDiscarded();
-  const [open, setOpen] = useState(false);
+  // Riepilogo breve delle verifiche: il dettaglio ha l'elenco completo.
+  const ok = match.checks.filter((c) => c.state === "ok").length;
+  const warn = match.checks.filter((c) => c.state === "warn").length;
+  const fail = match.checks.filter((c) => c.state === "fail").length;
   return (
     <article
       className="panel interactive flex cursor-pointer flex-col rounded-2xl p-5 animate-rise"
       style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
       onClick={onOpen}
-      data-testid="bonus-card"
+      data-testid={fromWeb ? "bonus-web-result" : "bonus-card"}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
@@ -673,10 +672,10 @@ function BonusCard({
           </button>
         </div>
       </div>
-      <div className="mt-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <MatchBadge result={match} testId="bonus-eligibility-badge" />
       </div>
-      <p className="mt-2 text-sm text-muted">{b.summary}</p>
+      <p className="mt-2 line-clamp-3 text-sm text-muted">{b.summary}</p>
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
         {b.amount && (
           <span className="rounded-md bg-accent/10 px-2 py-1 font-mono font-medium text-accent" data-testid="bonus-amount-badge">
@@ -688,56 +687,35 @@ function BonusCard({
             <CalendarClock className="size-3" /> {b.deadline}
           </span>
         )}
-        {b.is_new && <span className="rounded-md bg-positive/10 px-2 py-1 font-semibold text-positive">Nuovo</span>}
+        {b.is_new && (
+          <span className="rounded-md bg-positive/10 px-2 py-1 font-semibold text-positive" data-testid="bonus-new-badge">
+            Nuovo
+          </span>
+        )}
       </div>
 
-      {/* Dettaglio verifiche sul profilo / invito a completarlo */}
-      {!profile ? (
-        <MatchFallbackCta />
-      ) : (
-        match.checks.length > 0 && (
-          <div className="mt-4 rounded-lg border border-line bg-white/[0.03] p-3" data-testid="bonus-match-checks">
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-dim">Verifiche sul tuo profilo</p>
-            <MatchChecks result={match} />
-          </div>
-        )
+      {/* Una riga di esito: chi vuole i dettagli apre la scheda. */}
+      {ok + warn + fail > 0 && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-testid="bonus-match-summary">
+          {ok > 0 && (
+            <span className="flex items-center gap-1 text-muted">
+              <Check className="size-3.5 text-positive" /> {ok} ok
+            </span>
+          )}
+          {warn > 0 && (
+            <span className="flex items-center gap-1 text-signal">
+              <AlertTriangle className="size-3.5" /> {warn} da confermare
+            </span>
+          )}
+          {fail > 0 && (
+            <span className="flex items-center gap-1 text-negative">
+              <X className="size-3.5" /> {fail} non {fail === 1 ? "soddisfatto" : "soddisfatti"}
+            </span>
+          )}
+        </p>
       )}
 
-      {b.eligibility_reason && (
-        <div className="mt-4 rounded-lg border-l-2 border-accent bg-white/[0.03] p-3 text-sm text-muted" data-testid="bonus-ai-explanation-box">
-          <span className="font-semibold text-ink">Analisi AI: </span>
-          {b.eligibility_reason}
-        </div>
-      )}
-
-      <button
-        className="mt-3 self-start text-sm text-accent hover:underline"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(!open);
-        }}
-        data-testid="btn-toggle-requirements"
-      >
-        {open ? "Nascondi requisiti" : `Requisiti e documenti (${b.requirements.length})`}
-      </button>
-      {open && (
-        <div className="mt-2 grid gap-3 text-sm sm:grid-cols-2" data-testid="bonus-requirements">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-dim">Requisiti</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted">
-              {b.requirements.map((r) => <li key={r}>{r}</li>)}
-            </ul>
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-dim">Documenti</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted">
-              {b.required_documents.map((r) => <li key={r}>{r}</li>)}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      <div className="mt-auto flex items-center justify-between gap-2 pt-5">
+      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
         <div className="flex items-center gap-1">
           {b.source_url ? (
             <a
@@ -753,16 +731,15 @@ function BonusCard({
           ) : null}
         </div>
         <Button
-          disabled={!profile || gen.isPending || match.status === "not_eligible"}
+          variant="outline"
+          size="sm"
           onClick={(e) => {
             e.stopPropagation();
-            if (profile) gen.mutate({ bonus: b, profile });
+            onOpen();
           }}
-          className="h-10"
-          data-testid="btn-generate-docs"
+          data-testid="btn-open-bonus"
         >
-          {gen.isPending ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
-          {gen.isPending ? "Compilazione…" : hasDocs ? "Rigenera documenti" : "Prepara documenti"}
+          Apri
         </Button>
       </div>
     </article>
