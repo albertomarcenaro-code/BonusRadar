@@ -128,6 +128,10 @@ async function googleMock(route) {
   const json = (body, status = 200) => route.fulfill({ status, headers, body: JSON.stringify(body) });
 
   if (url.includes("/oauth2/v3/userinfo")) return json(GOOGLE_USER);
+  // Revoca del token al logout: il token del test è finto, quindi la vera
+  // Google risponde 400. La chiamata non ha effetti sul flusso, ma il mock
+  // evita una richiesta reale e un console.error fuorviante.
+  if (url.includes("/revoke")) return json({});
   if (url.includes("/upload/drive/v3/files")) return json({ id: "e2e-profile" });
   if (url.includes("alt=media")) return json(DRIVE_PROFILE);
   if (url.includes("/drive/v3/files")) return json({ files: [{ id: "e2e-profile", name: "bonusradar-profile.json" }] });
@@ -140,6 +144,7 @@ await context.route("**/auth/v1/**", supabaseMock);
 await context.route("**/rest/v1/**", supabaseMock);
 await context.route("**/storage/v1/**", supabaseMock);
 await context.route("**/www.googleapis.com/**", googleMock);
+await context.route("**/oauth2.googleapis.com/**", googleMock);
 
 const page = await context.newPage();
 page.on("pageerror", (err) => pageErrors.push(String(err)));
@@ -275,9 +280,11 @@ try {
 
 console.log("\n6. Errori runtime");
 check("zero pageerror", pageErrors.length === 0, pageErrors.join(" | ").slice(0, 500));
-if (consoleErrors.length > 0) {
-  console.log(`  ! console.error (${consoleErrors.length}): ${consoleErrors.slice(0, 5).join(" | ").slice(0, 400)}`);
-}
+check(
+  "zero console.error",
+  consoleErrors.length === 0,
+  `${consoleErrors.length}: ${consoleErrors.slice(0, 5).join(" | ").slice(0, 400)}`,
+);
 
 await browser.close();
 
