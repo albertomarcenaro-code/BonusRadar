@@ -612,6 +612,7 @@ function Footer() {
               title="Ricarica la pagina per scaricare l'ultima versione pubblicata"
               aria-label={`Ultimo aggiornamento ${stamp}. Ricarica l'ultima versione.`}
               data-testid="landing-reload"
+              data-build-time={publishedAt ?? ""}
               className="rounded font-mono text-[0.6875rem] tracking-[0.06em] text-dim/80 underline-offset-4 transition-colors duration-200 hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
             >
               {stamp}

@@ -26,7 +26,7 @@ export default function Dashboard() {
   const { data: scan } = useScanStatus();
   const { data: bonuses } = useBonuses(false);
   // Profilo e utente arrivano dal Google Drive dell'utente (nessun dato sul server).
-  const { profile, user } = useAuth();
+  const { profile, user, isLoading } = useAuth();
   // Imprese e privati vedono la stessa pagina con contenuti e link diversi.
   const isBusiness = kindFromTarget(profile?.type) === "impresa";
 
@@ -119,7 +119,11 @@ export default function Dashboard() {
               : "Confrontiamo ogni settimana i requisiti dei bandi con il tuo profilo: qui trovi i bonus più compatibili, i preferiti e le scadenze imminenti."}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-4">
-            {!profile ? (
+            {isLoading ? (
+              // Profilo in lettura dal Drive: niente CTA "completa il profilo",
+              // che sparirebbe un istante dopo.
+              <div className="h-11 w-52 animate-pulse rounded-md bg-white/[0.06]" aria-hidden />
+            ) : !profile ? (
               <Link to="/profile" className={buttonVariants({ size: "lg" })} data-testid="cta-start-questionnaire">
                 <UserCheck className="size-4" /> Completa il tuo profilo
               </Link>
@@ -213,7 +217,7 @@ export default function Dashboard() {
         <Stat testId="stat-bonus-total" label="Bonus nel catalogo" value={d?.bonus_total} accent="text-ink" icon={Sparkles} to="/bonus" />
       </section>
 
-      {!profile && (
+      {!isLoading && !profile && (
         <section className="mt-6" data-testid="dashboard-no-profile-banner">
           <div className="rounded-2xl border border-signal/30 bg-signal/10 p-4 sm:flex sm:items-center sm:justify-between">
             <p className="text-sm text-signal">

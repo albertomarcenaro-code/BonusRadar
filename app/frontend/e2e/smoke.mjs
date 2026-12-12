@@ -156,16 +156,26 @@ try {
   check("header + hero della landing renderizzati", true);
   check("CTA verso /auth presente", (await page.getByTestId("landing-login").count()) > 0);
 
-  // Footer: la data è quella dell'ultimo build, quindi deve essere oggi.
+  // Footer: la data è quella dell'ultimo build. È "oggi" solo nel giorno del
+  // deploy, quindi il test (che deve passare ogni giorno) controlla che sia
+  // valida, coerente con l'istante del build e non nel futuro.
   // Il click deve ricaricare la pagina con una chiave ?v= nuova, per saltare
   // l'app-shell in cache e scaricare l'ultima versione pubblicata.
   const reloadBtn = page.getByTestId("landing-reload");
   await reloadBtn.waitFor({ state: "visible", timeout: 15000 });
-  const today = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" }).format(
-    new Date(),
-  );
   const footerDate = (await reloadBtn.innerText()).trim();
-  check("footer con la data di oggi", footerDate === today, `atteso ${today}, letto ${footerDate}`);
+  const buildIso = (await reloadBtn.getAttribute("data-build-time")) ?? "";
+  const buildMs = new Date(buildIso).getTime();
+  const buildStamp = Number.isFinite(buildMs)
+    ? new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" }).format(
+        new Date(buildMs),
+      )
+    : "";
+  check(
+    "footer con la data del build (valida, non futura)",
+    Boolean(buildIso) && footerDate === buildStamp && buildMs <= Date.now() + 86_400_000,
+    `letto ${footerDate}, build ${buildIso}`,
+  );
   const urlBefore = page.url();
   await Promise.all([
     page.waitForURL((u) => u.searchParams.has("v") && u.toString() !== urlBefore, { timeout: 15000 }),
@@ -213,8 +223,12 @@ try {
   await page.goto(`${BASE_URL}/dashboard`, { waitUntil: "domcontentloaded" });
   await page.getByTestId("dashboard-title").waitFor({ state: "visible", timeout: 20000 });
   check("sessione Drive → /dashboard con dashboard renderizzata", page.url().endsWith("/dashboard"));
+  // Prova positiva: la CTA del radar compare solo quando il profilo (letto dal
+  // Drive) è nello stato. Attendere quella evita il falso negativo del banner
+  // visto durante il caricamento.
+  await page.getByTestId("cta-radar-match").waitFor({ state: "visible", timeout: 20000 });
   check(
-    "profilo letto dal Drive (niente banner 'completa il profilo')",
+    "profilo letto dal Drive (CTA radar, niente banner 'completa il profilo')",
     (await page.getByTestId("dashboard-no-profile-banner").count()) === 0,
   );
 
