@@ -10,6 +10,7 @@ import {
   Sparkles,
   UserCheck,
 } from "lucide-react";
+import DeadlineReminders from "@/components/DeadlineReminders";
 import { buttonVariants } from "@/components/ui/button";
 import { MatchBadge } from "@/components/match";
 import { useComuniReady } from "@/hooks/useComuni";
@@ -92,6 +93,8 @@ export default function Dashboard() {
 
   return (
     <div>
+      {/* Promemoria delle scadenze: usa i dati già caricati da questa pagina. */}
+      <DeadlineReminders deadlines={d?.upcoming_deadlines ?? []} />
       <section className="panel relative overflow-hidden p-6 pb-5 sm:p-10 sm:pb-6 animate-rise">
         <div className="bg-grid-paper absolute inset-0" />
         <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full border border-accent/15">

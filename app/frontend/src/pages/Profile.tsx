@@ -37,6 +37,7 @@ import {
   useUploadAttachment,
 } from "@/lib/queries";
 import { useAuth } from "@/lib/authStore";
+import { REMINDER_DAYS, remindersEnabled, setRemindersEnabled } from "@/lib/deadlineReminders";
 import { CATEGORY_LABEL, DOC_STATUS_LABEL, EMPLOYMENT_LABEL, fmtDate, fmtDateTime } from "@/lib/format";
 import type { BonusTarget, FamilyMember, ProfileIn, UserProfile } from "@/lib/types";
 import { clearPendingKind, getPendingKind, kindFromTarget, setPendingKind, type UserKind } from "@/lib/userType";
@@ -564,9 +565,10 @@ function NotificationsCard() {
   const [permission, setPermission] = useState<NotificationPermission | null>(
     supported ? Notification.permission : null,
   );
+  const [reminders, setReminders] = useState(remindersEnabled);
 
-  // Nessun supporto o permesso già concesso: niente da chiedere.
-  if (permission === null || permission === "granted") return null;
+  // Nessun supporto del browser: non c'è nulla da configurare.
+  if (permission === null) return null;
 
   const ask = async () => {
     // Chrome Android mostra il prompt solo dentro un gesto utente: è questo click.
@@ -575,28 +577,82 @@ function NotificationsCard() {
     if (result === "granted") toast.success("Notifiche attivate: ti avviso quando ci sono nuovi bandi.");
   };
 
+  // Il promemoria è una notifica locale: compare quando l'app viene aperta.
+  const toggleReminders = async () => {
+    if (reminders) {
+      setRemindersEnabled(false);
+      setReminders(false);
+      toast.success("Promemoria delle scadenze disattivati.");
+      return;
+    }
+    let current = permission;
+    if (current !== "granted") {
+      current = await Notification.requestPermission();
+      setPermission(current);
+      if (current !== "granted") return;
+    }
+    setRemindersEnabled(true);
+    setReminders(true);
+    toast.success(`Promemoria attivati: un avviso ${REMINDER_DAYS} giorni prima della scadenza.`);
+  };
+
   return (
     <div
-      className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-white/[0.03] p-4 sm:flex-row sm:items-center"
+      className="mb-6 flex flex-col gap-4 rounded-xl border border-line bg-white/[0.03] p-4"
       data-testid="notifications-card"
     >
-      <Bell className="size-5 shrink-0 text-accent" />
-      <p className="flex-1 text-sm text-muted">
-        {permission === "denied"
-          ? "Le notifiche sono bloccate dal browser: sbloccale dalle impostazioni del sito per riceverle."
-          : "Vuoi un avviso quando il catalogo ha nuovi bandi compatibili con il tuo profilo?"}
-      </p>
-      {permission === "default" && (
-        <Button
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Bell className="size-5 shrink-0 text-accent" />
+        <p className="flex-1 text-sm text-muted">
+          {permission === "denied"
+            ? "Le notifiche sono bloccate dal browser: sbloccale dalle impostazioni del sito per riceverle."
+            : "Vuoi un avviso quando il catalogo ha nuovi bandi compatibili con il tuo profilo?"}
+        </p>
+        {permission === "default" && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 shrink-0"
+            onClick={() => void ask()}
+            data-testid="btn-enable-notifications"
+          >
+            <Bell className="size-4" /> Attiva notifiche
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center">
+        <Bell className="size-5 shrink-0 text-signal" />
+        <div className="flex-1">
+          <p className="text-sm text-ink">Promemoria delle scadenze</p>
+          <p className="text-xs text-muted">
+            {permission === "denied"
+              ? "Notifiche bloccate dal browser: sbloccale dalle impostazioni del sito per attivare i promemoria."
+              : `Un avviso ${REMINDER_DAYS} giorni prima del termine. Compare quando apri l'app: nessun server invia notifiche ad app chiusa.`}
+          </p>
+        </div>
+        <button
           type="button"
-          variant="outline"
-          className="h-10 shrink-0"
-          onClick={() => void ask()}
-          data-testid="btn-enable-notifications"
+          role="switch"
+          aria-checked={reminders}
+          aria-label="Promemoria delle scadenze"
+          disabled={permission === "denied"}
+          onClick={() => void toggleReminders()}
+          data-testid="toggle-deadline-reminders"
+          data-state={reminders ? "on" : "off"}
+          className={cn(
+            "flex h-7 w-12 shrink-0 items-center rounded-full border px-0.5 transition-colors duration-150 disabled:opacity-40",
+            reminders ? "border-accent/50 bg-accent/30" : "border-line bg-white/[0.06]",
+          )}
         >
-          <Bell className="size-4" /> Attiva notifiche
-        </Button>
-      )}
+          <span
+            className={cn(
+              "size-5 rounded-full bg-ink transition-transform duration-150",
+              reminders ? "translate-x-5" : "translate-x-0",
+            )}
+          />
+        </button>
+      </div>
     </div>
   );
 }
