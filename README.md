@@ -119,6 +119,16 @@ Production del progetto Sites (progetto `11d60866…`) e verifica con
 Il vecchio indirizzo `bonusradar.freebuff.app` appartiene al prodotto Freebuff
 Web, ormai sostituito da Sites: non riceve più questi deploy e non va usato.
 
+### Pagine pubbliche dei bandi
+
+`/bandi/`, `/bandi/categoria/<categoria>/`, `/bandi/<id>/` e `/sitemap.xml`
+sono generate dal Worker a ogni richiesta dai dati Supabase (cache di 5 minuti),
+quindi un bando nuovo compare dopo la run dello scraper senza aspettare un
+deploy. I template stanno in `deploy/bonus-pages.js`. Non esistono file statici
+per queste rotte: il runtime degli asset li servirebbe prima del Worker e
+l'indice, le categorie e la sitemap resterebbero fermi all'ultimo deploy. Se
+Supabase non risponde le pagine tornano 503, non un catalogo vuoto.
+
 ## Automazioni GitHub Actions
 
 - **CI** — typecheck + build su push/PR.

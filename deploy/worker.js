@@ -33,6 +33,13 @@
  */
 
 import { domainOf, normalizeName, parseSourcesCsv, urlKey } from "./sources-csv.js";
+import {
+  CATEGORY_LABEL,
+  renderBonusPage,
+  renderCategoryPage,
+  renderIndexPage,
+  renderSitemap,
+} from "./bonus-pages.js";
 
 const TABLE = "catalog_sources";
 const TABLE_REMOVED = "catalog_sources_removed";
@@ -60,6 +67,13 @@ const CHECK_HEAD_FALLBACK = new Set([400, 403, 405, 406, 501]);
 const BINARY_TYPE = /^(application\/(pdf|zip|gzip|octet-stream|msword|vnd)|image\/|audio\/|video\/)/;
 const MAX_IMPORTED_BONUSES = 2000;
 const TARGETS = ["persona", "impresa", "artigiani", "professionisti"];
+// Pagine pubbliche dei bandi: generate a richiesta dai dati Supabase, così un
+// bando nuovo compare senza aspettare un deploy. La cache evita una query a
+// ogni visita. Nessun file statico copre queste rotte: il runtime degli asset
+// li servirebbe prima del Worker e l'indice resterebbe fermo all'ultimo deploy.
+const BONUSES_TABLE = "bonuses";
+const BANDI_CACHE_SECONDS = 300;
+const BANDI_ID = /^[a-z0-9-]{6,64}$/i;
 
 const FIELDS = [
   "slug",
@@ -1186,8 +1200,148 @@ async function handleAdmin(request, env, url) {
   }
 }
 
+/**
+ * Righe attive del catalogo: la stessa regola e la stessa paginazione del sito
+ * (`listBonuses`). PostgREST tronca ogni risposta a 1000 righe: senza il ciclo
+ * i bandi oltre il migliaio resterebbero fuori da indice e sitemap.
+ */
+async function activeBonuses(env) {
+  const PAGE = 1000;
+  const rows = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = await supabase(
+      env,
+      `?select=*&order=created_at.asc,id.asc&limit=${PAGE}&offset=${from}`,
+      {},
+      BONUSES_TABLE,
+    );
+    if (!Array.isArray(page)) break;
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
+  return rows.filter((row) => row && row.is_active !== false && row.id && row.title);
+}
+
+/** Pagina minima per un indirizzo non valido o un bando sparito. */
+function emptyMessage(title, message, status) {
+  const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${title} | BonusRadar</title><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="background:#04060d;color:#e8eefc;font:16px/1.6 system-ui,sans-serif;padding:48px 20px;max-width:640px;margin:0 auto"><h1>${title}</h1><p>${message}</p><p><a style="color:#22d3ee" href="/bandi/">Tutti i bandi</a></p></body></html>`;
+  return new Response(html, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex",
+    },
+  });
+}
+
+function htmlResponse(html, status = 200) {
+  return new Response(html, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": `public, max-age=${BANDI_CACHE_SECONDS}`,
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+/** Cache dell'edge quando c'è: una query per URL ogni pochi minuti, non una per visita. */
+async function cached(request, ctx, build) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const key = new Request(request.url, { method: "GET" });
+  if (cache) {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  }
+  const response = await build();
+  if (cache && response.ok) {
+    const put = cache.put(key, response.clone());
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);
+    else await put;
+  }
+  return response;
+}
+
+/** `Date` più recente fra le righe, per `lastmod` della sitemap. */
+function newestDate(bonuses) {
+  return (
+    bonuses
+      .map((bonus) => String(bonus.created_at ?? bonus.discovered_at ?? ""))
+      .filter(Boolean)
+      .sort()
+      .pop() ?? new Date().toISOString()
+  );
+}
+
+/** `/bandi/…`: bando singolo, categoria o indice, con i dati appena letti. */
+async function serveBandi(request, env, url, ctx) {
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const categoryMatch = path.match(/^\/bandi\/categoria\/([a-z0-9-]+)$/i);
+  const bonusMatch = path.match(/^\/bandi\/([a-z0-9-]{6,64})$/i);
+
+  return cached(request, ctx, async () => {
+      if (path === "/bandi") {
+        const bonuses = await activeBonuses(env);
+        if (bonuses.length === 0) throw new Error("catalogo vuoto");
+        return htmlResponse(renderIndexPage(bonuses, newestDate(bonuses)).html);
+      }
+      if (categoryMatch) {
+        const category = categoryMatch[1].toLowerCase();
+        if (!CATEGORY_LABEL[category]) {
+          return emptyMessage("Categoria non trovata", "Questa categoria non esiste.", 404);
+        }
+        const bonuses = await activeBonuses(env);
+        const items = bonuses.filter((bonus) => (CATEGORY_LABEL[bonus.category] ? bonus.category : "altro") === category);
+        return htmlResponse(renderCategoryPage(category, items).html);
+      }
+      if (bonusMatch) {
+        const id = bonusMatch[1];
+        if (!BANDI_ID.test(id)) {
+          return emptyMessage("Bando non trovato", "Questo indirizzo non è valido.", 404);
+        }
+        const rows = await supabase(
+          env,
+          `?select=*&id=eq.${encodeURIComponent(id)}&limit=1`,
+          {},
+          BONUSES_TABLE,
+        );
+        const bonus = Array.isArray(rows) ? rows.find((row) => row && row.title) : null;
+        if (!bonus || bonus.is_active === false) {
+          return emptyMessage("Bando non trovato", "Questo bando non è più nel catalogo.", 404);
+        }
+        return htmlResponse(renderBonusPage(bonus).html);
+      }
+      return emptyMessage("Pagina non trovata", "Questo indirizzo non esiste.", 404);
+  }).catch(() => {
+    // Supabase non configurato o non raggiungibile: meglio un errore chiaro
+    // che la pagina dell'app al posto del bando (o un 404 falso).
+    return emptyMessage(
+      "Catalogo non disponibile",
+      "I bandi non sono raggiungibili in questo momento. Riprova tra poco.",
+      503,
+    );
+  });
+}
+
+/** `/sitemap.xml` aggiornata: i bandi nuovi entrano subito, senza deploy. */
+async function serveSitemap(request, env, ctx) {
+  return cached(request, ctx, async () => {
+    const bonuses = await activeBonuses(env);
+    if (bonuses.length === 0) throw new Error("catalogo vuoto");
+    return new Response(renderSitemap(bonuses, newestDate(bonuses)), {
+      headers: {
+        "content-type": "application/xml; charset=utf-8",
+        "cache-control": `public, max-age=${BANDI_CACHE_SECONDS}`,
+      },
+    });
+  }).catch(() =>
+    emptyMessage("Catalogo non disponibile", "La sitemap non è raggiungibile in questo momento.", 503),
+  );
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     let url;
     try {
       url = new URL(request.url);
@@ -1202,6 +1356,12 @@ export default {
     }
     if (url.pathname === "/api/admin" || url.pathname.startsWith("/api/admin/")) {
       return handleAdmin(request, env, url);
+    }
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (url.pathname === "/sitemap.xml") return serveSitemap(request, env, ctx);
+      if (url.pathname === "/bandi" || url.pathname.startsWith("/bandi/")) {
+        return serveBandi(request, env, url, ctx);
+      }
     }
     return env.ASSETS.fetch(request);
   },
