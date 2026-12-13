@@ -108,7 +108,7 @@ export default function Auth() {
               size="lg"
               onClick={handleSignIn}
               disabled={pending || isLoading}
-              className="h-12 gap-3 bg-white text-[#1f1f1f] hover:bg-white/90"
+              className="h-12 gap-3 bg-none bg-white text-[#1f1f1f] shadow-none hover:bg-white/90"
               data-testid="auth-google"
             >
               {pending ? <Loader2 className="size-4 animate-spin" /> : <GoogleMark />}
