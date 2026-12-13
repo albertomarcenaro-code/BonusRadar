@@ -1224,7 +1224,7 @@ async function activeBonuses(env) {
 
 /** Pagina minima per un indirizzo non valido o un bando sparito. */
 function emptyMessage(title, message, status) {
-  const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${title} | BonusRadar</title><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="background:#04060d;color:#e8eefc;font:16px/1.6 system-ui,sans-serif;padding:48px 20px;max-width:640px;margin:0 auto"><h1>${title}</h1><p>${message}</p><p><a style="color:#22d3ee" href="/bandi/">Tutti i bandi</a></p></body></html>`;
+  const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${title} | BonusRadar</title><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="background:#04060d;color:#e8eefc;font:16px/1.6 system-ui,sans-serif;padding:48px 20px;max-width:640px;margin:0 auto"><h1>${title}</h1><p>${message}</p><p><a style="color:#4c86e8" href="/bandi/">Tutti i bandi</a></p></body></html>`;
   return new Response(html, {
     status,
     headers: {

@@ -44,7 +44,7 @@ export default function AppShell() {
                 cn(
                   "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-150",
                   isActive
-                    ? "bg-white/[0.07] text-ink before:absolute before:left-0 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-accent before:shadow-[0_0_8px_rgba(34,211,238,0.9)]"
+                    ? "bg-white/[0.07] text-ink before:absolute before:left-0 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-accent before:shadow-[0_0_8px_rgba(28,96,215,0.9)]"
                     : "text-muted hover:bg-white/[0.04] hover:text-ink",
                 )
               }
@@ -111,7 +111,7 @@ export default function AppShell() {
             className={({ isActive }) =>
               cn(
                 "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-150",
-                isActive ? "text-accent [filter:drop-shadow(0_0_6px_rgba(34,211,238,0.7))]" : "text-dim",
+                isActive ? "text-accent [filter:drop-shadow(0_0_6px_rgba(28,96,215,0.7))]" : "text-dim",
               )
             }
           >

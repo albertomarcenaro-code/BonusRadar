@@ -192,7 +192,7 @@ export default function LiveScan({
           </div>
           <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/8">
             <div
-              className="h-full rounded-full bg-[linear-gradient(90deg,#22d3ee,#2f6bff)] transition-[width] duration-500 ease-out"
+              className="h-full rounded-full bg-[linear-gradient(90deg,#4c86e8,#1c60d7)] transition-[width] duration-500 ease-out"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -237,7 +237,7 @@ function RadarOrb({ scanning, reduced, portals }: { scanning: boolean; reduced: 
       {blips.map((b, i) => (
         <span
           key={i}
-          className={cn("absolute size-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(34,211,238,0.9)]", !reduced && "animate-pulse")}
+          className={cn("absolute size-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(28,96,215,0.9)]", !reduced && "animate-pulse")}
           style={{ top: b.top, left: b.left, animationDelay: b.delay }}
         />
       ))}

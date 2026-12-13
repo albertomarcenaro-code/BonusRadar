@@ -234,7 +234,7 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
             className={cn(
               "flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors duration-150",
               section === s.id
-                ? "border-accent/50 bg-accent/12 font-semibold text-ink shadow-[0_0_20px_-10px_rgba(34,211,238,0.7)]"
+                ? "border-accent/50 bg-accent/12 font-semibold text-ink shadow-[0_0_20px_-10px_rgba(28,96,215,0.7)]"
                 : "border-line bg-white/[0.03] text-muted hover:border-line-strong hover:text-ink",
             )}
             data-testid={`profile-section-${s.id}`}

@@ -1280,7 +1280,7 @@ export default function AdminSources() {
                   className={cn(
                     "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-150",
                     activeTab === t.id
-                      ? "text-accent [filter:drop-shadow(0_0_6px_rgba(34,211,238,0.7))]"
+                      ? "text-accent [filter:drop-shadow(0_0_6px_rgba(28,96,215,0.7))]"
                       : "text-dim",
                   )}
                 >

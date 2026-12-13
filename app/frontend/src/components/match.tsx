@@ -109,7 +109,7 @@ export function MatchFallbackCta({ compact = false }: { compact?: boolean }) {
       </p>
       <Link
         to="/profile"
-        className="shrink-0 rounded-lg bg-[linear-gradient(180deg,#8bf3ff,#22d3ee_45%,#0ea5e9)] px-3 py-1.5 text-center text-sm font-semibold text-[#03121b] transition-all duration-150 hover:brightness-105"
+        className="shrink-0 rounded-lg bg-[linear-gradient(180deg,#2a6fe0,#1c60d7_45%,#123f92)] px-3 py-1.5 text-center text-sm font-semibold text-white transition-all duration-150 hover:brightness-105"
         data-testid="match-fallback-cta"
       >
         Completa il profilo

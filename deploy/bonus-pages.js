@@ -113,7 +113,7 @@ ${extraHead}
 :root{color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:#04060d;color:#e8eefc;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:#22d3ee}
+a{color:#4c86e8}
 header,main,footer{max-width:820px;margin:0 auto;padding:0 20px}
 header{padding-top:28px;padding-bottom:8px}
 nav a{margin-right:16px;text-decoration:none;font-size:14px}
@@ -121,11 +121,11 @@ h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.15;margin:20px 0 8px}
 h2{font-size:1.15rem;margin:28px 0 8px}
 p{margin:8px 0}
 .meta{color:#9fb0c9;font-size:14px}
-.badge{display:inline-block;border:1px solid #22d3ee55;background:#22d3ee14;color:#22d3ee;border-radius:999px;padding:2px 10px;font-size:13px;margin:4px 8px 4px 0}
+.badge{display:inline-block;border:1px solid #4c86e855;background:#4c86e814;color:#4c86e8;border-radius:999px;padding:2px 10px;font-size:13px;margin:4px 8px 4px 0}
 ul{padding-left:20px}
 li{margin:6px 0}
 .card{background:#ffffff08;border:1px solid #ffffff1a;border-radius:14px;padding:16px 18px;margin:12px 0}
-.cta{display:inline-block;background:#22d3ee;color:#04060d;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 16px;margin:16px 0}
+.cta{display:inline-block;background:#1c60d7;color:#ffffff;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 16px;margin:16px 0}
 footer{border-top:1px solid #ffffff14;margin-top:40px;padding:16px 20px 32px;color:#9fb0c9;font-size:13px}
 </style>
 </head>

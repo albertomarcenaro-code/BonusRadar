@@ -130,7 +130,7 @@ export default function Landing() {
         {/* Barra di progresso di lettura */}
         <div className="h-px w-full bg-white/5">
           <div
-            className="h-px bg-[linear-gradient(90deg,#22d3ee,#2f6bff)] transition-[width] duration-150"
+            className="h-px bg-[linear-gradient(90deg,#4c86e8,#1c60d7)] transition-[width] duration-150"
             style={{ width: `${progress * 100}%` }}
             data-testid="landing-progress"
           />
@@ -163,7 +163,7 @@ export default function Landing() {
               <span
                 className={cn(
                   "rounded-full transition-all duration-300",
-                  on ? "h-6 w-[6px] bg-accent shadow-[0_0_10px_rgba(34,211,238,0.8)]" : "h-[1.5px] w-4 bg-white/25",
+                  on ? "h-6 w-[6px] bg-accent shadow-[0_0_10px_rgba(28,96,215,0.8)]" : "h-[1.5px] w-4 bg-white/25",
                 )}
               />
             </a>
@@ -188,7 +188,7 @@ export default function Landing() {
           <div className="absolute inset-0 overflow-hidden rounded-full">
             <div className="radar-sweep absolute inset-0 opacity-60" />
           </div>
-          <span className="absolute left-[58%] top-[30%] size-2 animate-pulse rounded-full bg-accent shadow-[0_0_10px_rgba(34,211,238,0.9)]" />
+          <span className="absolute left-[58%] top-[30%] size-2 animate-pulse rounded-full bg-accent shadow-[0_0_10px_rgba(28,96,215,0.9)]" />
           <span className="absolute left-[34%] top-[62%] size-1.5 animate-pulse rounded-full bg-positive" />
         </div>
 

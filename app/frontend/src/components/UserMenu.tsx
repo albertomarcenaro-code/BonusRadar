@@ -55,7 +55,7 @@ export default function UserMenu() {
         ) : (
           <UserRound className="size-4.5" />
         )}
-        <span className="absolute inset-0 rounded-full ring-accent/30 ring-offset-2 transition-shadow duration-150" style={{ boxShadow: open ? "0 0 0 2px rgba(34,211,238,0.3)" : undefined }} />
+        <span className="absolute inset-0 rounded-full ring-accent/30 ring-offset-2 transition-shadow duration-150" style={{ boxShadow: open ? "0 0 0 2px rgba(28,96,215,0.3)" : undefined }} />
       </button>
 
       {open && (

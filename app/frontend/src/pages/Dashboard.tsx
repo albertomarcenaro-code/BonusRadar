@@ -102,7 +102,7 @@ export default function Dashboard() {
           <div className="absolute inset-16 rounded-full border border-accent/20" />
           <div
             className={cn("absolute inset-0 rounded-full", running && "animate-radar")}
-            style={{ background: "conic-gradient(from 0deg, rgba(34,211,238,0.18), transparent 25%)" }}
+            style={{ background: "conic-gradient(from 0deg, rgba(28,96,215,0.18), transparent 25%)" }}
           />
         </div>
         <div className="relative max-w-2xl">
@@ -139,9 +139,9 @@ export default function Dashboard() {
                   aria-label="Scansiona il catalogo e confrontalo con il tuo profilo"
                   data-testid="cta-radar-match"
                   className={cn(
-                    "group relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-full text-[#03121b] transition duration-200",
-                    "bg-[linear-gradient(180deg,#8bf3ff_0%,#22d3ee_45%,#0ea5e9_100%)] shadow-[0_10px_30px_-12px_rgba(34,211,238,0.85)]",
-                    "hover:brightness-105 hover:shadow-[0_14px_34px_-10px_rgba(34,211,238,0.9)] active:brightness-95",
+                    "group relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-full text-white transition duration-200",
+                    "bg-[linear-gradient(180deg,#2a6fe0_0%,#1c60d7_45%,#123f92_100%)] shadow-[0_10px_30px_-12px_rgba(28,96,215,0.85)]",
+                    "hover:brightness-105 hover:shadow-[0_14px_34px_-10px_rgba(28,96,215,0.9)] active:brightness-95",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
                     matching ? "cursor-progress" : "cursor-pointer",
                   )}

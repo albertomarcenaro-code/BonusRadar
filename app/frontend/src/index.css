@@ -21,14 +21,14 @@
   /* Ink — ridefiniti per tema di sezione */
   --color-ink: #e9f0fa;
   --color-muted: #94a6c0;
-  --color-dim: #5f7089;
+  --color-dim: #6b7c96;
 
   --color-line: rgba(255, 255, 255, 0.09);
   --color-line-strong: rgba(255, 255, 255, 0.18);
 
-  --color-accent: #22d3ee;
-  --color-accent-2: #38bdf8;
-  --color-brand: #2f6bff;
+  --color-accent: #4c86e8;
+  --color-accent-2: #5b93f0;
+  --color-brand: #1c60d7;
   --color-signal: #f6a723;
   --color-positive: #34d399;
   --color-negative: #fb7185;
@@ -38,7 +38,7 @@
   --color-foreground: var(--color-ink);
   --color-border: var(--color-line);
   --color-input: rgba(255, 255, 255, 0.14);
-  --color-ring: rgba(34, 211, 238, 0.55);
+  --color-ring: rgba(76, 134, 232, 0.55);
   --color-destructive: var(--color-negative);
   --color-popover: var(--color-surface-2);
   --color-popover-foreground: var(--color-ink);
@@ -59,7 +59,7 @@
 /* Token di superficie — baseline SCURA */
 :root {
   color-scheme: dark;
-  --ring: rgba(34, 211, 238, 0.55);
+  --ring: rgba(76, 134, 232, 0.55);
   --line: rgba(255, 255, 255, 0.09);
   --glass-base: rgba(9, 14, 26, 0.72);
   --glass-top: rgba(255, 255, 255, 0.055);
@@ -67,10 +67,10 @@
   --glass-highlight: rgba(255, 255, 255, 0.07);
   --sub-bg: rgba(255, 255, 255, 0.03);
   --lift: 0 24px 60px -30px rgba(2, 8, 20, 0.9);
-  --hover-line: rgba(34, 211, 238, 0.4);
-  --hover-glow: 0 26px 60px -30px rgba(34, 211, 238, 0.55);
+  --hover-line: rgba(76, 134, 232, 0.45);
+  --hover-glow: 0 26px 60px -30px rgba(76, 134, 232, 0.5);
   --grid-line: rgba(255, 255, 255, 0.05);
-  --section-glow: rgba(34, 211, 238, 0.16);
+  --section-glow: rgba(28, 96, 215, 0.18);
 }
 
 /* Alias shadcn legacy (dark baseline) */
@@ -81,13 +81,13 @@
   --card-foreground: #e9f0fa;
   --popover: #0e1729;
   --popover-foreground: #e9f0fa;
-  --primary: #22d3ee;
+  --primary: #1c60d7;
   --primary-foreground: #03121b;
   --secondary: rgba(255, 255, 255, 0.06);
   --secondary-foreground: #e9f0fa;
   --muted: rgba(255, 255, 255, 0.06);
   --muted-foreground: #94a6c0;
-  --accent: rgba(34, 211, 238, 0.12);
+  --accent: rgba(76, 134, 232, 0.12);
   --accent-foreground: #e9f0fa;
   --destructive: #fb7185;
   --border: rgba(255, 255, 255, 0.09);
@@ -128,9 +128,9 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(120% 90% at 88% -10%, rgba(34, 211, 238, 0.16), transparent 55%),
-      radial-gradient(90% 70% at 6% 0%, rgba(47, 107, 255, 0.16), transparent 55%),
-      radial-gradient(80% 80% at 50% 120%, rgba(34, 211, 238, 0.08), transparent 60%),
+      radial-gradient(120% 90% at 88% -10%, rgba(28, 96, 215, 0.22), transparent 55%),
+      radial-gradient(90% 70% at 6% 0%, rgba(76, 134, 232, 0.16), transparent 55%),
+      radial-gradient(80% 80% at 50% 120%, rgba(28, 96, 215, 0.1), transparent 60%),
       linear-gradient(180deg, #04060d 0%, #05080f 40%, #04060d 100%);
   }
   h1,
@@ -142,7 +142,7 @@
     line-height: 1.12;
   }
   ::selection {
-    background: rgba(34, 211, 238, 0.3);
+    background: rgba(76, 134, 232, 0.35);
     color: #04121a;
   }
   :focus-visible {
@@ -208,7 +208,7 @@
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(140deg, rgba(34, 211, 238, 0.65), rgba(47, 107, 255, 0.25) 45%, transparent 75%);
+    background: linear-gradient(140deg, rgba(76, 134, 232, 0.7), rgba(28, 96, 215, 0.3) 45%, transparent 75%);
     -webkit-mask:
       linear-gradient(#000 0 0) content-box,
       linear-gradient(#000 0 0);
@@ -252,7 +252,7 @@
 
   /* Sweep del radar */
   .radar-sweep {
-    background: conic-gradient(from 0deg, rgba(34, 211, 238, 0.35), rgba(34, 211, 238, 0.05) 22%, transparent 30%);
+    background: conic-gradient(from 0deg, rgba(76, 134, 232, 0.35), rgba(76, 134, 232, 0.05) 22%, transparent 30%);
     animation: radar-spin 5.5s linear infinite;
     transform-origin: center;
   }
@@ -283,23 +283,23 @@
   /* TERMINALE / control desk (sezione radar) */
   .terminal {
     border-radius: var(--radius-2xl);
-    border: 1px solid rgba(34, 211, 238, 0.22);
+    border: 1px solid rgba(76, 134, 232, 0.24);
     background:
-      linear-gradient(180deg, rgba(34, 211, 238, 0.05) 0%, rgba(4, 7, 15, 0.9) 100%),
+      linear-gradient(180deg, rgba(28, 96, 215, 0.08) 0%, rgba(4, 7, 15, 0.9) 100%),
       #04070f;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 0 0 1px rgba(34, 211, 238, 0.06),
-      0 40px 90px -50px rgba(34, 211, 238, 0.7);
+      0 0 0 1px rgba(28, 96, 215, 0.1),
+      0 40px 90px -50px rgba(28, 96, 215, 0.75);
   }
   .terminal-line {
     animation: term-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .neon-ring {
-    border: 1px solid rgba(34, 211, 238, 0.35);
+    border: 1px solid rgba(76, 134, 232, 0.4);
     box-shadow:
-      0 0 24px -6px rgba(34, 211, 238, 0.55),
-      inset 0 0 40px -18px rgba(34, 211, 238, 0.7);
+      0 0 24px -6px rgba(28, 96, 215, 0.6),
+      inset 0 0 40px -18px rgba(28, 96, 215, 0.75);
   }
 }
 
@@ -319,12 +319,12 @@
   color-scheme: light;
   --color-ink: #0a1322;
   --color-muted: #4a5a72;
-  --color-dim: #7d8ba1;
+  --color-dim: #64748b;
   --color-line: rgba(9, 18, 34, 0.1);
   --color-line-strong: rgba(9, 18, 34, 0.18);
-  --color-accent: #0891b2;
-  --color-accent-2: #0ea5e9;
-  --ring: rgba(8, 145, 178, 0.5);
+  --color-accent: #1c60d7;
+  --color-accent-2: #4c86e8;
+  --ring: rgba(28, 96, 215, 0.5);
   --line: rgba(9, 18, 34, 0.1);
   --glass-base: rgba(255, 255, 255, 0.72);
   --glass-top: rgba(255, 255, 255, 0.95);
@@ -332,19 +332,19 @@
   --glass-highlight: rgba(255, 255, 255, 0.9);
   --sub-bg: rgba(9, 18, 34, 0.025);
   --lift: 0 26px 60px -34px rgba(15, 23, 42, 0.4);
-  --hover-line: rgba(8, 145, 178, 0.45);
-  --hover-glow: 0 26px 60px -30px rgba(8, 145, 178, 0.45);
+  --hover-line: rgba(28, 96, 215, 0.45);
+  --hover-glow: 0 26px 60px -30px rgba(28, 96, 215, 0.45);
   --grid-line: rgba(9, 18, 34, 0.055);
-  --section-glow: rgba(8, 145, 178, 0.1);
+  --section-glow: rgba(28, 96, 215, 0.12);
   background: linear-gradient(180deg, #ffffff 0%, #f7fafc 55%, #eef3f9 100%);
   color: var(--color-ink);
 }
 .section-light ::selection {
-  background: rgba(8, 145, 178, 0.22);
+  background: rgba(28, 96, 215, 0.22);
   color: #04121a;
 }
 .section-light .text-gradient {
-  background: linear-gradient(100deg, #0a1322 0%, #0891b2 52%, #2563eb 100%);
+  background: linear-gradient(100deg, #0a1322 0%, #1c60d7 52%, #123f92 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
