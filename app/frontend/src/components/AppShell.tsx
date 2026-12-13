@@ -57,7 +57,7 @@ export default function AppShell() {
 
       </aside>
 
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/10 bg-[#04060d]/85 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/10 bg-[#04070f]/85 px-4 py-3 backdrop-blur-xl lg:hidden">
         <NavLink to="/dashboard" className="flex items-center gap-2">
           <BrandLockup size="sm" />
         </NavLink>
@@ -69,7 +69,7 @@ export default function AppShell() {
 
       {profileError && (
         <div
-          className="flex items-center justify-center gap-2 border-b border-amber-400/20 bg-amber-400/[0.07] px-4 py-2.5 text-sm text-amber-200"
+          className="flex items-center justify-center gap-2 border-b border-signal/20 bg-signal/[0.07] px-4 py-2.5 text-sm text-signal"
           role="status"
           data-testid="profile-load-error"
         >
@@ -80,7 +80,7 @@ export default function AppShell() {
 
       {demoMode && (
         <div
-          className="flex items-center justify-center gap-2 border-b border-amber-400/20 bg-amber-400/[0.07] px-4 py-2.5 text-sm text-amber-200"
+          className="flex items-center justify-center gap-2 border-b border-signal/20 bg-signal/[0.07] px-4 py-2.5 text-sm text-signal"
           data-testid="demo-mode-banner"
         >
           <CloudOff className="size-4 shrink-0" />
@@ -101,7 +101,7 @@ export default function AppShell() {
         </div>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-white/10 bg-[#04060d]/90 backdrop-blur-xl lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-white/10 bg-[#04070f]/90 backdrop-blur-xl lg:hidden">
         {LINKS.map((l) => (
           <NavLink
             key={l.to}

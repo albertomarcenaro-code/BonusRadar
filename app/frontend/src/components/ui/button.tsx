@@ -14,7 +14,7 @@ const buttonVariants = cva(
         destructive: "bg-negative text-[#2a0410] hover:brightness-105",
         outline:
           "border border-white/12 bg-white/[0.04] text-ink backdrop-blur-sm hover:border-white/25 hover:bg-white/[0.08]",
-        secondary: "bg-white text-[#04060d] hover:bg-white/90",
+        secondary: "bg-white text-[#04070f] hover:bg-white/90",
         ghost: "text-muted hover:bg-white/[0.07] hover:text-ink",
         link: "text-accent underline-offset-4 hover:underline",
       },

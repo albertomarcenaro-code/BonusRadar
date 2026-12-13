@@ -13,10 +13,10 @@
   --font-heading: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --color-canvas: #04060d;
-  --color-canvas-2: #070b16;
-  --color-surface: #0a1020;
-  --color-surface-2: #0e1729;
+  --color-canvas: #04070f;
+  --color-canvas-2: #060b16;
+  --color-surface: #0a1121;
+  --color-surface-2: #0e1930;
 
   /* Ink — ridefiniti per tema di sezione */
   --color-ink: #e9f0fa;
@@ -75,11 +75,11 @@
 
 /* Alias shadcn legacy (dark baseline) */
 :root {
-  --background: #04060d;
+  --background: #04070f;
   --foreground: #e9f0fa;
-  --card: #0a1020;
+  --card: #0a1121;
   --card-foreground: #e9f0fa;
-  --popover: #0e1729;
+  --popover: #0e1930;
   --popover-foreground: #e9f0fa;
   --primary: #1c60d7;
   --primary-foreground: #03121b;
@@ -92,7 +92,7 @@
   --destructive: #fb7185;
   --border: rgba(255, 255, 255, 0.09);
   --input: rgba(255, 255, 255, 0.14);
-  --sidebar: #070b16;
+  --sidebar: #060b16;
   --sidebar-foreground: #e9f0fa;
   --sidebar-accent: rgba(255, 255, 255, 0.07);
   --sidebar-accent-foreground: #e9f0fa;
@@ -131,7 +131,7 @@
       radial-gradient(120% 90% at 88% -10%, rgba(28, 96, 215, 0.22), transparent 55%),
       radial-gradient(90% 70% at 6% 0%, rgba(76, 134, 232, 0.16), transparent 55%),
       radial-gradient(80% 80% at 50% 120%, rgba(28, 96, 215, 0.1), transparent 60%),
-      linear-gradient(180deg, #04060d 0%, #05080f 40%, #04060d 100%);
+      linear-gradient(180deg, #04070f 0%, #050a12 40%, #04070f 100%);
   }
   h1,
   h2,
@@ -143,7 +143,7 @@
   }
   ::selection {
     background: rgba(76, 134, 232, 0.35);
-    color: #04121a;
+    color: #e9f0fa;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -311,7 +311,7 @@
 .section-dark {
   background:
     radial-gradient(90% 60% at 85% 0%, var(--section-glow), transparent 60%),
-    linear-gradient(180deg, #04060d 0%, #060a14 55%, #04060d 100%);
+    linear-gradient(180deg, #04070f 0%, #060b16 55%, #04070f 100%);
   color: var(--color-ink);
 }
 
@@ -341,7 +341,7 @@
 }
 .section-light ::selection {
   background: rgba(28, 96, 215, 0.22);
-  color: #04121a;
+  color: #0a1322;
 }
 .section-light .text-gradient {
   background: linear-gradient(100deg, #0a1322 0%, #1c60d7 52%, #123f92 100%);

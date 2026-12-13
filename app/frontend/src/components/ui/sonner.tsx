@@ -7,12 +7,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       style={
         {
-          "--normal-bg": "#0e1729",
+          "--normal-bg": "#0e1930",
           "--normal-text": "#e9f0fa",
           "--normal-border": "rgba(255, 255, 255, 0.12)",
-          "--success-bg": "#0e1729",
+          "--success-bg": "#0e1930",
           "--success-text": "#34d399",
-          "--error-bg": "#0e1729",
+          "--error-bg": "#0e1930",
           "--error-text": "#fb7185",
         } as React.CSSProperties
       }

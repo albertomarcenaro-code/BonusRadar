@@ -105,7 +105,7 @@ export default function Landing() {
       <header
         className={cn(
           "fixed inset-x-0 top-0 z-50 transition-all duration-300",
-          scrolled ? "border-b border-white/10 bg-[#04060d]/85 backdrop-blur-xl" : "border-b border-transparent",
+          scrolled ? "border-b border-white/10 bg-[#04070f]/85 backdrop-blur-xl" : "border-b border-transparent",
         )}
         data-testid="landing-header"
       >

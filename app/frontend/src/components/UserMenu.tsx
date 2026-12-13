@@ -60,7 +60,7 @@ export default function UserMenu() {
 
       {open && (
         <div
-          className="absolute right-0 top-11 z-50 w-64 rounded-xl border border-white/12 bg-[#0b1220]/95 p-1.5 shadow-2xl backdrop-blur-xl"
+          className="absolute right-0 top-11 z-50 w-64 rounded-xl border border-white/12 bg-[#0e1930]/95 p-1.5 shadow-2xl backdrop-blur-xl"
           role="menu"
           data-testid="user-menu"
         >

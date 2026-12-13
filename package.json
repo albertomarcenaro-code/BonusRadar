@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "cd app/frontend && npm run dev",
     "build": "npm --prefix app/frontend ci --include=dev --no-audit --no-fund && rm -rf dist && mkdir -p dist && cd app/frontend && node --env-file-if-exists=../../.env.local node_modules/typescript/bin/tsc -b && VITE_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) node --env-file-if-exists=../../.env.local node_modules/vite/bin/vite.js build && rm -f dist/data/incentivi_import.json dist/data/opendata_import.json && cp -R dist/. ../../dist/",
-    "preview": "cd app/frontend && npm run preview"
+    "preview": "cd app/frontend && npm run preview",
+    "brand:assets": "python3 scripts/render_brand_assets.py"
   },
   "dependencies": {
     "react": "^18.3.1",

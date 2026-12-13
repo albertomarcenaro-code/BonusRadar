@@ -60,7 +60,7 @@ function fmtDate(value: string | null): string {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#0b0f1a] p-5">
+    <div className="rounded-xl border border-white/[0.08] bg-[#0a1121] p-5">
       <h3 className="mb-4 font-display text-sm font-semibold uppercase tracking-wider text-dim">{title}</h3>
       {children}
     </div>
@@ -73,14 +73,14 @@ function PipelineSchema({ status, pubblicati }: { status: ScraperStatus; pubblic
   const estrattiDb = status.catalog.righe_in_bonuses;
   const max = Math.max(totali, conCandidati, estrattiDb, pubblicati, 1);
   const nodes = [
-    { label: "Fonti registrate", value: totali, color: "#3b82f6" },
+    { label: "Fonti registrate", value: totali, color: "#1c60d7" },
     { label: "Con candidati", value: conCandidati, color: "#14b8a6" },
-    { label: "Estratti in DB", value: estrattiDb, color: "#8b5cf6" },
-    { label: "Pubblicati", value: pubblicati, color: "#22c55e" },
+    { label: "Estratti in DB", value: estrattiDb, color: "#5b93f0" },
+    { label: "Pubblicati", value: pubblicati, color: "#34d399" },
   ];
   const llmPct = status.run.llm_budget > 0 ? (status.run.llm_chiamate / status.run.llm_budget) * 100 : 0;
-  const llmColor = llmPct > 90 ? "text-red-400" : llmPct >= 70 ? "text-yellow-400" : "text-green-400";
-  const llmBar = llmPct > 90 ? "bg-red-400" : llmPct >= 70 ? "bg-yellow-400" : "bg-green-400";
+  const llmColor = llmPct > 90 ? "text-negative" : llmPct >= 70 ? "text-signal" : "text-positive";
+  const llmBar = llmPct > 90 ? "bg-negative" : llmPct >= 70 ? "bg-signal" : "bg-positive";
   return (
     <Card title="Pipeline importazione">
       <div className="space-y-3">
@@ -124,11 +124,11 @@ function CatalogDonut({
 }) {
   const aperti = Math.max(0, status.catalog.estratti - status.catalog.notizie);
   const segments = [
-    { label: "Aperti", value: aperti, color: "#22c55e" },
-    { label: "Open data incentivi", value: openDataCount, color: "#8b5cf6" },
-    { label: "Quarantena", value: status.catalog.quarantena, color: "#f59e0b" },
-    { label: "Scaduti", value: status.catalog.scaduti, color: "#ef4444" },
-    { label: "Notizie", value: status.catalog.notizie, color: "#3b82f6" },
+    { label: "Aperti", value: aperti, color: "#34d399" },
+    { label: "Open data incentivi", value: openDataCount, color: "#5b93f0" },
+    { label: "Quarantena", value: status.catalog.quarantena, color: "#f6a723" },
+    { label: "Scaduti", value: status.catalog.scaduti, color: "#fb7185" },
+    { label: "Notizie", value: status.catalog.notizie, color: "#1c60d7" },
   ];
   // Il totale è la somma degli spicchi: `righe_in_bonuses` conta anche righe
   // fuori da queste categorie e lascerebbe un vuoto nell'anello.
@@ -161,9 +161,9 @@ function CatalogDonut({
   ];
   const qColor = (v: number | null) => {
     if (v === null) return "text-dim";
-    if (v >= 80) return "text-green-400";
-    if (v >= 50) return "text-yellow-400";
-    return "text-red-400";
+    if (v >= 80) return "text-positive";
+    if (v >= 50) return "text-signal";
+    return "text-negative";
   };
   return (
     <Card title="Stato catalogo">
@@ -198,7 +198,7 @@ function CatalogDonut({
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
               <div
-                className={cn("h-full rounded-full", q.value === null ? "bg-white/20" : q.value >= 80 ? "bg-green-400" : q.value >= 50 ? "bg-yellow-400" : "bg-red-400")}
+                className={cn("h-full rounded-full", q.value === null ? "bg-white/20" : q.value >= 80 ? "bg-positive" : q.value >= 50 ? "bg-signal" : "bg-negative")}
                 style={{ width: `${q.value ?? 0}%` }}
               />
             </div>
@@ -232,7 +232,7 @@ function SourcesDistribution({
               <span className="font-mono text-ink">{val}</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
-              <div className="h-full rounded-full bg-blue-400" style={{ width: `${(val / maxCat) * 100}%` }} />
+              <div className="h-full rounded-full bg-brand" style={{ width: `${(val / maxCat) * 100}%` }} />
             </div>
           </div>
         ))}
@@ -240,9 +240,9 @@ function SourcesDistribution({
       <div className="mt-4">
         <div className="mb-1 text-xs text-dim">Stato fonti</div>
         <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.06]">
-          <div className="bg-green-400" style={{ width: `${(statusCounts.ok / total) * 100}%` }} />
-          <div className="bg-yellow-400" style={{ width: `${(statusCounts.slow / total) * 100}%` }} />
-          <div className="bg-red-400" style={{ width: `${(statusCounts.down / total) * 100}%` }} />
+          <div className="bg-positive" style={{ width: `${(statusCounts.ok / total) * 100}%` }} />
+          <div className="bg-signal" style={{ width: `${(statusCounts.slow / total) * 100}%` }} />
+          <div className="bg-negative" style={{ width: `${(statusCounts.down / total) * 100}%` }} />
           <div className="bg-gray-500" style={{ width: `${(statusCounts.unknown / total) * 100}%` }} />
         </div>
         <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-dim">
@@ -257,7 +257,7 @@ function SourcesDistribution({
           <div className="mb-2 text-xs text-dim">Fonti senza candidati</div>
           <div className="flex flex-wrap gap-1">
             {senzaCandidati.map((m) => (
-              <span key={m} className="rounded-full border border-red-400/30 bg-red-400/10 px-2 py-0.5 text-[11px] text-red-400">
+              <span key={m} className="rounded-full border border-red-400/30 bg-negative/10 px-2 py-0.5 text-[11px] text-negative">
                 {m}
               </span>
             ))}
@@ -293,9 +293,9 @@ function CriteriSchema({ stats, error }: { stats: CriteriStats | null; error: st
   }
   const total = stats.totale || 1;
   const items = [
-    { label: "Strutturato", value: stats.strutturato, color: "#22c55e" },
-    { label: "Parziale", value: stats.parziale, color: "#f59e0b" },
-    { label: "Assente", value: stats.assente, color: "#ef4444" },
+    { label: "Strutturato", value: stats.strutturato, color: "#34d399" },
+    { label: "Parziale", value: stats.parziale, color: "#f6a723" },
+    { label: "Assente", value: stats.assente, color: "#fb7185" },
   ];
   return (
     <Card title="Criteri & match">
@@ -407,7 +407,7 @@ export function AdminDashboard() {
     return (
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-48 animate-pulse rounded-xl border border-white/[0.08] bg-[#0b0f1a]" />
+          <div key={i} className="h-48 animate-pulse rounded-xl border border-white/[0.08] bg-[#0a1121]" />
         ))}
       </div>
     );
@@ -440,7 +440,7 @@ export function AdminDashboard() {
         <CatalogDonut status={status} openDataCount={openDataCount} quality={quality} />
         {sourcesError ? (
           <Card title="Distribuzione fonti">
-            <div className="text-sm text-red-400">{sourcesError}</div>
+            <div className="text-sm text-negative">{sourcesError}</div>
           </Card>
         ) : (
           <SourcesDistribution sources={sources} senzaCandidati={status.sources.senza_candidati ?? []} />

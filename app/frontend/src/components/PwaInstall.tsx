@@ -128,7 +128,7 @@ function InstallCard({
           className="size-16 rounded-[1.35rem] shadow-[0_10px_28px_rgba(0,0,0,0.45)] ring-1 ring-white/15"
         />
         {!installed && (
-          <span className="absolute -bottom-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-accent text-[#04060d] ring-2 ring-[#060a14]">
+          <span className="absolute -bottom-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-accent text-[#04070f] ring-2 ring-[#060b16]">
             <ArrowDownToLine className="size-3.5" strokeWidth={2.4} />
           </span>
         )}

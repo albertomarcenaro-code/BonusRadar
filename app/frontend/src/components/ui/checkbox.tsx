@@ -12,7 +12,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
         "peer size-[18px] shrink-0 rounded-[6px] border border-white/15 bg-white/[0.04] shadow-none transition-all outline-none",
         "focus-visible:border-accent/70 focus-visible:ring-2 focus-visible:ring-accent/30",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        "data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-[#04121a]",
+        "data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-[#04070f]",
         className,
       )}
       {...props}

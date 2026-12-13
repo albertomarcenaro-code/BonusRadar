@@ -1268,7 +1268,7 @@ export default function AdminSources() {
             {/* Navigazione in basso su mobile, come nella shell dell'app. */}
             <nav
               aria-label="Sezioni amministrazione"
-              className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-white/10 bg-[#04060d]/90 backdrop-blur-xl lg:hidden"
+              className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-white/10 bg-[#04070f]/90 backdrop-blur-xl lg:hidden"
             >
               {ADMIN_TABS.map((t) => (
                 <button

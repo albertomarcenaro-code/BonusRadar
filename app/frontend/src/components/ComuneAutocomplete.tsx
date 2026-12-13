@@ -99,7 +99,7 @@ export function ComuneAutocomplete({
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute top-full z-50 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-white/12 bg-[#0b1220]/95 p-1 text-sm shadow-2xl backdrop-blur-xl"
+          className="absolute top-full z-50 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-white/12 bg-[#0e1930]/95 p-1 text-sm shadow-2xl backdrop-blur-xl"
         >
           {results.length === 0 ? (
             <li className="px-3 py-2 text-muted">Nessun comune trovato: controlla la grafia.</li>

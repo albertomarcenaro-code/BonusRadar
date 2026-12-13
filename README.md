@@ -30,6 +30,7 @@ scripts/check_sources.py  # controllo HEAD/GET delle fonti (workflow diagnostico
 scripts/import_incentivi.py   # open data MIMIT → incentivi_import.json (non versionato)
 scripts/import_opendata.py    # sorgenti JSON/CSV strutturate → opendata_import.json (non versionato)
 scripts/import_store.py       # copia durevole dei file di import su Supabase Storage
+scripts/render_brand_assets.py # icone PWA, favicon e splash dal gradiente del marchio
 deploy/worker.js       # Worker del sito: asset statici + API /api/admin/*
 supabase_schema.sql    # schema completo + policy RLS + bucket storage
 supabase_catalog_sources.sql  # tabella catalog_sources: fonti monitorate dallo scraper
@@ -81,6 +82,7 @@ si gestiscono da Settings → Environment).
 | `python3 scripts/scraper.py` | root | aggiorna catalogo (JSON + Supabase se le chiavi ci sono) |
 | `python3 scripts/check_sources.py --dry-run` | root | controlla le fonti senza scrivere su Supabase |
 | `python3 scripts/check_sources.py --url https://www.inps.it/` | root | prova HEAD/GET su una URL libera, senza database |
+| `npm run brand:assets` | root | rigenera icone PWA, favicon e splash con il gradiente del marchio |
 
 ## Verifiche automatiche
 

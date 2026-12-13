@@ -85,7 +85,7 @@ export default function Auth() {
 
           {sessionExpired && (
             <div
-              className="mt-6 rounded-lg border border-amber-400/25 bg-amber-400/[0.07] p-3 text-sm text-amber-200"
+              className="mt-6 rounded-lg border border-signal/25 bg-signal/[0.07] p-3 text-sm text-signal"
               role="status"
               data-testid="auth-session-expired"
             >
@@ -95,7 +95,7 @@ export default function Auth() {
 
           {profileError && (
             <div
-              className="mt-3 rounded-lg border border-amber-400/25 bg-amber-400/[0.07] p-3 text-sm text-amber-200"
+              className="mt-3 rounded-lg border border-signal/25 bg-signal/[0.07] p-3 text-sm text-signal"
               role="status"
               data-testid="profile-load-error"
             >
@@ -125,7 +125,7 @@ export default function Auth() {
             </p>
 
             {!googleConfigured && (
-              <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.07] p-3 text-xs text-amber-200">
+              <div className="rounded-lg border border-signal/25 bg-signal/[0.07] p-3 text-xs text-signal">
                 Accesso con Google non ancora configurato in questo ambiente.
                 <Button type="button" variant="outline" size="lg" className="mt-3 w-full" onClick={() => nav(returnTo)} data-testid="auth-demo-entry">
                   Entra in modalità demo
