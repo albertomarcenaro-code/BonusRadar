@@ -1246,19 +1246,29 @@ function htmlResponse(html, status = 200) {
   });
 }
 
-/** Cache dell'edge quando c'è: una query per URL ogni pochi minuti, non una per visita. */
+/**
+ * Cache in memoria, per isolate: una query per URL ogni 5 minuti, non una per
+ * visita. `caches.default` non è disponibile su Sites ("This Worker is not
+ * permitted to access the default cache"), quindi niente Cache API.
+ */
+const BANDI_CACHE = new Map();
+const BANDI_CACHE_MAX = 200;
+
 async function cached(request, ctx, build) {
-  const cache = typeof caches !== "undefined" ? caches.default : null;
-  const key = new Request(request.url, { method: "GET" });
-  if (cache) {
-    const hit = await cache.match(key);
-    if (hit) return hit;
-  }
+  const now = Date.now();
+  const hit = BANDI_CACHE.get(request.url);
+  if (hit && hit.expires > now) return hit.response.clone();
+
   const response = await build();
-  if (cache && response.ok) {
-    const put = cache.put(key, response.clone());
-    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);
-    else await put;
+  if (response.ok) {
+    BANDI_CACHE.set(request.url, {
+      expires: now + BANDI_CACHE_SECONDS * 1000,
+      response: response.clone(),
+    });
+    for (const [key, entry] of BANDI_CACHE) {
+      if (BANDI_CACHE.size <= BANDI_CACHE_MAX) break;
+      if (entry.expires <= now || BANDI_CACHE.size > BANDI_CACHE_MAX) BANDI_CACHE.delete(key);
+    }
   }
   return response;
 }
@@ -1313,12 +1323,12 @@ async function serveBandi(request, env, url, ctx) {
         return htmlResponse(renderBonusPage(bonus).html);
       }
       return emptyMessage("Pagina non trovata", "Questo indirizzo non esiste.", 404);
-  }).catch((err) => {
+  }).catch(() => {
     // Supabase non configurato o non raggiungibile: meglio un errore chiaro
     // che la pagina dell'app al posto del bando (o un 404 falso).
     return emptyMessage(
       "Catalogo non disponibile",
-      `I bandi non sono raggiungibili in questo momento. Riprova tra poco. [${String(err && err.message).slice(0, 200)}]`,
+      "I bandi non sono raggiungibili in questo momento. Riprova tra poco.",
       503,
     );
   });
