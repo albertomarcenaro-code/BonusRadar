@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import BrandLockup, { BRAND_GRADIENT } from "@/components/BrandLockup";
+import BrandLockup from "@/components/BrandLockup";
+import LogoMark from "@/components/LogoMark";
 import { Button } from "@/components/ui/button";
 import { PROFILE_LOAD_ERROR_MESSAGE, SESSION_EXPIRED_MESSAGE, useAuth } from "@/lib/authStore";
 
@@ -157,29 +158,7 @@ export default function Auth() {
         <div className="bg-grid-paper absolute inset-0 opacity-40" />
         <div className="absolute inset-0 bg-gradient-to-t from-canvas-2 via-canvas-2/40 to-transparent" />
         <div className="relative flex h-full flex-col justify-end p-14 text-ink">
-          <span
-            className="grid size-14 place-items-center rounded-2xl"
-            style={{
-              backgroundImage: BRAND_GRADIENT,
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.35), 0 16px 34px -18px rgba(28,96,215,0.95)",
-            }}
-          >
-            <span
-              aria-hidden
-              className="size-9"
-              style={{
-                backgroundColor: "#ffffff",
-                WebkitMaskImage: "url(/logo/logo-mark-white.png)",
-                maskImage: "url(/logo/logo-mark-white.png)",
-                WebkitMaskSize: "contain",
-                maskSize: "contain",
-                WebkitMaskRepeat: "no-repeat",
-                maskRepeat: "no-repeat",
-                WebkitMaskPosition: "center",
-                maskPosition: "center",
-              }}
-            />
-          </span>
+          <LogoMark size={56} className="rounded-2xl" />
           <p className="mt-6 font-heading text-4xl font-bold leading-tight">
             Una radar sui bonus
             <br />

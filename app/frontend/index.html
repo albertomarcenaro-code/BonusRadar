@@ -25,12 +25,11 @@
       href="/fonts/inter-latin.woff2"
       crossorigin
     />
-    <!-- Splash: identico allo splash nativo di Android. Android disegna
-         l'icona di /icon-splash.png in un riquadro di 288 dp (visibile solo il
-         cerchio centrale da 192 dp): qui lo stesso PNG è grande 288 px, quindi
-         glifo, misura e blu coincidono. La scritta compare sotto con una
-         dissolvenza, senza spostare il glifo. -->
-    <link rel="preload" as="image" href="/icon-splash.png" />
+    <!-- Splash web: fondo con il gradiente del marchio e glifo bianco.
+         Android usa /icon-splash.png su background_color piatto: il PNG è solo
+         il glifo, così non appare un quadrato sopra il fondo. La scritta
+         compare sotto con una dissolvenza, senza spostare il glifo. -->
+    <link rel="preload" as="image" href="/logo/logo-mark-white.png" />
     <link rel="preload" as="image" href="/logo/splash-wordmark.webp" />
     <style>
       #splash {
@@ -40,19 +39,22 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        /* Blu piatto identico a background_color del manifest e a icon-splash.png. */
-        background: #1a50d0;
+        /* Gradiente del marchio: azzurro → blu. */
+        background: linear-gradient(135deg, #3aa5f5 0%, #1f63e8 55%, #1c3cb8 100%);
         transition: opacity 0.35s ease;
       }
-      /* Stessa misura del riquadro dell'icona nativa: 288 dp = 288 px CSS. */
-      #splash img.glyph {
+      /* Glifo bianco, ricavato dal PNG usato come maschera. */
+      #splash .glyph {
         display: block;
-        width: 288px;
-        height: 288px;
+        width: 176px;
+        height: 176px;
+        background: #ffffff;
+        -webkit-mask: url(/logo/logo-mark-white.png) center / contain no-repeat;
+        mask: url(/logo/logo-mark-white.png) center / contain no-repeat;
       }
       #splash img.wordmark {
         position: absolute;
-        top: calc(50% + 91px);
+        top: calc(50% + 82px);
         left: 50%;
         width: 172px;
         height: auto;
@@ -82,7 +84,7 @@
   </head>
   <body>
     <div id="splash" aria-hidden="true">
-      <img class="glyph" src="/icon-splash.png" alt="" width="512" height="512" />
+      <span class="glyph" aria-hidden></span>
       <img
         class="wordmark"
         src="/logo/splash-wordmark.webp"
