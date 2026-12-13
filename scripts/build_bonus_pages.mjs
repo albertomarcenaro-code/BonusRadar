@@ -1,10 +1,15 @@
 /**
  * Pagine pubbliche e statiche per i bandi, per categoria e indice.
  *
- * Il catalogo (`public/data/bonuses.json`) è letto dal client: Google non vede
- * le schede. Questo script genera, durante il build di deploy, una pagina HTML
- * per ogni bando con titolo, descrizione e dati strutturati, più una pagina
- * per categoria, un indice e la sitemap.
+ * Il catalogo non è nel sorgente: lo legge il client da Supabase (tabella
+ * `bonuses`) e solo in demo dal file `public/data/bonuses.json`. Google non
+ * vede le schede, quindi questo script genera, durante il build di deploy, una
+ * pagina HTML per ogni bando con titolo, descrizione e dati strutturati, più
+ * una pagina per categoria, un indice e la sitemap.
+ *
+ * La fonte è la stessa del sito: Supabase quando è configurato (stesse
+ * variabili VITE_*), il JSON solo quando il sito sarebbe in demo. Il build
+ * fallisce se il catalogo è vuoto o molto più piccolo del solito.
  *
  *   node scripts/build_bonus_pages.mjs [cartella-dist]
  *
@@ -16,6 +21,10 @@ import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CATALOG = join(ROOT, "app/frontend/public/data/bonuses.json");
+/** Soglia assoluta: sotto questo numero il catalogo è rotto. */
+const MIN_BONUSES = 50;
+/** Soglia relativa: meno della metà del JSON di riferimento è un crollo. */
+const MIN_SHARE = 0.5;
 const OUT = resolve(ROOT, process.argv[2] ?? "app/frontend/dist");
 const ORIGIN = "https://bonusradar.freebuff.page";
 
@@ -219,10 +228,94 @@ function categoryPage(category, bonuses) {
   });
 }
 
+/** Origine del progetto Supabase, tollerando un URL incollato con `/rest/v1`. */
+function supabaseOrigin() {
+  const raw = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  return raw.replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+}
+
+function supabaseKey() {
+  return (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+}
+
+/** Il sito usa Supabase quando URL e chiave sono nel bundle: stessa regola qui. */
+function usesSupabase() {
+  return Boolean(supabaseOrigin() && supabaseKey());
+}
+
+async function readJsonBonuses() {
+  try {
+    const catalog = JSON.parse(await readFile(CATALOG, "utf8"));
+    return {
+      bonuses: (catalog.bonuses ?? []).filter((bonus) => bonus && bonus.id && bonus.title),
+      generatedAt: catalog.generated_at,
+    };
+  } catch {
+    return { bonuses: [], generatedAt: null };
+  }
+}
+
+/** Righe della tabella `bonuses`, come le legge il sito (stessa paginazione). */
+async function fetchSupabaseBonuses() {
+  const origin = supabaseOrigin();
+  const key = supabaseKey();
+  const headers = { apikey: key, Accept: "application/json" };
+  // La service_role storica è un JWT: va anche in Authorization.
+  if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
+
+  const PAGE = 1000;
+  const rows = [];
+  for (let from = 0; ; from += PAGE) {
+    const res = await fetch(
+      `${origin}/rest/v1/bonuses?select=*&order=created_at.asc,id.asc&limit=${PAGE}&offset=${from}`,
+      { headers },
+    );
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error(`Supabase bonuses: HTTP ${res.status} — ${text.slice(0, 200)}`);
+    }
+    const page = JSON.parse(text);
+    if (!Array.isArray(page)) throw new Error("Supabase bonuses: risposta non valida");
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
+
+  // Stessa regola del sito: lo storico (`is_active = false`) resta fuori.
+  const active = rows.filter((row) => row && row.is_active !== false && row.id && row.title);
+  const newest = active
+    .map((row) => String(row.created_at ?? ""))
+    .filter(Boolean)
+    .sort()
+    .pop();
+  return { bonuses: active.map((row) => ({ ...row, discovered_at: row.created_at ?? row.discovered_at })), generatedAt: newest };
+}
+
+/** Ferma il build se il catalogo è vuoto o è crollato rispetto al solito. */
+function assertCatalog(bonuses, referenceCount, source) {
+  if (bonuses.length === 0) {
+    throw new Error(`Catalogo vuoto da ${source}: build fermato, niente pagine senza bandi.`);
+  }
+  if (bonuses.length < MIN_BONUSES) {
+    throw new Error(
+      `Catalogo troppo piccolo da ${source}: ${bonuses.length} bandi (minimo ${MIN_BONUSES}). Build fermato.`,
+    );
+  }
+  if (referenceCount > 0 && bonuses.length < referenceCount * MIN_SHARE) {
+    throw new Error(
+      `Catalogo molto più piccolo da ${source}: ${bonuses.length} bandi contro ${referenceCount} attesi. Build fermato.`,
+    );
+  }
+}
+
 async function main() {
-  const catalog = JSON.parse(await readFile(CATALOG, "utf8"));
-  const bonuses = (catalog.bonuses ?? []).filter((bonus) => bonus && bonus.id && bonus.title);
-  const generatedAt = catalog.generated_at || new Date().toISOString();
+  const reference = await readJsonBonuses();
+  const source = usesSupabase() ? "Supabase (tabella bonuses)" : "public/data/bonuses.json (demo)";
+  const catalog = usesSupabase()
+    ? await fetchSupabaseBonuses()
+    : { bonuses: reference.bonuses, generatedAt: reference.generatedAt };
+  const bonuses = catalog.bonuses;
+  assertCatalog(bonuses, reference.bonuses.length, source);
+  const generatedAt = catalog.generatedAt || new Date().toISOString();
 
   await rm(join(OUT, "bandi"), { recursive: true, force: true });
   const urls = [`${ORIGIN}/`, `${ORIGIN}/bonus`, `${ORIGIN}/bandi/`];
@@ -314,7 +407,7 @@ ${urls
   );
 
   console.log(
-    `Pagine bandi: ${bonuses.length} · categorie: ${byCategory.size} · URL in sitemap: ${urls.length}`,
+    `Fonte: ${source} · pagine bandi: ${bonuses.length} · categorie: ${byCategory.size} · URL in sitemap: ${urls.length}`,
   );
 }
 
