@@ -58,6 +58,9 @@ export default defineConfig({
         // caricato solo dal profilo: fuori dal precache, così il primo
         // caricamento non se lo scarica in background.
         globIgnores: ["**/data/incentivi_import.json", "**/comuni-*.js"],
+        // Le pagine pubbliche le genera il Worker: il service worker non deve
+        // rispondere con l'app, altrimenti la navigazione finisce sulla home.
+        navigateFallbackDenylist: [/^\/bandi\//, /^\/bandi$/, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
         // Il chunk dei comuni non è precacheato, ma una volta scaricato dal
         // profilo resta in cache: così l'autocomplete funziona anche offline.
         runtimeCaching: [
