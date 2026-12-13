@@ -1313,12 +1313,12 @@ async function serveBandi(request, env, url, ctx) {
         return htmlResponse(renderBonusPage(bonus).html);
       }
       return emptyMessage("Pagina non trovata", "Questo indirizzo non esiste.", 404);
-  }).catch(() => {
+  }).catch((err) => {
     // Supabase non configurato o non raggiungibile: meglio un errore chiaro
     // che la pagina dell'app al posto del bando (o un 404 falso).
     return emptyMessage(
       "Catalogo non disponibile",
-      "I bandi non sono raggiungibili in questo momento. Riprova tra poco.",
+      `I bandi non sono raggiungibili in questo momento. Riprova tra poco. [${String(err && err.message).slice(0, 200)}]`,
       503,
     );
   });
