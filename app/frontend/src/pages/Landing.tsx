@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
@@ -97,6 +97,20 @@ export default function Landing() {
     return () => io.disconnect();
   }, []);
 
+  // La striscia mobile scorre da sola: la pillola della sezione attiva resta
+  // sempre visibile. Si muove solo la striscia, mai la pagina.
+  const stripRow = useRef<HTMLDivElement>(null);
+  const pills = useRef<Record<string, HTMLAnchorElement | null>>({});
+  useEffect(() => {
+    const row = stripRow.current;
+    const pill = pills.current[active];
+    // Con la striscia nascosta (schermi larghi) non c'è niente da centrare.
+    if (!row || !pill || row.clientWidth === 0) return;
+    const offset = pill.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    const left = row.scrollLeft + offset - (row.clientWidth - pill.offsetWidth) / 2;
+    row.scrollTo({ left: Math.max(0, left), behavior: reduced ? "auto" : "smooth" });
+  }, [active, reduced]);
+
   const profileMatches = useMemo(() => demoMatches(bonuses, 3), [bonuses]);
 
   return (
@@ -162,12 +176,18 @@ export default function Landing() {
           )}
           data-testid="landing-bookmarks"
         >
-          <div className="mx-auto flex w-full max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            ref={stripRow}
+            className="mx-auto flex w-full max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {RAIL.map((s) => {
               const on = active === s.id;
               return (
                 <a
                   key={s.id}
+                  ref={(el) => {
+                    pills.current[s.id] = el;
+                  }}
                   href={`#${s.id}`}
                   aria-current={on ? "true" : undefined}
                   className={cn(
