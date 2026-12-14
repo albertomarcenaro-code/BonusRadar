@@ -182,8 +182,7 @@ function PipelineTrend({ points, error }: { points: HistoryPoint[]; error: strin
 
   return (
     <Card title="Andamento pipeline" className="md:col-span-2">
-      <div className="overflow-x-auto">
-      <svg viewBox={`0 0 ${TREND_W} ${TREND_H}`} className="w-full min-w-[560px]" role="img" aria-label="Andamento dei conteggi della pipeline nel tempo">
+      <svg viewBox={`0 0 ${TREND_W} ${TREND_H}`} className="w-full" role="img" aria-label="Andamento dei conteggi della pipeline nel tempo">
         {ticks.map((v) => (
           <g key={v}>
             <line
@@ -232,7 +231,6 @@ function PipelineTrend({ points, error }: { points: HistoryPoint[]; error: strin
           );
         })}
       </svg>
-      </div>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs">
         {TREND_SERIES.map((s) => {
           const last = Number(points[points.length - 1][s.key]) || 0;
