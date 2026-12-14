@@ -281,16 +281,18 @@ in `.env.example`.
 
 ### Statistiche utenti (`/admin/stats`)
 
-Conta **sessioni anonime**, non persone. Nessun cookie, nessun dato personale:
-niente IP, email, nome, città o testo libero delle ricerche.
+Conta **visitatori unici al giorno**, non persone. Un browser che torna tre
+volte nello stesso giorno conta 1. Nessun cookie, nessun dato personale: niente
+IP, email, nome, città o testo libero delle ricerche.
 
 - Schema: `supabase_analytics.sql` (da eseguire una volta su Supabase). Crea
   `analytics_events` (grezzi, 30 giorni), `analytics_daily` (aggregati, 400
   giorni) e la funzione `analytics_rollup(date)`. RLS attiva senza policy:
   scrive e legge solo il Worker con la service role.
-- Raccolta: `POST /api/stats/collect` (`deploy/worker.js`). L'id di sessione
-  vive in `sessionStorage` e diventa un hash giornaliero con `STATS_SALT`.
-  Do Not Track e Global Privacy Control spengono la raccolta.
+- Raccolta: `POST /api/stats/collect` (`deploy/worker.js`). Un id casuale
+  vive in `localStorage` con il giorno corrente (`br_stats_visitor`) e cambia
+  ogni giorno UTC; il Worker lo trasforma in un hash giornaliero con
+  `STATS_SALT`. Do Not Track e Global Privacy Control spengono la raccolta.
 - Client: `src/lib/analytics.ts` (eventi: pagina, ricerca, filtro, bando
   aperto, accesso, profilo salvato; durata a fasce).
 - Pagina: `/admin/stats`, stessa password di `/admin/sources`. Mostra sessioni

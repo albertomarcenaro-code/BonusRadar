@@ -676,10 +676,12 @@ export default function AdminSources() {
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Amministrazione</p>
-            <h1 className="mt-2 font-display text-3xl font-bold text-ink">Fonti monitorate</h1>
+            <h1 className="mt-2 font-display text-3xl font-bold text-ink">Amministrazione</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted">
-              Registro centrale <code className="text-ink">catalog_sources</code>: lo scraper visita
-              solo le fonti con stato <strong className="text-ink">ok</strong> e attive.
+              Tre sezioni: <strong className="text-ink">Fonti</strong> per il registro e la
+              diagnostica dello scraper, <strong className="text-ink">Aggiungi</strong> per creare o
+              importare fonti, <strong className="text-ink">Utenti</strong> per le statistiche
+              anonime.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

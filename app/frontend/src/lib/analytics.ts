@@ -2,8 +2,8 @@
  * Statistiche anonime di BonusRadar.
  *
  * Regole fisse:
- *   · nessun cookie, nessun localStorage: solo un id casuale in sessionStorage
- *     che muore con la scheda;
+ *   · nessun cookie: solo un id casuale per giorno in localStorage. Lo stesso
+ *     browser conta una volta al giorno, anche con più visite;
  *   · nessun dato personale: niente IP (lo vede solo il Worker), email, nome,
  *     testo libero delle ricerche oltre i 40 caratteri normalizzati;
  *   · Do Not Track e Global Privacy Control disattivano tutto;
@@ -13,7 +13,7 @@
  */
 
 const ENDPOINT = "/api/stats/collect";
-const SESSION_KEY = "br_stats_session";
+const VISITOR_KEY = "br_stats_visitor";
 const FLUSH_AFTER = 10;
 const FLUSH_DELAY_MS = 5000;
 
@@ -32,7 +32,7 @@ const PATHS = new Set(["/", "/auth", "/dashboard", "/profile", "/bonus", "/bandi
 
 let sessionId = "";
 let enabledCache: boolean | null = null;
-let startedAt = Date.now();
+const startedAt = Date.now();
 let queue: Payload[] = [];
 let timer: number | null = null;
 let durationSent = false;
@@ -67,16 +67,26 @@ function newId(): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * Id del visitatore per il giorno corrente: `giorno|id` in localStorage.
+ * All'inizio di un nuovo giorno UTC l'id cambia, quindi il Worker calcola un
+ * hash diverso e le visite ripetute dello stesso browser contano una volta.
+ * Se lo storage è bloccato resta un id in memoria, che muore con la pagina.
+ */
 function getSession(): string {
   if (sessionId) return sessionId;
+  const today = new Date().toISOString().slice(0, 10);
   try {
-    const saved = window.sessionStorage.getItem(SESSION_KEY);
-    if (saved && /^[a-z0-9-]{8,64}$/i.test(saved)) {
-      sessionId = saved;
-      return sessionId;
+    const saved = window.localStorage.getItem(VISITOR_KEY);
+    if (saved) {
+      const [day, id] = saved.split("|");
+      if (day === today && id && /^[a-z0-9-]{8,64}$/i.test(id)) {
+        sessionId = id;
+        return sessionId;
+      }
     }
     sessionId = newId();
-    window.sessionStorage.setItem(SESSION_KEY, sessionId);
+    window.localStorage.setItem(VISITOR_KEY, `${today}|${sessionId}`);
   } catch {
     sessionId = newId();
   }

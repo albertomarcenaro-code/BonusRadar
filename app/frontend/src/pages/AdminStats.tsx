@@ -10,8 +10,10 @@ import { cn } from "@/lib/utils";
  * /admin/stats — statistiche anonime del sito.
  *
  * Legge solo gli aggregati giornalieri (`analytics_daily`) tramite il Worker:
- * nessun evento grezzo, nessun dato personale, nessun cookie. La sessione è la
- * stessa di /admin/sources (cookie HttpOnly `br_admin`).
+ * nessun evento grezzo, nessun dato personale, nessun cookie di tracciamento.
+ * La sessione admin è la stessa di /admin/sources (cookie HttpOnly `br_admin`).
+ * Il conteggio è per visitatore unico al giorno: lo stesso browser che torna
+ * tre volte nello stesso giorno conta 1.
  */
 
 type DailyRow = {
@@ -224,7 +226,7 @@ export default function AdminStats() {
   );
 
   const exportCsv = () => {
-    const header = "giorno,sessioni,eventi,pagine_viste,ricerche,aperture_bando,accessi,profili_salvati";
+    const header = "giorno,visitatori,eventi,pagine_viste,ricerche,aperture_bando,accessi,profili_salvati";
     const lines = rows.map((row) =>
       [
         row.day,
@@ -298,7 +300,8 @@ export default function AdminStats() {
               <BarChart3 className="size-5 text-accent" /> Statistiche utenti
             </h1>
             <p className="mt-1 text-sm text-dim">
-              Sessioni anonime, non persone. Nessun cookie e nessun dato personale.
+              Visitatori unici al giorno: lo stesso browser conta una volta sola, anche con più
+              visite. Nessun cookie e nessun dato personale.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -339,9 +342,9 @@ export default function AdminStats() {
         {error ? <p className="text-sm text-negative">{error}</p> : null}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <StatCard label="Sessioni oggi" value={String(totals.today)} hint="giorno UTC" />
-          <StatCard label="Sessioni ultimi 7 giorni" value={String(totals.week)} />
-          <StatCard label="Sessioni ultimi 30 giorni" value={String(totals.month)} />
+          <StatCard label="Visitatori oggi" value={String(totals.today)} hint="giorno UTC" />
+          <StatCard label="Visitatori ultimi 7 giorni" value={String(totals.week)} hint="somma dei giorni" />
+          <StatCard label="Visitatori ultimi 30 giorni" value={String(totals.month)} hint="somma dei giorni" />
           <StatCard label="Aperture bando" value={String(totals.bonusOpens)} hint={`ultimi ${days} giorni`} />
           <StatCard label="Ricerche" value={String(totals.searches)} hint={`ultimi ${days} giorni`} />
           <StatCard
@@ -351,7 +354,7 @@ export default function AdminStats() {
         </div>
 
         <div className="panel-sub p-4">
-          <h3 className="text-sm font-semibold text-ink">Sessioni per giorno</h3>
+          <h3 className="text-sm font-semibold text-ink">Visitatori unici per giorno</h3>
           {rows.length === 0 ? (
             <p className="mt-2 text-sm text-dim">
               Nessun dato ancora. Gli aggregati compaiono dopo la prima visita.
@@ -363,7 +366,7 @@ export default function AdminStats() {
                   <div
                     className="w-full rounded-t bg-accent/70 transition group-hover:bg-accent"
                     style={{ height: `${maxSessions ? Math.max(2, (row.sessions / maxSessions) * 150) : 2}px` }}
-                    title={`${row.day}: ${row.sessions} sessioni`}
+                    title={`${row.day}: ${row.sessions} visitatori unici`}
                   />
                 </div>
               ))}
@@ -395,8 +398,11 @@ export default function AdminStats() {
         </div>
 
         <p className="pb-6 text-xs text-dim">
-          Dati aggregati per giorno. Gli eventi grezzi si cancellano dopo 30 giorni, gli aggregati
-          dopo 400. Chi usa Do Not Track o Global Privacy Control non viene contato.
+          Dati aggregati per giorno. Ogni browser conta una volta al giorno, quindi un visitatore
+          che torna in giorni diversi compare in ogni giorno. I totali su 7 e 30 giorni sommano i
+          giorni e possono contare più volte la stessa persona. Gli eventi grezzi si cancellano
+          dopo 30 giorni, gli aggregati dopo 400. Chi usa Do Not Track o Global Privacy Control non
+          viene contato.
         </p>
       </div>
     </div>
