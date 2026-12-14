@@ -58,9 +58,9 @@ function fmtDate(value: string | null): string {
   }
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Card({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#0a1121] p-5">
+    <div className={cn("rounded-xl border border-white/[0.08] bg-[#0a1121] p-5", className)}>
       <h3 className="mb-4 font-display text-sm font-semibold uppercase tracking-wider text-dim">{title}</h3>
       {children}
     </div>
@@ -108,6 +108,143 @@ function PipelineSchema({ status, pubblicati }: { status: ScraperStatus; pubblic
       <div className="mt-3 text-xs text-dim">
         Stato run: {status.run.ok ? "OK" : "ERRORE"} · exit {status.run.exit_code} · Supabase:{" "}
         {status.supabase.scrittura_ok ? "scrittura OK" : status.supabase.dettaglio}
+      </div>
+    </Card>
+  );
+}
+
+/** Un punto dello storico: i conteggi della pipeline a una certa data. */
+type HistoryPoint = {
+  at: string;
+  fonti: number;
+  con_candidati: number;
+  estratti_db: number;
+  pubblicati: number;
+};
+
+/** Le stesse quattro tappe della scheda «Pipeline importazione». */
+const TREND_SERIES = [
+  { key: "fonti", label: "Fonti registrate", color: "#1c60d7" },
+  { key: "con_candidati", label: "Con candidati", color: "#14b8a6" },
+  { key: "estratti_db", label: "Estratti in DB", color: "#5b93f0" },
+  { key: "pubblicati", label: "Pubblicati", color: "#34d399" },
+] as const;
+
+const TREND_W = 720;
+const TREND_H = 280;
+const TREND_PAD = { top: 12, right: 16, bottom: 34, left: 44 };
+
+function fmtDay(ts: number): string {
+  return new Date(ts).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" });
+}
+
+function PipelineTrend({ points, error }: { points: HistoryPoint[]; error: string | null }) {
+  if (error || points.length === 0) {
+    return (
+      <Card title="Andamento pipeline" className="md:col-span-2">
+        <div className="text-sm text-muted">{error ?? "Storico non disponibile."}</div>
+        <div className="mt-2 text-xs text-dim">
+          Lo storico cresce con ogni run dello scraper (<code>scraper_history.json</code>).
+        </div>
+      </Card>
+    );
+  }
+
+  const innerW = TREND_W - TREND_PAD.left - TREND_PAD.right;
+  const innerH = TREND_H - TREND_PAD.top - TREND_PAD.bottom;
+  const times = points.map((p) => Date.parse(p.at));
+  const tMin = Math.min(...times);
+  const tMax = Math.max(...times);
+  // Asse X sul tempo vero: due run ravvicinate restano ravvicinate.
+  const px = (t: number) =>
+    TREND_PAD.left + (tMax === tMin ? innerW / 2 : ((t - tMin) / (tMax - tMin)) * innerW);
+
+  const maxValue = Math.max(
+    ...points.flatMap((p) => TREND_SERIES.map((s) => Number(p[s.key]) || 0)),
+    1,
+  );
+  // Passo «tondo» per l'asse Y: 4 tacche circa, con numeri leggibili.
+  const rawStep = maxValue / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+  const step = Math.max(1, Math.ceil(rawStep / magnitude) * magnitude);
+  const top = step * Math.ceil(maxValue / step);
+  const py = (v: number) => TREND_PAD.top + innerH - (v / top) * innerH;
+  const ticks: number[] = [];
+  for (let i = 0; i * step <= top + 0.001; i++) ticks.push(i * step);
+
+  // Etichette X: prima, metà e ultima. Due run ravvicinate darebbero etichette
+  // sovrapposte, quindi una data si scrive solo se c'è spazio.
+  const labelIdx: number[] = [];
+  for (const i of [0, Math.floor((points.length - 1) / 2), points.length - 1]) {
+    const close = labelIdx.some((j) => Math.abs(px(times[i]) - px(times[j])) < 70);
+    if (!close) labelIdx.push(i);
+  }
+
+  return (
+    <Card title="Andamento pipeline" className="md:col-span-2">
+      <div className="overflow-x-auto">
+      <svg viewBox={`0 0 ${TREND_W} ${TREND_H}`} className="w-full min-w-[560px]" role="img" aria-label="Andamento dei conteggi della pipeline nel tempo">
+        {ticks.map((v) => (
+          <g key={v}>
+            <line
+              x1={TREND_PAD.left}
+              x2={TREND_W - TREND_PAD.right}
+              y1={py(v)}
+              y2={py(v)}
+              stroke="rgba(255,255,255,0.07)"
+              strokeWidth={1}
+            />
+            <text x={TREND_PAD.left - 8} y={py(v) + 4} textAnchor="end" className="fill-dim font-mono text-[11px]">
+              {v}
+            </text>
+          </g>
+        ))}
+        {labelIdx.map((i) => (
+          <text
+            key={`x-${i}`}
+            x={px(times[i])}
+            y={TREND_H - 12}
+            textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}
+            className="fill-dim font-mono text-[11px]"
+          >
+            {fmtDay(times[i])}
+          </text>
+        ))}
+        {TREND_SERIES.map((s) => {
+          const path = points
+            .map((p, i) => `${i === 0 ? "M" : "L"}${px(times[i]).toFixed(1)} ${py(Number(p[s.key]) || 0).toFixed(1)}`)
+            .join(" ");
+          return (
+            <g key={s.key}>
+              <path d={path} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+              {points.map((p, i) => (
+                <circle
+                  key={`${s.key}-${p.at}`}
+                  cx={px(times[i])}
+                  cy={py(Number(p[s.key]) || 0)}
+                  r={2.5}
+                  fill={s.color}
+                >
+                  <title>{`${s.label}: ${Number(p[s.key]) || 0} — ${new Date(times[i]).toLocaleString("it-IT")}`}</title>
+                </circle>
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs">
+        {TREND_SERIES.map((s) => {
+          const last = Number(points[points.length - 1][s.key]) || 0;
+          return (
+            <span key={s.key} className="flex items-center gap-2 text-muted">
+              <span className="inline-block h-2 w-2 rounded-full" style={{ background: s.color }} />
+              {s.label}
+              <span className="font-mono text-ink">{last}</span>
+            </span>
+          );
+        })}
+        <span className="text-dim">{points.length} run registrate</span>
       </div>
     </Card>
   );
@@ -327,6 +464,8 @@ export function AdminDashboard() {
   const [criteri, setCriteri] = useState<CriteriStats | null>(null);
   const [criteriError, setCriteriError] = useState<string | null>(null);
   const [publishedCount, setPublishedCount] = useState(0);
+  const [history, setHistory] = useState<HistoryPoint[]>([]);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [openDataCount, setOpenDataCount] = useState(0);
   const [quality, setQuality] = useState<{ requirements: number; deadline: number; amount: number } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -337,11 +476,27 @@ export function AdminDashboard() {
     setStatusError(null);
     setSourcesError(null);
     setCriteriError(null);
-    const [statusRes, sourcesRes, bonusesRes] = await Promise.allSettled([
+    setHistoryError(null);
+    const [statusRes, sourcesRes, bonusesRes, historyRes] = await Promise.allSettled([
       fetch("/data/scraper_status.json"),
       fetch("/api/admin/sources", { credentials: "include" }),
       fetch("/data/bonuses.json"),
+      fetch("/data/scraper_history.json"),
     ]);
+
+    if (historyRes.status === "fulfilled" && historyRes.value.ok) {
+      try {
+        const data = await historyRes.value.json();
+        const pts: HistoryPoint[] = Array.isArray(data.points) ? data.points : [];
+        setHistory(pts.filter((p) => p && typeof p.at === "string"));
+      } catch {
+        setHistory([]);
+        setHistoryError("Impossibile leggere scraper_history.json");
+      }
+    } else {
+      setHistory([]);
+      setHistoryError("Storico delle run non ancora disponibile");
+    }
 
     if (statusRes.status === "fulfilled" && statusRes.value.ok) {
       try {
@@ -436,6 +591,7 @@ export function AdminDashboard() {
         </button>
       </div>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <PipelineTrend points={history} error={historyError} />
         <PipelineSchema status={status} pubblicati={publishedCount} />
         <CatalogDonut status={status} openDataCount={openDataCount} quality={quality} />
         {sourcesError ? (

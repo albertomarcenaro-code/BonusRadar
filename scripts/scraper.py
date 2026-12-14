@@ -122,6 +122,12 @@ IMPORT_JSON_NAME = "incentivi_import.json"
 # Riepilogo della run, versionato: bandi in catalogo, fonti scansionate ed
 # esito Supabase si leggono dal repo senza aprire i log di GitHub Actions.
 STATUS_JSON_NAME = "scraper_status.json"
+# Storico delle run per il grafico dell'andamento nella pagina admin: il
+# riepilogo viene sovrascritto a ogni run, questo file cresce di un punto.
+HISTORY_JSON_NAME = "scraper_history.json"
+# Tetto dello storico: due anni di run settimanali sono più che sufficienti
+# per leggere la tendenza, e il file resta di pochi kB.
+HISTORY_MAX_POINTS = 104
 IMPORT_SOURCE = "incentivitalia"
 # Import dalle sorgenti open data strutturate (JSON/CSV, zero LLM): file
 # separato prodotto da `scripts/import_opendata.py` e fuso con la stessa
@@ -4325,6 +4331,43 @@ def write_status(path: Path, status: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"✓ Riepilogo run: {path}")
+    write_history(path.with_name(HISTORY_JSON_NAME), status)
+
+
+def write_history(path: Path, status: dict) -> None:
+    """Aggiunge la run allo storico letto dal grafico della pagina admin.
+
+    Il riepilogo viene sovrascritto, quindi non basta per mostrare un
+    andamento nel tempo. Ogni punto ha solo numeri e la data della run: al
+    massimo `HISTORY_MAX_POINTS` punti, i più vecchi cadono per primi.
+    """
+    catalog = status.get("catalog") or {}
+    sources = status.get("sources") or {}
+    totali = int(sources.get("totali") or 0)
+    senza = sources.get("senza_candidati") or []
+    point = {
+        "at": status.get("generated_at"),
+        "fonti": totali,
+        "con_candidati": max(0, totali - len(senza)),
+        "estratti_db": int(catalog.get("righe_in_bonuses") or 0),
+        "pubblicati": int(catalog.get("pubblicati") or 0),
+    }
+    points: list[dict] = []
+    if path.exists():
+        try:
+            parsed = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict) and isinstance(parsed.get("points"), list):
+                points = [p for p in parsed["points"] if isinstance(p, dict)]
+        except (ValueError, OSError):
+            points = []
+    # Una run per volta: se il processo riparte sulla stessa data sostituisce
+    # il punto invece di duplicarlo.
+    points = [p for p in points if p.get("at") != point["at"]]
+    points.append(point)
+    points = points[-HISTORY_MAX_POINTS:]
+    payload = {"generated_at": point["at"], "points": points}
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"✓ Storico run: {path} ({len(points)} punti)")
 
 
 def main() -> int:
@@ -4719,6 +4762,14 @@ def main() -> int:
         in cui serve leggerne l'esito. Contiene solo conteggi e nomi di fonte,
         mai chiavi o URL con credenziali.
         """
+        # Bandi pubblicabili del catalogo: se questa run non ha righe nuove il
+        # file resta quello di prima, quindi si rilegge il suo contatore.
+        pubblicati = len(rows)
+        if not pubblicati and json_path.exists():
+            try:
+                pubblicati = int(json.loads(json_path.read_text(encoding="utf-8")).get("count") or 0)
+            except (ValueError, OSError, TypeError):
+                pubblicati = 0
         code = 0
         if db_errors:
             print(
@@ -4747,6 +4798,7 @@ def main() -> int:
                     "notizie": len(news_items),
                     "scaduti": len(expired),
                     "righe_in_bonuses": db_rows,
+                    "pubblicati": pubblicati,
                 },
                 "sources": {
                     "totali": len(sources),

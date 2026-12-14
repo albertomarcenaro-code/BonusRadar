@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-12-07T21:35:47Z",
+  "points": [
+    {
+      "at": "2026-12-02T14:39:09Z",
+      "fonti": 33,
+      "con_candidati": 26,
+      "estratti_db": 46,
+      "pubblicati": 63
+    },
+    {
+      "at": "2026-12-02T15:00:34Z",
+      "fonti": 33,
+      "con_candidati": 26,
+      "estratti_db": 112,
+      "pubblicati": 66
+    },
+    {
+      "at": "2026-12-03T11:15:27Z",
+      "fonti": 33,
+      "con_candidati": 26,
+      "estratti_db": 113,
+      "pubblicati": 63
+    },
+    {
+      "at": "2026-12-07T16:39:15Z",
+      "fonti": 34,
+      "con_candidati": 31,
+      "estratti_db": 137,
+      "pubblicati": 82
+    },
+    {
+      "at": "2026-12-07T21:35:47Z",
+      "fonti": 34,
+      "con_candidati": 31,
+      "estratti_db": 262,
+      "pubblicati": 207
+    }
+  ]
+}
