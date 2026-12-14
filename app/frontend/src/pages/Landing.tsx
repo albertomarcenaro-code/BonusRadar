@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
   ArrowRight,
+  ArrowUp,
   Building2,
   LogIn,
   Sparkles,
@@ -74,8 +75,14 @@ export default function Landing() {
   const openCount = stats?.active ?? catalog?.stats?.active ?? catalog?.count ?? bonuses.length;
 
   const [scrolled, setScrolled] = useState(false);
+  const [showTop, setShowTop] = useState(false);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+      // Il pulsante "torna su" appare solo a pagina già scorsa,
+      // così non copre i contenuti iniziali.
+      setShowTop(window.scrollY > window.innerHeight * 0.8);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -98,23 +105,47 @@ export default function Landing() {
   }, []);
 
   // La striscia mobile scorre da sola: la pillola della sezione attiva resta
-  // sempre visibile. Si muove solo la striscia, mai la pagina.
+  // sempre visibile al bordo sinistro. Si muove solo la striscia, mai la pagina.
   const stripRow = useRef<HTMLDivElement>(null);
   const pills = useRef<Record<string, HTMLAnchorElement | null>>({});
   useEffect(() => {
     const row = stripRow.current;
     const pill = pills.current[active];
-    // Con la striscia nascosta (schermi larghi) non c'è niente da centrare.
+    // Con la striscia nascosta (schermi larghi) non c'è niente da allineare.
     if (!row || !pill || row.clientWidth === 0) return;
     const offset = pill.getBoundingClientRect().left - row.getBoundingClientRect().left;
-    const left = row.scrollLeft + offset - (row.clientWidth - pill.offsetWidth) / 2;
+    // 16 px = padding sinistro della striscia (px-4).
+    const left = row.scrollLeft + offset - 16;
     row.scrollTo({ left: Math.max(0, left), behavior: reduced ? "auto" : "smooth" });
   }, [active, reduced]);
+
+  // Il titolo della scheda dice dove sei: utile a chi salva o condivide il link.
+  useEffect(() => {
+    const previous = document.title;
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+  useEffect(() => {
+    const label = RAIL.find((r) => r.id === active)?.label;
+    document.title = active === "hero" || !label ? "BonusRadar" : `BonusRadar — ${label}`;
+  }, [active]);
+
+  const activeIndex = Math.max(0, RAIL.findIndex((r) => r.id === active));
+  const activeLabel = RAIL[activeIndex]?.label ?? RAIL[0].label;
 
   const profileMatches = useMemo(() => demoMatches(bonuses, 3), [bonuses]);
 
   return (
     <div className="min-h-svh bg-canvas text-ink">
+      {/* Primo Tab da tastiera: salta le barre fisse e va al contenuto. */}
+      <a
+        href="#contenuto"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:outline-none"
+        data-testid="landing-skip"
+      >
+        Vai al contenuto
+      </a>
       {/* ================= HEADER FISSO ================= */}
       <header
         className={cn(
@@ -138,8 +169,9 @@ export default function Landing() {
                 href={`#${s.id}`}
                 aria-current={active === s.id ? "true" : undefined}
                 className={cn(
-                  "transition-colors hover:text-accent",
-                  active === s.id && "font-semibold text-accent",
+                  "relative py-1 transition-colors hover:text-accent",
+                  active === s.id &&
+                    "font-semibold text-accent after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:bg-accent",
                 )}
                 data-testid={`landing-nav-${s.id}`}
               >
@@ -207,9 +239,10 @@ export default function Landing() {
       </header>
 
       {/* ================= RAIL SEZIONI (destro) ================= */}
+      {/* Da 1400 px: a 1280 il rail coprirebbe il testo (colonna larga 1152 px). */}
       <nav
         aria-label="Sezioni della pagina"
-        className="fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-end gap-3 xl:flex"
+        className="fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-end gap-2 min-[1400px]:flex"
         data-testid="landing-rail"
       >
         {RAIL.map((s) => {
@@ -218,13 +251,15 @@ export default function Landing() {
             <a
               key={s.id}
               href={`#${s.id}`}
-              className="group flex items-center gap-3"
+              className="group flex items-center gap-3 rounded-full py-1.5 pl-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               aria-current={on ? "true" : undefined}
             >
               <span
                 className={cn(
                   "text-[0.6875rem] font-semibold uppercase tracking-[0.16em] transition-all duration-300",
-                  on ? "text-accent opacity-100" : "text-dim opacity-0 group-hover:opacity-70",
+                  on
+                    ? "text-accent opacity-100"
+                    : "text-dim opacity-60 group-hover:text-accent group-hover:opacity-100",
                 )}
               >
                 {s.label}
@@ -240,6 +275,7 @@ export default function Landing() {
         })}
       </nav>
 
+      <main id="contenuto" className="scroll-mt-24">
       {/* ================= SLIDE 1 · HERO (DARK) ================= */}
       <section id="hero" className="slide section-dark pt-28" data-testid="landing-hero">
         <div className="grid-fade pointer-events-none absolute inset-0" />
@@ -604,6 +640,27 @@ export default function Landing() {
           </Reveal>
         </div>
       </section>
+
+      </main>
+
+      {/* Torna su + posizione nella pagina: un solo comando, sempre nello stesso punto. */}
+      <button
+        type="button"
+        onClick={() => window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" })}
+        className={cn(
+          "fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full border border-white/10 bg-[#04070f]/85 px-3 py-2 text-xs font-semibold text-muted backdrop-blur-md transition-all duration-300 hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:bottom-6 sm:right-6",
+          showTop ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0",
+        )}
+        aria-hidden={!showTop}
+        tabIndex={showTop ? 0 : -1}
+        aria-label={`Torna all'inizio. Sezione ${activeLabel}, ${activeIndex + 1} di ${RAIL.length}.`}
+        data-testid="landing-back-to-top"
+      >
+        <ArrowUp className="size-3.5" aria-hidden="true" />
+        <span className="font-mono tracking-[0.06em]" aria-hidden="true">
+          {activeIndex + 1}/{RAIL.length}
+        </span>
+      </button>
 
       <Footer />
     </div>
