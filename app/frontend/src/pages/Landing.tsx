@@ -113,8 +113,25 @@ export default function Landing() {
           <a href="#hero" className="flex items-center" data-testid="landing-brand">
             <BrandLockup />
           </a>
-          <nav className="hidden items-center gap-8 text-sm text-muted md:flex" data-testid="landing-nav">
-            <a href="#scansione" className="transition-colors hover:text-accent">Scansione</a>
+          <nav
+            aria-label="Segnalibri delle sezioni"
+            className="hidden items-center gap-5 text-[0.8125rem] text-muted lg:flex"
+            data-testid="landing-nav"
+          >
+            {RAIL.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                aria-current={active === s.id ? "true" : undefined}
+                className={cn(
+                  "transition-colors hover:text-accent",
+                  active === s.id && "font-semibold text-accent",
+                )}
+                data-testid={`landing-nav-${s.id}`}
+              >
+                {s.label}
+              </a>
+            ))}
           </nav>
           <div className="flex items-center gap-2">
             <Link to={`/auth?returnTo=${encodeURIComponent("/dashboard")}`} data-testid="landing-login">
@@ -135,6 +152,38 @@ export default function Landing() {
             data-testid="landing-progress"
           />
         </div>
+        {/* Segnalibri: su schermi stretti il rail laterale non c'è, quindi le
+            sezioni restano raggiungibili da qui. */}
+        <nav
+          aria-label="Vai a una sezione"
+          className={cn(
+            "border-t border-white/5 backdrop-blur-xl transition-colors duration-300 lg:hidden",
+            scrolled ? "bg-[#04070f]/85" : "bg-[#04070f]/45",
+          )}
+          data-testid="landing-bookmarks"
+        >
+          <div className="mx-auto flex w-full max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {RAIL.map((s) => {
+              const on = active === s.id;
+              return (
+                <a
+                  key={s.id}
+                  href={`#${s.id}`}
+                  aria-current={on ? "true" : undefined}
+                  className={cn(
+                    "shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                    on
+                      ? "border-accent/60 bg-accent/15 text-accent"
+                      : "border-white/10 text-muted hover:border-accent/40 hover:text-accent",
+                  )}
+                  data-testid={`landing-bookmark-${s.id}`}
+                >
+                  {s.label}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
       </header>
 
       {/* ================= RAIL SEZIONI (destro) ================= */}
@@ -460,6 +509,12 @@ export default function Landing() {
               ISEE, nucleo familiare, residenza: nessuno di questi dati transita o viene conservato sui server di BonusRadar.
               Il tuo profilo viene salvato direttamente nel tuo account Google Drive™ — in una cartella privata,
               invisibile anche in Drive, accessibile solo da questa app.
+            </p>
+          </Reveal>
+          <Reveal delay={180}>
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-dim">
+              Per contare i visitatori unici il sito salva nel browser un id anonimo giornaliero: dura un
+              giorno, poi cambia, e non dice chi sei.
             </p>
           </Reveal>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
