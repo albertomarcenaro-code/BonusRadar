@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Activity,
   ArrowLeft,
   Ban,
   Check,
-  LayoutDashboard,
   ListTree,
   Loader2,
   LogOut,
@@ -15,6 +14,7 @@ import {
   Save,
   Trash2,
   Upload,
+  Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,10 +26,9 @@ import { AdminDashboard } from "@/components/admin/AdminDashboard";
 
 /** Sezioni dell'area admin: in cima su desktop, nella barra in basso su mobile. */
 const ADMIN_TABS = [
-  { id: "Dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "Fonti", label: "Fonti", icon: ListTree },
-  { id: "Importa", label: "Importa", icon: Upload },
   { id: "Aggiungi", label: "Aggiungi", icon: Plus },
+  { id: "Utenti", label: "Utenti", icon: Users },
 ] as const;
 type AdminTab = (typeof ADMIN_TABS)[number]["id"];
 
@@ -278,9 +277,9 @@ export default function AdminSources() {
   const [busy, setBusy] = useState(false);
   const [loadingRows, setLoadingRows] = useState(false);
   const [filter, setFilter] = useState<SourceStatus | null>(null);
-  const [activeTab, setActiveTab] = useState<AdminTab>("Dashboard");
+  const [activeTab, setActiveTab] = useState<AdminTab>("Fonti");
+  const navigate = useNavigate();
 
-  const [creating, setCreating] = useState(false);
   const [newDraft, setNewDraft] = useState<Draft>(EMPTY_DRAFT);
   const [editing, setEditing] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -405,7 +404,6 @@ export default function AdminSources() {
       const payload = { ...newDraft, list_url: newDraft.list_url || newDraft.url };
       await api("/sources", { method: "POST", body: JSON.stringify(payload) });
       setNewDraft(EMPTY_DRAFT);
-      setCreating(false);
       setNotice("Fonte aggiunta.");
       await loadRows();
     } catch (e) {
@@ -661,14 +659,15 @@ export default function AdminSources() {
     }
   };
 
-  // La tab Aggiungi serve solo a creare una fonte: il modulo si apre subito,
-  // senza un secondo click sul pulsante.
+  // La tab Utenti apre la pagina delle statistiche: c'è la sua maschera di
+  // accesso, quindi si naviga invece di mostrare il contenuto qui.
   const selectTab = (tab: AdminTab) => {
-    setActiveTab(tab);
-    if (tab === "Aggiungi") {
-      setCreating(true);
-      setNewDraft(EMPTY_DRAFT);
+    if (tab === "Utenti") {
+      navigate("/admin/stats");
+      return;
     }
+    setActiveTab(tab);
+    if (tab === "Aggiungi") setNewDraft(EMPTY_DRAFT);
   };
 
   return (
@@ -694,11 +693,6 @@ export default function AdminSources() {
               <>
                 <Button variant="outline" size="sm" onClick={reload} disabled={loadingRows || busy}>
                   <RefreshCw className={cn("size-4", loadingRows && "animate-spin")} /> Aggiorna
-                </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <Link to="/admin/stats">
-                    <Activity className="size-4" /> Utenti
-                  </Link>
                 </Button>
                 <Button variant="outline" size="sm" onClick={logout}>
                   <LogOut className="size-4" /> Esci
@@ -773,10 +767,11 @@ export default function AdminSources() {
               ))}
             </div>
 
-            {activeTab === "Dashboard" && <AdminDashboard />}
-
             {activeTab === "Fonti" && (
               <>
+            {/* La dashboard non ha una tab propria: sta in cima alle fonti. */}
+            <AdminDashboard />
+
             <div className="mb-6 flex flex-wrap items-center gap-2 text-xs">
               {(["ok", "slow", "down", "unknown"] as SourceStatus[]).map((status) => {
                 const active = filter === status;
@@ -826,8 +821,29 @@ export default function AdminSources() {
               </>
             )}
 
-            {activeTab === "Importa" && (
+            {activeTab === "Aggiungi" && (
               <>
+            <div className="mb-6 rounded-xl border border-line bg-white/[0.03] p-5">
+              <h2 className="font-display text-lg font-semibold text-ink">Nuova fonte</h2>
+              <p className="mt-1 max-w-2xl text-sm text-muted">
+                Inserisci una fonte singola: entra subito nel registro{" "}
+                <code className="text-ink">catalog_sources</code>.
+              </p>
+              <form onSubmit={createSource} className="mt-4">
+                <SourceFields
+                  draft={newDraft}
+                  idPrefix="new"
+                  onChange={(patch) => setNewDraft((prev) => ({ ...prev, ...patch }))}
+                />
+                <div className="mt-5">
+                  <Button type="submit" disabled={busy || !newDraft.name || !newDraft.url}>
+                    {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                    Aggiungi
+                  </Button>
+                </div>
+              </form>
+            </div>
+
             <div className="mb-6 rounded-xl border border-line bg-white/[0.03] p-5">
               <h2 className="font-display text-lg font-semibold text-ink">Upload massivo di fonti</h2>
               <p className="mt-1 max-w-2xl text-sm text-muted">
@@ -1018,47 +1034,6 @@ export default function AdminSources() {
                 I bandi importati vanno nel database: il file pubblico{" "}
                 <code>bonuses.json</code> si aggiorna alla run successiva dello scraper.
               </p>
-            </div>
-
-              </>
-            )}
-
-            {activeTab === "Aggiungi" && (
-              <>
-            <div className="mb-6">
-              {!creating ? (
-                <Button onClick={() => { setCreating(true); setNewDraft(EMPTY_DRAFT); }}>
-                  <Plus className="size-4" /> Aggiungi fonte
-                </Button>
-              ) : (
-                <form onSubmit={createSource} className="rounded-xl border border-line bg-white/[0.03] p-5">
-                  <div className="mb-4 flex items-center justify-between">
-                    <h2 className="font-display text-lg font-semibold text-ink">Nuova fonte</h2>
-                    <button
-                      type="button"
-                      onClick={() => setCreating(false)}
-                      className="text-muted transition-colors hover:text-ink"
-                      aria-label="Chiudi"
-                    >
-                      <X className="size-5" />
-                    </button>
-                  </div>
-                  <SourceFields
-                    draft={newDraft}
-                    idPrefix="new"
-                    onChange={(patch) => setNewDraft((prev) => ({ ...prev, ...patch }))}
-                  />
-                  <div className="mt-5 flex gap-2">
-                    <Button type="submit" disabled={busy}>
-                      {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-                      Aggiungi
-                    </Button>
-                    <Button type="button" variant="outline" onClick={() => setCreating(false)}>
-                      Annulla
-                    </Button>
-                  </div>
-                </form>
-              )}
             </div>
 
               </>
@@ -1273,7 +1248,7 @@ export default function AdminSources() {
             {/* Navigazione in basso su mobile, come nella shell dell'app. */}
             <nav
               aria-label="Sezioni amministrazione"
-              className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-white/10 bg-[#04070f]/90 backdrop-blur-xl lg:hidden"
+              className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-white/10 bg-[#04070f]/90 backdrop-blur-xl lg:hidden"
             >
               {ADMIN_TABS.map((t) => (
                 <button
