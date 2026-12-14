@@ -42,6 +42,7 @@ import { CATEGORY_LABEL, DOC_STATUS_LABEL, EMPLOYMENT_LABEL, fmtDate, fmtDateTim
 import type { BonusTarget, FamilyMember, ProfileIn, UserProfile } from "@/lib/types";
 import { clearPendingKind, getPendingKind, kindFromTarget, setPendingKind, type UserKind } from "@/lib/userType";
 import { cn } from "@/lib/utils";
+import { trackProfileSaved } from "@/lib/analytics";
 
 const EMPTY: ProfileIn = {
   full_name: "",
@@ -141,6 +142,7 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
       await updateProfile({ ...form, updated_at: new Date().toISOString() });
       // La scelta di ingresso ha fatto il suo lavoro una volta salvato il profilo.
       clearPendingKind();
+      trackProfileSaved();
       toast.success("Profilo salvato nel tuo Google Drive.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Salvataggio non riuscito.");

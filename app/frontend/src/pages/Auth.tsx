@@ -6,6 +6,7 @@ import BrandLockup from "@/components/BrandLockup";
 import LogoMark from "@/components/LogoMark";
 import { Button } from "@/components/ui/button";
 import { PROFILE_LOAD_ERROR_MESSAGE, SESSION_EXPIRED_MESSAGE, useAuth } from "@/lib/authStore";
+import { trackAuthStart } from "@/lib/analytics";
 
 /** Fallback: destinazione dopo il login quando manca il parametro ?returnTo. */
 export const AUTH_FALLBACK = "/dashboard";
@@ -55,6 +56,7 @@ export default function Auth() {
   }, [token, user, profile, isLoading, nav, returnTo]);
 
   const handleSignIn = async () => {
+    trackAuthStart();
     setPending(true);
     try {
       await signIn();

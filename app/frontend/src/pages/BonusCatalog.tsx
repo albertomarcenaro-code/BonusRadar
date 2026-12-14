@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/authStore";
 import { CATEGORY_LABEL, fmtDateTime } from "@/lib/format";
 import type { Bonus, BonusTarget, Profile as UserProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { trackBonusOpen, trackFilter, trackSearch } from "@/lib/analytics";
 
 /** Filtri di idoneità basati sul matching con il profilo dell'utente. */
 const FILTERS: { key: "all" | MatchStatus; label: string }[] = [
@@ -206,6 +207,7 @@ export default function BonusCatalog() {
   /** Cambio pubblico: aggiorna il filtro e lo riflette nell'URL. */
   const pickAudience = (value: Audience) => {
     setAudience(value);
+    trackFilter(undefined, kindFromTarget(value) ?? undefined);
     const next = new URLSearchParams(params);
     next.set("audience", value);
     setParams(next, { replace: true });
@@ -214,6 +216,16 @@ export default function BonusCatalog() {
   // Pubblico attivo in forma ridotta (cittadino / impresa) per la copy contestuale.
   const audienceKind = kindFromTarget(audience);
   const quickFilters = QUICK_FILTERS[audienceKind ?? "persona"];
+
+  // Statistica anonima: la ricerca si conta una volta, quando si smette di digitare.
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    const timer = window.setTimeout(() => {
+      trackSearch(term, category !== "tutte" ? category : undefined, audienceKind ?? undefined);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [q, category, audienceKind]);
 
   // Ricerca locale "intelligente" (scoring con sinonimi, ordinata per rilevanza).
   const localMatches = useMemo(() => searchLocalBonuses(bonuses ?? [], q), [bonuses, q]);
@@ -355,6 +367,7 @@ export default function BonusCatalog() {
   // Drawer dettaglio bonus (?bonus=<id>, aperto anche dalla Panoramica)
   // ------------------------------------------------------------------
   const openDetail = (id: string) => {
+    trackBonusOpen(category !== "tutte" ? category : undefined, audienceKind ?? undefined);
     const next = new URLSearchParams(params);
     next.set("bonus", id);
     setParams(next);

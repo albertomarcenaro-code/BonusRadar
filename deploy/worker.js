@@ -49,6 +49,25 @@ const SESSION_TTL_SECONDS = 8 * 60 * 60; // 8 ore
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 8;
 const MAX_BODY_BYTES = 8 * 1024;
+// Statistiche anonime: eventi piccoli, nessun cookie, nessun dato personale.
+const TABLE_ANALYTICS = "analytics_events";
+const TABLE_ANALYTICS_DAILY = "analytics_daily";
+const ANALYTICS_MAX_BYTES = 2 * 1024;
+const ANALYTICS_EVENTS = new Set([
+  "page_view",
+  "search",
+  "filter",
+  "bonus_open",
+  "auth_start",
+  "profile_saved",
+]);
+const ANALYTICS_PATHS = new Set(["/", "/auth", "/dashboard", "/profile", "/bonus", "/bandi"]);
+const ANALYTICS_AUDIENCES = new Set(["persona", "impresa"]);
+const ANALYTICS_DURATIONS = new Set(["0-30s", "30s-2m", "2m-5m", "5m+"]);
+const ANALYTICS_RATE_WINDOW_MS = 60 * 1000;
+const ANALYTICS_RATE_MAX = 60;
+const ANALYTICS_BODY_MAX_CHARS = 2048;
+const analyticsHits = new Map();
 const MAX_IMPORT_BYTES = 6 * 1024 * 1024;
 const MAX_IMPORTED_SOURCES = 200;
 const MAX_BULK_SOURCES = 200;
@@ -1135,6 +1154,154 @@ async function handleSources(request, env, url) {
   throw new HttpError(405, "Metodo non supportato.");
 }
 
+/** Sale per l'hash di sessione: non deve finire nel bundle del browser. */
+function statsSalt(env) {
+  return env.STATS_SALT || env.ADMIN_SESSION_SECRET || env.ADMIN_SOURCES_PASSWORD || "bonusradar";
+}
+
+/** Hash giornaliero: unisce gli eventi della sessione, non segue la persona. */
+async function sessionHash(env, sessionId, day) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(statsSalt(env)),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(`${day}|${sessionId}`));
+  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function utcDay(offsetDays = 0) {
+  const date = new Date(Date.now() - offsetDays * 24 * 60 * 60 * 1000);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Limite di frequenza per IP in memoria: l'IP non viene salvato. */
+function analyticsRateOk(request) {
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const now = Date.now();
+  const entry = analyticsHits.get(ip);
+  if (!entry || entry.reset < now) {
+    if (analyticsHits.size > 5000) analyticsHits.clear();
+    analyticsHits.set(ip, { count: 1, reset: now + ANALYTICS_RATE_WINDOW_MS });
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= ANALYTICS_RATE_MAX;
+}
+
+/** POST /api/stats/collect — evento anonimo dal browser. */
+async function collectAnalytics(request, env, url) {
+  if (request.method !== "POST") throw new HttpError(405, "Metodo non supportato.");
+  const origin = request.headers.get("origin");
+  if (origin && origin !== url.origin) throw new HttpError(403, "Origine non autorizzata.");
+  if (!analyticsRateOk(request)) throw new HttpError(429, "Troppi eventi: riprova tra poco.");
+
+  // Si legge il testo con un tetto: il solo content-length si può omettere.
+  const text = await request.text();
+  if (text.length > ANALYTICS_BODY_MAX_CHARS) throw new HttpError(413, "Corpo troppo grande.");
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new HttpError(400, "Corpo della richiesta non valido.");
+  }
+
+  const sessionId = typeof body?.session === "string" ? body.session : "";
+  if (!/^[a-z0-9-]{8,64}$/i.test(sessionId)) throw new HttpError(400, "Sessione non valida.");
+  const event = typeof body?.event === "string" ? body.event : "";
+  if (!ANALYTICS_EVENTS.has(event)) throw new HttpError(400, "Evento non valido.");
+
+  const path = ANALYTICS_PATHS.has(body?.path) ? body.path : null;
+  const category =
+    typeof body?.category === "string" && /^[a-z0-9_-]{1,40}$/i.test(body.category)
+      ? body.category.toLowerCase()
+      : null;
+  const audience = ANALYTICS_AUDIENCES.has(body?.audience) ? body.audience : null;
+  const duration = ANALYTICS_DURATIONS.has(body?.duration) ? body.duration : null;
+  const country = /^[A-Z]{2}$/.test(request.cf?.country || "") ? request.cf.country : null;
+  const day = utcDay();
+
+  const row = {
+    day,
+    session_hash: await sessionHash(env, sessionId, day),
+    event,
+    path,
+    category,
+    audience,
+    country,
+    duration_bucket: duration,
+  };
+
+  await supabase(
+    env,
+    "",
+    {
+      method: "POST",
+      body: JSON.stringify(row),
+      headers: { Prefer: "return=minimal" },
+    },
+    TABLE_ANALYTICS,
+  );
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+}
+
+/**
+ * POST /api/stats/rollup — chiamata dal workflow giornaliero.
+ * Token segreto nel header Authorization: nessun cookie, nessuna password.
+ */
+async function cronAnalyticsRollup(request, env) {
+  if (request.method !== "POST") throw new HttpError(405, "Metodo non supportato.");
+  const expected = env.STATS_CRON_TOKEN || "";
+  if (!expected) throw new HttpError(503, "STATS_CRON_TOKEN non configurato sul Worker.");
+  const header = request.headers.get("authorization") || "";
+  const token = header.replace(/^Bearer\s+/i, "");
+  if (!safeEqual(token, expected)) throw new HttpError(401, "Token non valido.");
+  await runAnalyticsRollup(env);
+  return jsonResponse({ ok: true, days: [utcDay(0), utcDay(1)] });
+}
+
+/** Esegue il rollup per oggi e per ieri (idempotente). */
+async function runAnalyticsRollup(env) {
+  for (const offset of [0, 1]) {
+    await supabase(
+      env,
+      "",
+      {
+        method: "POST",
+        body: JSON.stringify({ p_day: utcDay(offset) }),
+        headers: { Prefer: "return=minimal" },
+      },
+      "rpc/analytics_rollup",
+    );
+  }
+}
+
+/** GET /api/admin/analytics?days=30 — solo aggregati, mai eventi grezzi. */
+async function adminAnalytics(env, url) {
+  const requested = Number(url.searchParams.get("days") || 30);
+  const days = Number.isFinite(requested) ? Math.min(400, Math.max(1, Math.round(requested))) : 30;
+  try {
+    await runAnalyticsRollup(env);
+  } catch (error) {
+    throw new HttpError(
+      503,
+      `Rollup non disponibile: esegui supabase_analytics.sql su Supabase. ${
+        error instanceof Error ? error.message : ""
+      }`.trim(),
+    );
+  }
+  const from = utcDay(days - 1);
+  const rows = await supabase(
+    env,
+    `?select=*&day=gte.${from}&order=day.asc`,
+    {},
+    TABLE_ANALYTICS_DAILY,
+  );
+  return jsonResponse({ days, from, rows: Array.isArray(rows) ? rows : [] });
+}
+
 async function handleAdmin(request, env, url) {
   const method = request.method;
   const path = url.pathname.replace(/\/+$/, "");
@@ -1169,6 +1336,19 @@ async function handleAdmin(request, env, url) {
         return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
       }
       return await adminStats(env);
+    }
+    if (path === "/api/admin/analytics" && method === "GET") {
+      if (!(await isAuthenticated(request, env))) {
+        return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
+      }
+      return await adminAnalytics(env, url);
+    }
+    if (path === "/api/admin/analytics/rollup" && method === "POST") {
+      if (!(await isAuthenticated(request, env))) {
+        return jsonResponse({ error: "Sessione scaduta: accedi di nuovo." }, 401);
+      }
+      await runAnalyticsRollup(env);
+      return jsonResponse({ ok: true });
     }
     if (path === "/api/admin/check-sources" && method === "POST") {
       if (!(await isAuthenticated(request, env))) {
@@ -1366,6 +1546,37 @@ export default {
     }
     if (url.pathname === "/api/admin" || url.pathname.startsWith("/api/admin/")) {
       return handleAdmin(request, env, url);
+    }
+    if (url.pathname === "/api/stats/rollup") {
+      try {
+        return await cronAnalyticsRollup(request, env);
+      } catch (error) {
+        if (error instanceof HttpError) {
+          return jsonResponse({ error: error.message }, error.status);
+        }
+        return jsonResponse(
+          {
+            error: `Rollup non riuscito: esegui supabase_analytics.sql su Supabase. ${
+              error instanceof Error ? error.message : ""
+            }`.trim(),
+          },
+          503,
+        );
+      }
+    }
+    if (url.pathname === "/api/stats/collect") {
+      if (length > ANALYTICS_MAX_BYTES) {
+        return jsonResponse({ error: "Corpo della richiesta troppo grande." }, 413);
+      }
+      try {
+        return await collectAnalytics(request, env, url);
+      } catch (error) {
+        if (error instanceof HttpError) {
+          return jsonResponse({ error: error.message }, error.status);
+        }
+        // La raccolta non deve mai rompere la pagina: errore silenzioso.
+        return jsonResponse({ error: "Raccolta non disponibile." }, 503);
+      }
     }
     if (request.method === "GET" || request.method === "HEAD") {
       if (url.pathname === "/sitemap.xml") return serveSitemap(request, env, ctx);

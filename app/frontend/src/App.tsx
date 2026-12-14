@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Suspense, lazy, useEffect } from "react";
 import AppShell from "@/components/AppShell";
 import Landing from "@/pages/Landing";
+import { trackPageView } from "@/lib/analytics";
 
 // Code-splitting: la landing (pagina pubblica di ingresso) resta nel bundle
 // principale; le pagine autenticate e l'auth vengono scaricate al primo accesso.
@@ -12,6 +13,8 @@ const Auth = lazy(() => import("@/pages/Auth"));
 // Amministrazione del registro fonti: pagina autonoma (login con password
 // verificata dal Worker), fuori dalla shell autenticata degli utenti.
 const AdminSources = lazy(() => import("@/pages/AdminSources"));
+// Statistiche anonime: stessa password admin, solo aggregati giornalieri.
+const AdminStats = lazy(() => import("@/pages/AdminStats"));
 
 /** Skeleton leggero mostrato mentre il chunk della pagina viene scaricato. */
 function PageFallback() {
@@ -27,6 +30,7 @@ function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
+    trackPageView(pathname);
   }, [pathname]);
   return null;
 }
@@ -42,6 +46,10 @@ export default function App() {
         <Route
           path="/admin/sources"
           element={<Suspense fallback={<PageFallback />}><AdminSources /></Suspense>}
+        />
+        <Route
+          path="/admin/stats"
+          element={<Suspense fallback={<PageFallback />}><AdminStats /></Suspense>}
         />
 
         {/* Autenticate (shell con sidebar + bottom nav) */}

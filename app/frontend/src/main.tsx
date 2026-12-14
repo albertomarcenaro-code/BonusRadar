@@ -4,7 +4,11 @@ import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import { AuthProvider } from "./lib/authStore";
+import { initAnalytics } from "./lib/analytics";
 import "./index.css";
+
+// Statistiche anonime: nessun cookie, solo sessionStorage. In sviluppo è spento.
+initAnalytics();
 
 const queryClient = new QueryClient({
   defaultOptions: {

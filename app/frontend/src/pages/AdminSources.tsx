@@ -695,6 +695,11 @@ export default function AdminSources() {
                 <Button variant="outline" size="sm" onClick={reload} disabled={loadingRows || busy}>
                   <RefreshCw className={cn("size-4", loadingRows && "animate-spin")} /> Aggiorna
                 </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <Link to="/admin/stats">
+                    <Activity className="size-4" /> Utenti
+                  </Link>
+                </Button>
                 <Button variant="outline" size="sm" onClick={logout}>
                   <LogOut className="size-4" /> Esci
                 </Button>

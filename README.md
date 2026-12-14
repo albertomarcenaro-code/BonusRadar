@@ -279,6 +279,28 @@ per `wrangler dev`): `ADMIN_SOURCES_PASSWORD`, `ADMIN_SESSION_SECRET`
 (opzionale), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`. Il modello completo è
 in `.env.example`.
 
+### Statistiche utenti (`/admin/stats`)
+
+Conta **sessioni anonime**, non persone. Nessun cookie, nessun dato personale:
+niente IP, email, nome, città o testo libero delle ricerche.
+
+- Schema: `supabase_analytics.sql` (da eseguire una volta su Supabase). Crea
+  `analytics_events` (grezzi, 30 giorni), `analytics_daily` (aggregati, 400
+  giorni) e la funzione `analytics_rollup(date)`. RLS attiva senza policy:
+  scrive e legge solo il Worker con la service role.
+- Raccolta: `POST /api/stats/collect` (`deploy/worker.js`). L'id di sessione
+  vive in `sessionStorage` e diventa un hash giornaliero con `STATS_SALT`.
+  Do Not Track e Global Privacy Control spengono la raccolta.
+- Client: `src/lib/analytics.ts` (eventi: pagina, ricerca, filtro, bando
+  aperto, accesso, profilo salvato; durata a fasce).
+- Pagina: `/admin/stats`, stessa password di `/admin/sources`. Mostra sessioni
+  di oggi, 7 e 30 giorni, aperture bando, ricerche, durata, categorie, privati
+  e imprese, paesi. Export CSV degli aggregati.
+- Rollup: il workflow `.github/workflows/analytics-rollup.yml` chiama ogni
+  giorno `POST /api/stats/rollup` con `STATS_CRON_TOKEN` (secret GitHub Actions
+  con lo stesso nome, e secret del Worker). La pagina admin lo esegue anche
+  all'apertura, come riserva. La funzione è idempotente.
+
 ## Note operative
 
 - La lettura del catalogo pubblica passa da `/data/bonuses.json` (RLS vieta
