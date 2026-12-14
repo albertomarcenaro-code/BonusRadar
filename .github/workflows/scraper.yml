@@ -76,6 +76,10 @@ jobs:
           # Supabase): l'esito si legge dal repo, senza aprire i log.
           git add app/frontend/public/data/scraper_status.json 2>/dev/null \
             || echo "scraper_status.json assente: nessun riepilogo da committare."
+          # Storico delle run: alimenta il grafico dell'andamento nella pagina
+          # admin, che ha bisogno dei punti precedenti e non solo dell'ultimo.
+          git add app/frontend/public/data/scraper_history.json 2>/dev/null \
+            || echo "scraper_history.json assente: nessuno storico da committare."
           # I file di import (incentivi_import.json, opendata_import.json) NON
           # si committano: sono esclusi da .gitignore e la loro copia durevole
           # sta nel bucket Supabase `catalog-imports` (scripts/import_store.py).
