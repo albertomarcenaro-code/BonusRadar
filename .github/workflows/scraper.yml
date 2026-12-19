@@ -40,16 +40,37 @@ jobs:
       # scraper. Scaricarli prima della run rende l'import indipendente dal
       # refresh CKAN interno: se quello fallisce, il catalogo usa questo file.
       # `continue-on-error`: la rete non deve fermare il catalogo settimanale.
+      #
+      # Dal 23 novembre 2026 l'host incentivitalia.gov.it (94.86.69.151) scarta
+      # le connessioni da reti non italiane: dai runner GitHub ogni tentativo va
+      # in timeout e il download diretto non riesce mai. Per non perdere la
+      # fonte: download via CKAN (con CSV, mirror UE e Solr di riserva), poi
+      # copia durevole nel bucket `catalog-imports`; se il download fallisce si
+      # ripristina l'ultima copia buona dal bucket. Un alert segnala quando la
+      # copia resta vecchia.
       - name: Download incentivitalia open data
         continue-on-error: true
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          # Senza --url restano gli endpoint di default dello script (https più
-          # fallback http): un 403 o un redirect sul primo non perde il download.
-          python scripts/import_incentivi.py \
-            --out app/frontend/public/data/incentivi_import.json
+          IMPORT=app/frontend/public/data/incentivi_import.json
+          if python3 scripts/download_incentivi.py --import \
+               --out /tmp/incentivi_raw.json --import-out "$IMPORT" \
+               --timeout 15 --retries 2 --max-resources 4; then
+            python3 scripts/import_store.py upload "$IMPORT"
+          else
+            echo "::warning::download MIMIT fallito: ripristino la copia durevole dal bucket"
+            rm -f "$IMPORT"
+            python3 scripts/import_store.py download --force "$IMPORT"
+          fi
 
       - name: Esegui scraper
         env:
+          # Il download MIMIT è già stato fatto (o ripristinato) nello step
+          # precedente: il refresh interno ripeterebbe gli stessi timeout.
+          BONUSRADAR_SKIP_IMPORT_REFRESH: "1"
           # Credenziali Supabase dai secrets del repository.
           # Il frontend usa i prefissi VITE_; lo scraper accetta entrambi.
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -61,6 +82,13 @@ jobs:
           # vuota e lo scraper lavora come prima, con le sole regex.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 scripts/scraper.py
+
+      # La fonte MIMIT non deve sparire in silenzio: se il file di import manca
+      # o è fermo (download impossibile da GitHub e cache vecchia) lo step
+      # fallisce, ma il catalogo viene committato lo stesso.
+      - name: Alert fonte open data MIMIT
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_import_freshness.py
 
       # R5: alert quando la copertura dei criteri del match scende rispetto al
       # catalogo del commit precedente. Un fallimento dello step segnala
