@@ -10,6 +10,7 @@
     "build": "tsc -b && VITE_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) vite build",
     "lint": "eslint .",
     "test:e2e": "node e2e/smoke.mjs",
+    "test:regressions": "node tests/regressions.mjs",
     "test:e2e:offline": "node e2e/offline-profile.mjs",
     "preview": "vite preview"
   },

@@ -190,6 +190,10 @@ export function MatchLegend({ className }: { className?: string }) {
             </li>
           </ul>
         </div>
+        <p className="text-dim sm:col-span-2">
+          Ordinamento «Consigliati»: prima l&apos;esito del match, poi l&apos;affinità.
+          I preferiti salgono; un match segnalato come «falso idoneo» scende. Gli scartati restano nel loro pannello.
+        </p>
       </div>
     </details>
   );

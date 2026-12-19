@@ -4,19 +4,27 @@ import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
+  Download,
   FileSignature,
+  FileText,
   Heart,
   Radar,
   Sparkles,
   UserCheck,
 } from "lucide-react";
+import { toast } from "sonner";
 import DeadlineReminders from "@/components/DeadlineReminders";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { MatchBadge } from "@/components/match";
 import { useComuniReady } from "@/hooks/useComuni";
+import { useMatchReports } from "@/hooks/useMatchReports";
 import { calculateBonusMatch } from "@/lib/matching";
 import { missingFieldImpact, profileCompleteness } from "@/lib/profileCompleteness";
-import { useBonuses, useDashboard, useScanStatus } from "@/lib/queries";
+import { compareRecommended } from "@/lib/ranking";
+import { falseEligibleIds } from "@/lib/matchFeedback";
+import { buildResultRows, buildResultsHtml, downloadResultsCsv, resultsFileName } from "@/lib/exportResults";
+import { openPrintWindow } from "@/lib/docgen";
+import { useBonuses, useDashboard, useDiscarded, useFavorites, useScanStatus } from "@/lib/queries";
 import { useAuth } from "@/lib/authStore";
 import { kindFromTarget } from "@/lib/userType";
 import { fmtDate, fmtDateTime } from "@/lib/format";
@@ -27,6 +35,13 @@ export default function Dashboard() {
   const { data: d } = useDashboard();
   const { data: scan } = useScanStatus();
   const { data: bonuses } = useBonuses(false);
+  const { data: favorites } = useFavorites();
+  const { data: discarded } = useDiscarded();
+  // Segnalazioni «falso idoneo» e preferiti: segnali di ordinamento (R4).
+  const { reports } = useMatchReports();
+  const favSet = useMemo(() => new Set(favorites ?? []), [favorites]);
+  const discSet = useMemo(() => new Set(discarded ?? []), [discarded]);
+  const falseEligibleSet = useMemo(() => falseEligibleIds(reports), [reports]);
   // Profilo e utente arrivano dal Google Drive dell'utente (nessun dato sul server).
   const { profile, user, isLoading } = useAuth();
   // Imprese e privati vedono la stessa pagina con contenuti e link diversi.
@@ -59,16 +74,43 @@ export default function Dashboard() {
   const completeness = useMemo(() => profileCompleteness(savedProfile), [savedProfile]);
   const impact = useMemo(() => missingFieldImpact(matches, savedProfile), [matches, savedProfile]);
 
-  // In evidenza: prima gli idonei, poi i "da verificare", ordinati per affinità.
+  // Riepilogo esiti per il commercialista: tutti i bandi del catalogo tranne gli scartati.
+  const exportRows = useMemo(
+    () =>
+      buildResultRows(
+        (bonuses ?? []).flatMap((b) => {
+          const match = matches.get(b.id);
+          return !discSet.has(b.id) && match ? [{ bonus: b, match }] : [];
+        }),
+      ),
+    [bonuses, discSet, matches],
+  );
+  const exportCsv = () => {
+    downloadResultsCsv(exportRows, resultsFileName("csv"));
+    toast.success("Riepilogo esiti esportato in CSV");
+  };
+  const exportPdf = () => {
+    openPrintWindow(buildResultsHtml(exportRows, savedProfile));
+  };
+
+  const rankCtx = useMemo(
+    () => ({ results: matches, favorites: favSet, discarded: discSet, reportedFalseEligible: falseEligibleSet }),
+    [matches, favSet, discSet, falseEligibleSet],
+  );
+
+  // In evidenza: idonei, probabili e "da verificare" ordinati come «Consigliati»
+  // (esito, affinità, preferiti e segnalazioni). Gli scartati restano fuori.
   const top = useMemo(() => {
     const pool = (bonuses ?? []).filter((b) => {
+      if (discSet.has(b.id)) return false;
       const s = matches.get(b.id)?.status;
       return s === "eligible" || s === "probable" || s === "maybe";
     });
-    const sorted = pool.sort((a, b) => (matches.get(b.id)?.score ?? 0) - (matches.get(a.id)?.score ?? 0));
+    const sorted = pool.sort((a, b) => compareRecommended(a.id, b.id, rankCtx));
     if (sorted.length > 0) return sorted.slice(0, 4);
-    return (bonuses ?? []).slice(0, 4); // senza profilo: mostra comunque gli ultimi inseriti
-  }, [bonuses, matches]);
+    // senza profilo: mostra comunque gli ultimi inseriti (mai gli scartati)
+    return (bonuses ?? []).filter((b) => !discSet.has(b.id)).slice(0, 4);
+  }, [bonuses, matches, discSet, rankCtx]);
 
   const running = scan?.running ?? false;
 
@@ -290,8 +332,31 @@ export default function Dashboard() {
               >
                 Modifica profilo
               </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exportCsv}
+                disabled={exportRows.length === 0}
+                title="Scarica il riepilogo esiti in CSV per il commercialista"
+                data-testid="btn-export-results-csv"
+              >
+                <Download className="size-4" /> Esporta CSV
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exportPdf}
+                disabled={exportRows.length === 0}
+                title="Stampa o salva in PDF il riepilogo esiti"
+                data-testid="btn-export-results-pdf"
+              >
+                <FileText className="size-4" /> Esporta PDF
+              </Button>
             </div>
           </div>
+          <p className="mt-3 text-xs text-dim" data-testid="dashboard-export-hint">
+            Riepilogo esiti per il commercialista: CSV o PDF con tutti i bandi del catalogo, esclusi gli scartati.
+          </p>
         </section>
       )}
 

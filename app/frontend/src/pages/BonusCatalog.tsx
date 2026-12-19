@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowUpDown, CalendarClock, Check, ExternalLink, FileText, Heart, Loader2, RefreshCw, RotateCcw, Search, UserRound, X } from "lucide-react";
+import { AlertTriangle, ArrowUpDown, CalendarClock, Check, ExternalLink, FileText, Heart, Loader2, MessageSquareWarning, RefreshCw, RotateCcw, Search, UserRound, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,6 +11,9 @@ import { useComuniReady } from "@/hooks/useComuni";
 import { MATCH_DESCRIPTION, calculateBonusMatch, findDeadline, normalizeTarget } from "@/lib/matching";
 import { kindFromTarget } from "@/lib/userType";
 import type { MatchStatus } from "@/lib/matching";
+import { compareRecommended } from "@/lib/ranking";
+import { defaultReportReason, falseEligibleIds, MATCH_REPORT_LABEL, type MatchReportReason } from "@/lib/matchFeedback";
+import { useMatchReports } from "@/hooks/useMatchReports";
 import { searchLocalBonuses } from "@/lib/webSearch";
 import { useBonuses, useDashboard, useDiscarded, useDocuments, useFavorites, useGenerateDocs, useScanStatus, useScraperCatalog, useToggleDiscarded, useToggleFavorite, useWebSearch } from "@/lib/queries";
 import { useAuth } from "@/lib/authStore";
@@ -157,6 +161,9 @@ export default function BonusCatalog() {
   const { profile } = useAuth();
   const favSet = useMemo(() => new Set(favorites ?? []), [favorites]);
   const discSet = useMemo(() => new Set(discarded ?? []), [discarded]);
+  // Segnalazioni «falso idoneo»: segnale di ordinamento (non filtro).
+  const { reports } = useMatchReports();
+  const falseEligibleSet = useMemo(() => falseEligibleIds(reports), [reports]);
   const [params, setParams] = useSearchParams();
   // Filtro di idoneità iniziale: può arrivare dalla Panoramica (`?filtro=eligible`).
   const [filter, setFilter] = useState<"all" | MatchStatus>(() => {
@@ -281,7 +288,18 @@ export default function BonusCatalog() {
           (a, b) => (relevance.get(b.id) ?? 0) - (relevance.get(a.id) ?? 0) || byId(a, b),
         )
       : [...base].sort(byId);
-    if (sort === "consigliato") return ordered;
+    if (sort === "consigliato") {
+      // Con una ricerca attiva vince la pertinenza; senza ricerca l'ordine
+      // «Consigliati» usa esito, affinità, preferiti, scartati e segnalazioni.
+      if (q.trim()) return ordered;
+      const ctx = {
+        results: matchMap,
+        favorites: favSet,
+        discarded: discSet,
+        reportedFalseEligible: falseEligibleSet,
+      };
+      return ordered.sort((a, b) => compareRecommended(a.id, b.id, ctx));
+    }
     const byDeadline = (a: Bonus, b: Bonus) => {
       // Chi non ha una data leggibile va dopo gli aperti; i chiusi in fondo.
       const rank = (d: number | null) => (d === null ? 1 : d >= 0 ? 0 : 2);
@@ -295,7 +313,7 @@ export default function BonusCatalog() {
       if (sort === "novita") return Number(Boolean(b.is_new)) - Number(Boolean(a.is_new)) || byDeadline(a, b);
       return byDeadline(a, b);
     });
-  }, [afterSearch, filter, category, audience, deadline, q, relevance, sort, matchMap]);
+  }, [afterSearch, filter, category, audience, deadline, q, relevance, sort, matchMap, favSet, discSet, falseEligibleSet]);
 
   /** Cambio di ricerca, filtri o ordine: si riparte dal primo blocco. */
   useEffect(() => setVisible(PAGE_SIZE), [filter, category, audience, deadline, q, sort]);
@@ -1031,6 +1049,18 @@ function BonusDetailPanel({
 }) {
   const gen = useGenerateDocs();
   const fav = useToggleFavorite();
+  // Segnalazione «match errato»: resta sul dispositivo e, per «falso idoneo»,
+  // fa scendere il bando nell'ordinamento «Consigliati».
+  const { reports, report, remove } = useMatchReports();
+  const existingReport = reports.find((r) => r.bonusId === b.id) ?? null;
+  const [openReport, setOpenReport] = useState(false);
+  const [reportReason, setReportReason] = useState<MatchReportReason>(() => defaultReportReason(match.status));
+  const [reportNote, setReportNote] = useState("");
+  const openReportForm = () => {
+    setReportReason(existingReport?.reason ?? defaultReportReason(match.status));
+    setReportNote(existingReport?.note ?? "");
+    setOpenReport(true);
+  };
   return (
     <div
       className="panel pointer-events-auto relative mt-4 w-full max-w-2xl rounded-2xl p-6 animate-rise sm:mt-8"
@@ -1078,6 +1108,96 @@ function BonusDetailPanel({
         </div>
       )}
       {!profile && <MatchFallbackCta />}
+
+      {/* Feedback sul match: motivo + nota facoltativa, salvato nel browser. */}
+      <div className="mt-4 rounded-xl border border-line bg-white/[0.02] p-4" data-testid="match-report-box">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-dim">Feedback sul match</p>
+            {existingReport ? (
+              <p className="mt-1 text-xs text-muted" data-testid="match-report-saved">
+                Segnalazione salvata:{" "}
+                <span className="font-medium text-ink">{MATCH_REPORT_LABEL[existingReport.reason]}</span>
+                {existingReport.note && <span> — «{existingReport.note}»</span>}
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-muted">
+                Il badge non torna con il bando? Segnalalo: un «falso idoneo» scende tra i consigliati.
+              </p>
+            )}
+          </div>
+          {!openReport && (
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="outline" size="sm" onClick={openReportForm} data-testid="btn-report-match">
+                <MessageSquareWarning className="size-3.5" />
+                {existingReport ? "Modifica segnalazione" : "Segnala match errato"}
+              </Button>
+              {existingReport && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    remove(b.id);
+                    toast.success("Segnalazione rimossa");
+                  }}
+                  data-testid="btn-remove-match-report"
+                >
+                  Rimuovi
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+        {openReport && (
+          <form
+            className="mt-3 space-y-3"
+            data-testid="match-report-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              report({ bonusId: b.id, bonusTitle: b.title, reportedStatus: match.status, reason: reportReason, note: reportNote });
+              setOpenReport(false);
+              toast.success("Segnalazione salvata");
+            }}
+          >
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-medium text-muted">Cosa non torna?</legend>
+              {(Object.keys(MATCH_REPORT_LABEL) as MatchReportReason[]).map((r) => (
+                <label key={r} className="flex cursor-pointer items-center gap-2 text-sm text-muted">
+                  <input
+                    type="radio"
+                    name="match-report-reason"
+                    value={r}
+                    checked={reportReason === r}
+                    onChange={() => setReportReason(r)}
+                    data-testid={`match-report-reason-${r}`}
+                  />
+                  {MATCH_REPORT_LABEL[r]}
+                </label>
+              ))}
+            </fieldset>
+            <textarea
+              value={reportNote}
+              onChange={(e) => setReportNote(e.target.value)}
+              rows={2}
+              placeholder="Nota facoltativa: quale requisito è sbagliato?"
+              aria-label="Nota sulla segnalazione"
+              data-testid="match-report-note"
+              className="w-full rounded-lg border border-line bg-white/[0.04] px-3 py-2 text-sm text-ink placeholder:text-dim focus:border-accent focus:outline-none"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" size="sm" data-testid="btn-report-submit">
+                Invia segnalazione
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setOpenReport(false)} data-testid="btn-report-cancel">
+                Annulla
+              </Button>
+            </div>
+            <p className="text-[11px] text-dim">
+              La segnalazione resta su questo dispositivo e non invia dati al server.
+            </p>
+          </form>
+        )}
+      </div>
 
       {b.eligibility_reason && (
         <div className="mt-4 rounded-lg border-l-2 border-accent bg-white/[0.03] p-3 text-sm text-muted">

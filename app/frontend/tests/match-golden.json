@@ -1,0 +1,1978 @@
+{
+  "description": "Golden set del motore match: casi profilo x bando con esito atteso. I bandi sono copie ridotte del catalogo pubblico al 2026-12-19.",
+  "generatedFrom": "app/frontend/public/data/bonuses.json",
+  "profiles": {
+    "persona_liguria": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "1990-05-15",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Genova",
+      "city_code": "010025",
+      "province": "GE",
+      "region": "Liguria",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "dipendente",
+      "requester_disabled": false,
+      "education": "laurea",
+      "citizenship": "italiana",
+      "type": "persona",
+      "annual_income": null,
+      "isee_value": 20000,
+      "housing": "proprietario",
+      "family_members": [],
+      "interests": [],
+      "notes": ""
+    },
+    "persona_toscana": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "1990-05-15",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Firenze",
+      "city_code": "048017",
+      "province": "FI",
+      "region": "Toscana",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "dipendente",
+      "requester_disabled": false,
+      "education": "laurea",
+      "citizenship": "italiana",
+      "type": "persona",
+      "annual_income": null,
+      "isee_value": 20000,
+      "housing": "proprietario",
+      "family_members": [],
+      "interests": [],
+      "notes": ""
+    },
+    "persona_milano": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "1990-05-15",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Milano",
+      "city_code": "015146",
+      "province": "MI",
+      "region": "Lombardia",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "dipendente",
+      "requester_disabled": false,
+      "education": "laurea",
+      "citizenship": "italiana",
+      "type": "persona",
+      "annual_income": null,
+      "isee_value": 20000,
+      "housing": "proprietario",
+      "family_members": [],
+      "interests": [],
+      "notes": ""
+    },
+    "persona_veneto": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "1990-05-15",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Venezia",
+      "city_code": "027042",
+      "province": "VE",
+      "region": "Veneto",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "dipendente",
+      "requester_disabled": false,
+      "education": "laurea",
+      "citizenship": "italiana",
+      "type": "persona",
+      "annual_income": null,
+      "isee_value": 20000,
+      "housing": "proprietario",
+      "family_members": [],
+      "interests": [],
+      "notes": ""
+    },
+    "persona_fvg": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "1990-05-15",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Trieste",
+      "city_code": "032006",
+      "province": "TS",
+      "region": "Friuli-Venezia Giulia",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "dipendente",
+      "requester_disabled": false,
+      "education": "laurea",
+      "citizenship": "italiana",
+      "type": "persona",
+      "annual_income": null,
+      "isee_value": 20000,
+      "housing": "proprietario",
+      "family_members": [],
+      "interests": [],
+      "notes": ""
+    },
+    "impresa_liguria": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Genova",
+      "city_code": "010025",
+      "province": "GE",
+      "region": "Liguria",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "",
+      "requester_disabled": null,
+      "education": "",
+      "citizenship": "",
+      "type": "impresa",
+      "annual_income": null,
+      "isee_value": null,
+      "housing": "",
+      "family_members": [],
+      "interests": [],
+      "notes": "",
+      "business_registered": true,
+      "business_ateco": "62.01.00"
+    },
+    "impresa_toscana": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Firenze",
+      "city_code": "048017",
+      "province": "FI",
+      "region": "Toscana",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "",
+      "requester_disabled": null,
+      "education": "",
+      "citizenship": "",
+      "type": "impresa",
+      "annual_income": null,
+      "isee_value": null,
+      "housing": "",
+      "family_members": [],
+      "interests": [],
+      "notes": "",
+      "business_registered": true,
+      "business_ateco": "62.01.00"
+    },
+    "impresa_milano": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Milano",
+      "city_code": "015146",
+      "province": "MI",
+      "region": "Lombardia",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "",
+      "requester_disabled": null,
+      "education": "",
+      "citizenship": "",
+      "type": "impresa",
+      "annual_income": null,
+      "isee_value": null,
+      "housing": "",
+      "family_members": [],
+      "interests": [],
+      "notes": "",
+      "business_registered": true,
+      "business_ateco": "62.01.00"
+    },
+    "impresa_fvg": {
+      "full_name": "Golden Test",
+      "fiscal_code": "",
+      "birth_date": "",
+      "birth_place": "",
+      "gender": "",
+      "address": "",
+      "city": "Trieste",
+      "city_code": "032006",
+      "province": "TS",
+      "region": "Friuli-Venezia Giulia",
+      "postal_code": "",
+      "phone": "",
+      "email": "golden@bonusradar.test",
+      "iban": "",
+      "employment_status": "",
+      "requester_disabled": null,
+      "education": "",
+      "citizenship": "",
+      "type": "impresa",
+      "annual_income": null,
+      "isee_value": null,
+      "housing": "",
+      "family_members": [],
+      "interests": [],
+      "notes": "",
+      "business_registered": true,
+      "business_ateco": "79.11.00"
+    }
+  },
+  "bonuses": {
+    "inc-b0656fb5415b": {
+      "id": "inc-b0656fb5415b",
+      "title": "Le Marche per i giovani imprenditori: Start&Innova Giovani – Sostegno alla creazione di imprese innovative da parte di giovani disoccupati",
+      "requirements": [
+        "Destinatari: Cittadino",
+        "Regioni: Marche",
+        "Forma dell'agevolazione: ['Contributo/Fondo perduto']"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "2027-03-18",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "L'intervento punta a favorire l'occupazione di giovani disoccupati laureati o diplomati ITS Academy nel territorio della Regione Marche under 36"
+        },
+        "altri": [
+          "essere laureati o diplomati degli ITS Academy"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      }
+    },
+    "inc-f6b9b6ccd044": {
+      "id": "inc-f6b9b6ccd044",
+      "title": "Friuli Venezia Giulia - Concessione di contributi a Comuni, operatori economici, proprietari di immobili, associazioni per progetti unitari di alberghi diffusi - 2023 - (Legge Regionale 3/2021, art. 35, c. 7)",
+      "requirements": [
+        "Destinatari: Cittadino, Consorzio, Cooperative/Associazioni Non Profit, Ente Pubblico, Impresa",
+        "Regioni: Friuli-Venezia Giulia",
+        "Forma dell'agevolazione: ['Contributo/Fondo perduto']"
+      ],
+      "target": [
+        "persona",
+        "impresa"
+      ],
+      "status": "open",
+      "deadline": "2026-12-31",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa",
+            "persona"
+          ],
+          "quote": "Destinatari: Cittadino, Consorzio, Cooperative/Associazioni Non Profit, Ente Pubblico, Impresa"
+        },
+        "altri": [
+          "Comuni",
+          "operatori economici",
+          "proprietari di immobili",
+          "associazioni"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      }
+    },
+    "inc-fecbfc1dd1a5": {
+      "id": "inc-fecbfc1dd1a5",
+      "title": "Bandi per la partecipazione alle procedure competitive per l'accesso agli incentivi previsti dal DM FER2",
+      "requirements": [
+        "Destinatari: Cittadino, Ente Pubblico, Impresa, Università/Ente di Ricerca",
+        "Regioni: Piemonte, Lombardia, Valle d'Aosta/Vallée d'Aoste, Liguria, Abruzzo, Molise, Basilicata, Calabria, Campania, Puglia, Sicilia, Trentino-Alto Adige/Südtirol, Veneto, Sardegna, Toscana, Friuli-Venezia Giulia, Emilia-Romagna, Umbria, Marche, Lazio",
+        "Forma dell'agevolazione: ['Contributo/Fondo perduto']"
+      ],
+      "target": [
+        "persona",
+        "impresa"
+      ],
+      "status": "open",
+      "deadline": "2028-12-31",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Destinatari: Cittadino, Ente Pubblico, Impresa, Università/Ente di Ricerca"
+        },
+        "altri": [
+          "Cittadino",
+          "Ente Pubblico",
+          "Università/Ente di Ricerca"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-16bf8238996e": {
+      "id": "scr-16bf8238996e",
+      "title": "Avviso pubblico CAF (periodo 01/04/2026 - 31/12/2028)",
+      "requirements": [
+        "Residenza nel Comune di Milano"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "31/12/2028",
+      "criteri": null
+    },
+    "scr-221b09cf88e0": {
+      "id": "scr-221b09cf88e0",
+      "title": "NASpI: indennità mensile di disoccupazione",
+      "requirements": [
+        "nazionale",
+        "dipendenti a tempo determinato delle pubbliche amministrazioni",
+        "A partire dal 1° gennaio 2022 la prestazione spetta anche agli operai agricoli a tempo indeterminato dipendenti dalle cooperative e loro consorzi che trasformano, manipolano e commercializzano prodotti agricoli e zootecn",
+        "dipendenti a tempo indeterminato delle pubbliche amministrazioni",
+        "L'indennità può essere riscossa tramite accredito su conto corrente bancario o postale, su libretto postale o tramite bonifico presso ufficio postale nel CAP di residenza o domicilio del richiedente. Il conto corrente de"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "unknown",
+      "deadline": "",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "La NASpI spetta ai lavoratori con rapporto di lavoro subordinato che hanno perduto involontariamente l'occupazione , compresi:"
+        },
+        "lavoro": {
+          "stati": [
+            "disoccupato"
+          ],
+          "quote": "Il servizio permette di presentare la domanda di indennità mensile NASpI per lavoratori con rapporto subordinato che hanno perduto involontariamente l'occupazione."
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "regex"
+      }
+    },
+    "scr-29d515109698": {
+      "id": "scr-29d515109698",
+      "title": "Contributi per l’eliminazione delle barriere architettoniche nelle civili abitazioni",
+      "requirements": [
+        "L'erogazione dei contributi è effettuata dopo l'esecuzione delle opere, l'acquisto e/o l'installazione delle attrezzature, sulla base della documentazione attestante le spese sostenute, la verifica della residenza anagra"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "unknown",
+      "deadline": "31 dicembre di ciascun anno",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "I residenti nel Comune di Firenze che si trovano in condizione di disabilità e che necessitano l’eliminazione di barriere architettoniche"
+        },
+        "territorio": {
+          "comune": "firenze",
+          "regione": "toscana",
+          "quote": "I residenti nel Comune di Firenze"
+        },
+        "disabilita": {
+          "soggetto": "richiedente",
+          "quote": "persone disabili con menomazioni o limitazioni permanenti di carattere fisico o di carattere sensoriale o di carattere cognitivo"
+        },
+        "copertura": {
+          "decisivi": 3,
+          "morbidi": 0,
+          "citazioni": 3
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-2c78326f735d": {
+      "id": "scr-2c78326f735d",
+      "title": "Cinema e opere audiovisive, contributi per la produzione: il bando 2026",
+      "requirements": [
+        "Residenza in Toscana",
+        "Le suddette imprese devono essere produttori unici o coproduttori dell’opera audiovisiva o coproduttori esecutivi che hanno già stipulato un contratto di produzione esecutiva con la società di produzione dell’opera audio"
+      ],
+      "target": [
+        "impresa"
+      ],
+      "status": "open",
+      "deadline": "10 dicembre 2026",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Bando rivolto alle imprese di produzione cinematografica ed audiovisiva italiane"
+        },
+        "territorio": {
+          "regione": "toscana",
+          "quote": "al fine di agevolare la realizzazione di progetti sul territorio della Toscana"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-2c7a5f9a064b": {
+      "id": "scr-2c7a5f9a064b",
+      "title": "Friuli-Venezia Giulia: finanziamenti a Fondo perduto per la promozione turistica e i costi di gestione",
+      "requirements": [
+        "Iscrizione al Registro delle imprese con un codice ATECO riconducibile all'attività di agenzia di viaggio o di tour operator",
+        "sede legale o operativa attiva nel territorio della Regione Friuli-Venezia Giulia"
+      ],
+      "target": [
+        "impresa"
+      ],
+      "status": "open",
+      "deadline": "01/03/2027",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "L’incentivo si rivolge ad agenzie di viaggi e tour operator"
+        },
+        "territorio": {
+          "regione": "Friuli-Venezia Giulia",
+          "comune": null,
+          "provincia": null,
+          "quote": "sede legale o operativa attiva nel territorio della Regione Friuli-Venezia Giulia"
+        },
+        "altri": [
+          "Iscrizione al Registro delle imprese con un codice ATECO riconducibile all'attività di agenzia di viaggio o di tour operator"
+        ],
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-62e8b06be7b8": {
+      "id": "scr-62e8b06be7b8",
+      "title": "Contributi per attivare tirocini non curriculari per donne inserite in percorsi di uscita dalla violenza",
+      "requirements": [
+        "Residenza in Toscana",
+        "essere residenti e/o domiciliate in Toscana. In caso di cittadinanza non comunitaria è necessario il possesso di regolare permesso di soggiorno che consenta lo svolgimento di un'attività lavorativa"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "31 dicembre 2026",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "donne inserite in percorsi di uscita dalla violenza"
+        },
+        "territorio": {
+          "regione": "Toscana",
+          "comune": null,
+          "provincia": null,
+          "quote": "essere residenti e/o domiciliate in Toscana."
+        },
+        "altri": [
+          "donne inserite in percorsi di uscita dalla violenza",
+          "possesso di regolare permesso di soggiorno che consenta lo svolgimento di un'attività lavorativa in caso di cittadinanza non comunitaria"
+        ],
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-6608850beb5f": {
+      "id": "scr-6608850beb5f",
+      "title": "Dichiarazione precompilata Info e assistenza",
+      "requirements": [
+        "nazionale",
+        "730 Compilazione semplificata - Redditi dipendenti e pensionati",
+        "730 Compilazione ordinaria - Redditi dipendenti e pensionati",
+        "In questo prospetto devono essere inseriti i dati relativi ai familiari che nel 2025 sono stati fiscalmente a carico del contribuente, al fine di fruire delle detrazioni dall’imposta per il coniuge, i figli o gli ascende",
+        "Nel limite di reddito di 2.840,51 euro (o 4.000 euro) che il familiare deve possedere per essere considerato fiscalmente a carico, devono essere computate anche le seguenti somme, che non sono comprese nel reddito comple"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "unknown",
+      "deadline": "",
+      "criteri": null
+    },
+    "scr-78272df3e744": {
+      "id": "scr-78272df3e744",
+      "title": "Assegno unico e universale per i figli a carico",
+      "requirements": [
+        "figli",
+        "Il servizio permette di richiedere l’Assegno unico per figli a carico fino a 21 anni, o senza limiti di età se disabili, in base alle nuove regole su residenza, lavoratori non residenti e figli residenti in altri Stati U",
+        "senza limiti di età per i figli disabili",
+        "alla condizione economica del nucleo familiare sulla base di ISEE valido al momento della domanda",
+        "È universale , perché garantito in misura minima a tutte le famiglie con figli a carico, anche in assenza di ISEE o con ISEE superiore alla soglia massima rivalutata annualmente: 46.582,71 per il 2026"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "unknown",
+      "deadline": "",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "L’Assegno unico e universale per i figli a carico riguarda tutte le categorie di lavoratori."
+        },
+        "isee": {
+          "max": 46582,
+          "quote": "con ISEE superiore alla soglia massima rivalutata annualmente: 46.582,71 per il 2026."
+        },
+        "eta": [
+          {
+            "soggetto": "figlio",
+            "quote": "fino al compimento dei 21 anni",
+            "max": 21
+          }
+        ],
+        "nucleo": {
+          "quote": "famiglie con figli a carico",
+          "minori": true
+        },
+        "lavoro": {
+          "stati": [
+            "dipendente",
+            "autonomo",
+            "disoccupato"
+          ],
+          "quote": "riguarda tutte le categorie di lavoratori."
+        },
+        "copertura": {
+          "decisivi": 5,
+          "morbidi": 0,
+          "citazioni": 5
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-8492262f66b3": {
+      "id": "scr-8492262f66b3",
+      "title": "Bonus nuovi nati",
+      "requirements": [
+        "nazionale",
+        "Il contributo è riconosciuto a favore del genitore di un minore nato, in affido preadottivo o adottato dal 1° gennaio 2025, con un ISEE per specifiche prestazioni familiari e per l’inclusione, applicabile al minore al qu",
+        "Nel calcolo del valore ISEE non si tiene conto degli importi erogati per l’Assegno unico e universale (AUU)"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "unknown",
+      "deadline": "entro 120 giorni dalla data di nascita, ovvero dalla data di ingresso in famiglia del minore",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "Il contributo è riconosciuto a favore del genitore di un minore"
+        },
+        "isee": {
+          "max": 40000,
+          "quote": "con un ISEE per specifiche prestazioni familiari e per l’inclusione, applicabile al minore al quale di riferisce l’evento, con un valore non superiore ai 40mila euro."
+        },
+        "nucleo": {
+          "quote": "Il contributo è riconosciuto a favore del genitore di un minore nato, in affido preadottivo o adottato dal 1° gennaio 2025",
+          "figli_min": 1,
+          "minori": true
+        },
+        "copertura": {
+          "decisivi": 3,
+          "morbidi": 0,
+          "citazioni": 3
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-8b37c38c13fc": {
+      "id": "scr-8b37c38c13fc",
+      "title": "Assistenza domiciliare per persone non autosufficienti (Home Care Premium): domanda e gestione benefici",
+      "requirements": [
+        "nazionale",
+        "dipendenti iscritti alla Gestione Unitaria delle prestazioni creditizie e sociali",
+        "I beneficiari devono essere individuati tra i soggetti maggiori o minori di età, con disabilità",
+        "I beneficiari, in seguito alla pubblicazione delle graduatorie, possono gestire i benefici tramite il servizio “Portale gestione benefici e professionisti”",
+        "delle condizioni economiche (valore ISEE)"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "unknown",
+      "deadline": "",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "Il Programma Home Care Premium (HCP) di assistenza domiciliare si rivolge alle persone non autosufficienti"
+        },
+        "lavoro": {
+          "stati": [
+            "dipendente",
+            "pensionato"
+          ],
+          "quote": "dipendenti iscritti alla Gestione Unitaria delle prestazioni creditizie e sociali ; pensionati iscritti alla Gestione Unitaria"
+        },
+        "disabilita": {
+          "soggetto": "richiedente",
+          "quote": "I beneficiari devono essere individuati tra i soggetti maggiori o minori di età, con disabilità."
+        },
+        "copertura": {
+          "decisivi": 3,
+          "morbidi": 0,
+          "citazioni": 3
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-8cc5d150c086": {
+      "id": "scr-8cc5d150c086",
+      "title": "Edizione 2026/2027 del Bando contributi per abbonamenti al trasporto pubblico locale (TPL)",
+      "requirements": [
+        "Residenza nel Veneto",
+        "Il 22.12.2026 si apre il “Bando TPL 2026/2027” per il rilascio di voucher utilizzabili sull’abbonamento annuale al trasporto pubblico locale (autobus tram e treno) per studenti e lavoratori maggiorenni patentati resident"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "31/08/2027",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "per studenti e lavoratori maggiorenni patentati residenti in Veneto."
+        },
+        "territorio": {
+          "regione": "veneto",
+          "quote": "residenti in Veneto"
+        },
+        "eta": [
+          {
+            "soggetto": "richiedente",
+            "quote": "per studenti e lavoratori maggiorenni patentati residenti in Veneto.",
+            "min": 18
+          }
+        ],
+        "lavoro": {
+          "stati": [
+            "studente",
+            "dipendente",
+            "autonomo"
+          ],
+          "quote": "per studenti e lavoratori maggiorenni patentati residenti in Veneto."
+        },
+        "copertura": {
+          "decisivi": 4,
+          "morbidi": 0,
+          "citazioni": 4
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-93f3e79a87b1": {
+      "id": "scr-93f3e79a87b1",
+      "title": "Contributi individuali per le donne inserite in percorsi di uscita dalla violenza e di autonomia",
+      "requirements": [
+        "Residenza in Toscana",
+        "essere residenti e/o domiciliate in Toscana. In caso di cittadinanza non comunitaria è necessario il possesso di regolare permesso di soggiorno che consenta lo svolgimento di un'attività lavorativa"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "31 dicembre 2027",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "donne inserite in percorsi di uscita dalla violenza e di autonomia"
+        },
+        "territorio": {
+          "regione": "Toscana",
+          "comune": null,
+          "provincia": null,
+          "quote": "essere residenti e/o domiciliate in Toscana."
+        },
+        "altri": [
+          "donne inserite in percorsi di uscita dalla violenza e di autonomia",
+          "cittadinanza non comunitaria: possesso di regolare permesso di soggiorno che consenta lo svolgimento di un'attività lavorativa"
+        ],
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-a1cd88f4eed9": {
+      "id": "scr-a1cd88f4eed9",
+      "title": "Avviso pubblico 2026 campi estivi con pernottamento per",
+      "requirements": [
+        "Residenza in Toscana"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "29 dicembre 2026",
+      "criteri": {
+        "territorio": {
+          "regione": "toscana",
+          "quote": "Residenza in Toscana"
+        },
+        "disabilita": {
+          "soggetto": "familiare",
+          "quote": "L'importo massimo finanziabile per ciascuna domanda di finanziamento di interventi che si realizzino attraverso la modalità dei campi estivi con pernottamento, destinati a bambini/e e ragazzi/e di età compresa fra i 6 ed"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "regex"
+      }
+    },
+    "scr-b238d95843a7": {
+      "id": "scr-b238d95843a7",
+      "title": "Avviso pubblico PUC (periodo 2027-2028)",
+      "requirements": [
+        "Residenza nel Comune di Milano",
+        "Possono presentare la domanda di manifestazione di interesse gli Enti del Terzo Settore con sede operativa nel territorio del Comune di Milano",
+        "Tutti i soggetti che presentano domanda devono, inoltre, essere in regola relativamente alla posizione assicurativa dei volontari ed alla posizione contributiva ed assistenziale dei dipendenti e collaboratori"
+      ],
+      "target": [
+        "impresa"
+      ],
+      "status": "open",
+      "deadline": "30/06/2028",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Enti del Terzo settore (in avanti anche solo “ETS”), di cui all’art. 4 del D. Lgs. n. 117/2017 e ss. mm."
+        },
+        "territorio": {
+          "comune": "milano",
+          "quote": "con sede operativa nel territorio del Comune di Milano"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-b25f62cd23c7": {
+      "id": "scr-b25f62cd23c7",
+      "title": "Sostegno a progetti e iniziative per la tutela del patrimonio storico, politico e culturale",
+      "requirements": [
+        "Residenza in Toscana",
+        "Istituto Storico Toscano della Resistenza e dell'Età contemporanea",
+        "Istituti Storici per la Resistenza a carattere provinciale aventi sede in Toscana, associati all'Istituto nazionale Ferruccio Parri. Rete degli Istituti per la Storia della Resistenza e dell'Età contemporanea"
+      ],
+      "target": [
+        "impresa"
+      ],
+      "status": "open",
+      "deadline": "31/01/2027",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "enti pubblici; associazioni, organizzazioni, enti privati no profit"
+        },
+        "territorio": {
+          "regione": "toscana",
+          "quote": "con sede operativa in Toscana"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-b6e42c643d47": {
+      "id": "scr-b6e42c643d47",
+      "title": "Si apre il 7 dicembre il nuovo Bando Auto 2026",
+      "requirements": [
+        "Residenza nel Veneto",
+        "Il bando è rivolto ai privati cittadini con ISEE ordinario non superiore a € 60.000,00 , che intendono sostituire autoveicoli o motoveicoli inquinanti con nuovi veicoli a basse emissioni"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "30/11/2027",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "Il bando è rivolto ai privati cittadini con ISEE ordinario non superiore a € 60.000,00"
+        },
+        "territorio": {
+          "regione": "veneto",
+          "quote": "Approvato dalla Giunta Regionale del Veneto"
+        },
+        "isee": {
+          "max": 60000,
+          "quote": "privati cittadini con ISEE ordinario non superiore a € 60.000,00"
+        },
+        "copertura": {
+          "decisivi": 3,
+          "morbidi": 0,
+          "citazioni": 3
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-c649168e9db3": {
+      "id": "scr-c649168e9db3",
+      "title": "Contributi alle famiglie per lo svolgimento di attività sportive dei figli minori a valere sul PR FSE+ 2021-2027 - Dote sport edizione 2027",
+      "requirements": [
+        "figli",
+        "Residenza in Liguria",
+        "Contributi alle famiglie per lo svolgimento di attività sportive dei figli minori a valere sul PR FSE+ 2021-2027 - Dote sport edizione 2027",
+        "Beneficiari: famiglie residenti in Liguria",
+        "Il contributo erogato alla famiglia è quantificato nei seguenti importi, in relazione al valore del relativo Isee",
+        "fino a un massimo di 400 euro per ogni figlio minorenne, in caso di Isee non superiore a 25.000 euro"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "31 Marzo 2027",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "Beneficiari: famiglie residenti in Liguria"
+        },
+        "territorio": {
+          "regione": "liguria",
+          "quote": "Beneficiari: famiglie residenti in Liguria"
+        },
+        "isee": {
+          "max": 35000,
+          "quote": "Possono presentare richiesta di contributo i nuclei familiari residenti in Liguria con Isee minorenne non superiore a euro 35.000 con figli di età compresa fra i 5 e i 17 anni (fino al compimento della maggiore età) al m"
+        },
+        "copertura": {
+          "decisivi": 3,
+          "morbidi": 0,
+          "citazioni": 3
+        },
+        "fonte": "regex"
+      }
+    },
+    "scr-d0ddd84fb591": {
+      "id": "scr-d0ddd84fb591",
+      "title": "Contributo familiare caregiver - Anno 2026",
+      "requirements": [
+        "essere persone anziane assistite da familiari caregiver",
+        "trovarsi in condizioni di non autosufficienza"
+      ],
+      "target": [
+        "persona"
+      ],
+      "status": "open",
+      "deadline": "10 dicembre 2026",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "le famiglie che hanno in carico propri familiari anziani in condizione di non autosufficienza"
+        },
+        "disabilita": {
+          "soggetto": "richiedente",
+          "quote": "anziani in condizioni di non autosufficienza"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      }
+    },
+    "scr-ecd208158d33": {
+      "id": "scr-ecd208158d33",
+      "title": "Nuovo ecobonus - L’incentivo per la mobilità sostenibile",
+      "requirements": [
+        "acquisto di un veicolo commerciale nuovo",
+        "installazione impianti a GPL o metano per autotrazione su veicoli di categoria M1"
+      ],
+      "target": [
+        "impresa"
+      ],
+      "status": "open",
+      "deadline": "31/12/2026",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Incentivi e strumenti per le imprese"
+        },
+        "altri": [
+          "acquisto di un veicolo commerciale nuovo",
+          "installazione impianti a GPL o metano per autotrazione su veicoli di categoria M1"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "dote-sport-liguria-idoneo",
+      "bonusId": "scr-c649168e9db3",
+      "profile": "persona_liguria",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 3,
+          "total": 3
+        },
+        "checks": [
+          {
+            "contains": "ISEE ok",
+            "state": "ok"
+          },
+          {
+            "contains": "Residenza Liguria ok",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dote-sport-isee-sopra-soglia",
+      "bonusId": "scr-c649168e9db3",
+      "profile": "persona_liguria",
+      "patch": {
+        "isee_value": 40000
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "ISEE sopra il limite richiesto",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dote-sport-isee-mancante",
+      "bonusId": "scr-c649168e9db3",
+      "profile": "persona_liguria",
+      "patch": {
+        "isee_value": null
+      },
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 2,
+          "total": 3
+        },
+        "checks": [
+          {
+            "contains": "ISEE richiesto",
+            "state": "missing",
+            "missingField": "isee_value"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dote-sport-impresa-non-ammessa",
+      "bonusId": "scr-c649168e9db3",
+      "profile": "impresa_liguria",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Bando riservato a privati",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "istituti-storici-impresa-toscana-idonea",
+      "bonusId": "scr-b25f62cd23c7",
+      "profile": "impresa_toscana",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 2,
+          "total": 2
+        }
+      }
+    },
+    {
+      "name": "istituti-storici-privato-non-ammesso",
+      "bonusId": "scr-b25f62cd23c7",
+      "profile": "persona_toscana",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Bando non destinato a privati: è riservato a imprese",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tpl-veneto-idoneo",
+      "bonusId": "scr-8cc5d150c086",
+      "profile": "persona_veneto",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 4,
+          "total": 4
+        },
+        "checks": [
+          {
+            "contains": "Età ok",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tpl-veneto-minorenne",
+      "bonusId": "scr-8cc5d150c086",
+      "profile": "persona_veneto",
+      "patch": {
+        "birth_date": "2010-05-15"
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Età fuori requisito",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tpl-veneto-dati-mancanti",
+      "bonusId": "scr-8cc5d150c086",
+      "profile": "persona_veneto",
+      "patch": {
+        "birth_date": "",
+        "employment_status": ""
+      },
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 2,
+          "total": 4
+        },
+        "checks": [
+          {
+            "contains": "data di nascita da inserire",
+            "state": "missing",
+            "missingField": "birth_date"
+          },
+          {
+            "contains": "condizione lavorativa da indicare",
+            "state": "missing",
+            "missingField": "employment_status"
+          }
+        ]
+      }
+    },
+    {
+      "name": "assegno-unico-idoneo",
+      "bonusId": "scr-78272df3e744",
+      "profile": "persona_liguria",
+      "patch": {
+        "family_members": [
+          {
+            "name": "Figlio",
+            "relation": "figlio",
+            "birth_date": "2015-03-01",
+            "fiscal_code": "",
+            "disabled": false,
+            "student": true,
+            "dependent": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 5,
+          "total": 5
+        }
+      }
+    },
+    {
+      "name": "assegno-unico-figlio-adulto",
+      "bonusId": "scr-78272df3e744",
+      "profile": "persona_liguria",
+      "patch": {
+        "family_members": [
+          {
+            "name": "Figlio",
+            "relation": "figlio",
+            "birth_date": "2000-01-01",
+            "fiscal_code": "",
+            "disabled": false,
+            "student": true,
+            "dependent": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Nessun figlio minorenne",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "assegno-unico-isee-mancante",
+      "bonusId": "scr-78272df3e744",
+      "profile": "persona_liguria",
+      "patch": {
+        "family_members": [
+          {
+            "name": "Figlio",
+            "relation": "figlio",
+            "birth_date": "2015-03-01",
+            "fiscal_code": "",
+            "disabled": false,
+            "student": true,
+            "dependent": true
+          }
+        ],
+        "isee_value": null
+      },
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 4,
+          "total": 5
+        },
+        "checks": [
+          {
+            "contains": "ISEE richiesto",
+            "state": "missing",
+            "missingField": "isee_value"
+          }
+        ]
+      }
+    },
+    {
+      "name": "assegno-unico-impresa-non-ammessa",
+      "bonusId": "scr-78272df3e744",
+      "profile": "impresa_liguria",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Bando riservato a privati",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "nuovi-nati-idoneo",
+      "bonusId": "scr-8492262f66b3",
+      "profile": "persona_liguria",
+      "patch": {
+        "family_members": [
+          {
+            "name": "Figlio",
+            "relation": "figlio",
+            "birth_date": "2026-06-01",
+            "fiscal_code": "",
+            "disabled": false,
+            "student": true,
+            "dependent": true
+          }
+        ],
+        "isee_value": 30000
+      },
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 3,
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "nuovi-nati-isee-sopra-soglia",
+      "bonusId": "scr-8492262f66b3",
+      "profile": "persona_liguria",
+      "patch": {
+        "family_members": [
+          {
+            "name": "Figlio",
+            "relation": "figlio",
+            "birth_date": "2026-06-01",
+            "fiscal_code": "",
+            "disabled": false,
+            "student": true,
+            "dependent": true
+          }
+        ],
+        "isee_value": 45000
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "ISEE sopra il limite richiesto",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "nuovi-nati-figlio-senza-data",
+      "bonusId": "scr-8492262f66b3",
+      "profile": "persona_liguria",
+      "patch": {
+        "family_members": [
+          {
+            "name": "Figlio",
+            "relation": "figlio",
+            "birth_date": "",
+            "fiscal_code": "",
+            "disabled": false,
+            "student": true,
+            "dependent": true
+          }
+        ],
+        "isee_value": 30000
+      },
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 2,
+          "total": 3
+        },
+        "checks": [
+          {
+            "contains": "Figli senza data di nascita",
+            "state": "missing",
+            "missingField": "family"
+          }
+        ]
+      }
+    },
+    {
+      "name": "naspi-disoccupato-idoneo",
+      "bonusId": "scr-221b09cf88e0",
+      "profile": "persona_liguria",
+      "patch": {
+        "employment_status": "disoccupato"
+      },
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 2,
+          "total": 2
+        },
+        "checks": [
+          {
+            "contains": "In cerca di occupazione ok",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "naspi-dipendente-non-idoneo",
+      "bonusId": "scr-221b09cf88e0",
+      "profile": "persona_liguria",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Riservato a: in cerca di occupazione",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "caregiver-disabilita-ok",
+      "bonusId": "scr-d0ddd84fb591",
+      "profile": "persona_liguria",
+      "patch": {
+        "requester_disabled": true
+      },
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 2,
+          "total": 2
+        },
+        "checks": [
+          {
+            "contains": "Disabilità del richiedente indicata nel profilo",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "caregiver-non-disabile",
+      "bonusId": "scr-d0ddd84fb591",
+      "profile": "persona_liguria",
+      "patch": {
+        "requester_disabled": false
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Bando riservato a persone con disabilità o invalidità",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "caregiver-disabilita-non-dichiarata",
+      "bonusId": "scr-d0ddd84fb591",
+      "profile": "persona_liguria",
+      "patch": {
+        "requester_disabled": null
+      },
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 1,
+          "total": 2
+        },
+        "checks": [
+          {
+            "contains": "Indica nel profilo se hai una disabilità",
+            "state": "missing",
+            "missingField": "disability"
+          }
+        ]
+      }
+    },
+    {
+      "name": "campi-estivi-idoneo",
+      "bonusId": "scr-a1cd88f4eed9",
+      "profile": "persona_toscana",
+      "patch": {
+        "family_members": [
+          {
+            "name": "Figlio",
+            "relation": "figlio",
+            "birth_date": "2015-03-01",
+            "fiscal_code": "",
+            "disabled": true,
+            "student": true,
+            "dependent": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 2,
+          "total": 2
+        },
+        "checks": [
+          {
+            "contains": "Familiare con disabilità indicato nel profilo",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "campi-estivi-nessun-familiare-disabile",
+      "bonusId": "scr-a1cd88f4eed9",
+      "profile": "persona_toscana",
+      "patch": {
+        "family_members": [
+          {
+            "name": "Figlio",
+            "relation": "figlio",
+            "birth_date": "2015-03-01",
+            "fiscal_code": "",
+            "disabled": false,
+            "student": true,
+            "dependent": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Richiesto un familiare con disabilità",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "toscana-donne-verifica-dettagli",
+      "bonusId": "scr-93f3e79a87b1",
+      "profile": "persona_toscana",
+      "expect": {
+        "status": "maybe",
+        "score": 75,
+        "criteria": {
+          "verified": 3,
+          "total": 4
+        },
+        "checks": [
+          {
+            "contains": "Requisito aggiuntivo: donne inserite in percorsi di uscita dalla violenza e di autonomia",
+            "state": "warn",
+            "quoteContains": "Contributi individuali per le donne"
+          },
+          {
+            "contains": "Cittadinanza italiana o UE",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "toscana-donne-senza-permesso",
+      "bonusId": "scr-93f3e79a87b1",
+      "profile": "persona_toscana",
+      "patch": {
+        "citizenship": "extra_ue_senza_permesso"
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Richiesto permesso di soggiorno che consenta",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "toscana-donne-cittadinanza-mancante",
+      "bonusId": "scr-93f3e79a87b1",
+      "profile": "persona_toscana",
+      "patch": {
+        "citizenship": ""
+      },
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 2,
+          "total": 4
+        },
+        "checks": [
+          {
+            "contains": "Permesso di soggiorno richiesto solo per cittadini non UE",
+            "state": "missing",
+            "missingField": "citizenship"
+          }
+        ]
+      }
+    },
+    {
+      "name": "toscana-tirocini-verifica-dettagli",
+      "bonusId": "scr-62e8b06be7b8",
+      "profile": "persona_toscana",
+      "expect": {
+        "status": "maybe",
+        "score": 75,
+        "criteria": {
+          "verified": 3,
+          "total": 4
+        },
+        "checks": [
+          {
+            "contains": "Requisito aggiuntivo: donne inserite in percorsi di uscita dalla violenza",
+            "state": "warn",
+            "quoteContains": "Contributi per attivare tirocini"
+          }
+        ]
+      }
+    },
+    {
+      "name": "fvg-proprietari-idoneo",
+      "bonusId": "inc-f6b9b6ccd044",
+      "profile": "persona_liguria",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 2,
+          "total": 2
+        },
+        "checks": [
+          {
+            "contains": "Proprietà di immobili indicata nel profilo",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "fvg-proprietari-abitazione-mancante",
+      "bonusId": "inc-f6b9b6ccd044",
+      "profile": "persona_liguria",
+      "patch": {
+        "housing": ""
+      },
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 1,
+          "total": 2
+        },
+        "checks": [
+          {
+            "contains": "Proprietà dell'immobile — indica l'abitazione nel profilo",
+            "state": "missing",
+            "missingField": "housing",
+            "quoteContains": "proprietari di immobili"
+          }
+        ]
+      }
+    },
+    {
+      "name": "marche-startinnova-laurea-ok",
+      "bonusId": "inc-b0656fb5415b",
+      "profile": "persona_liguria",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 2,
+          "total": 2
+        },
+        "checks": [
+          {
+            "contains": "Titolo di studio ok (Laurea)",
+            "state": "ok",
+            "quoteContains": "laureati o diplomati ITS Academy"
+          }
+        ]
+      }
+    },
+    {
+      "name": "marche-startinnova-its-ok",
+      "bonusId": "inc-b0656fb5415b",
+      "profile": "persona_liguria",
+      "patch": {
+        "education": "its"
+      },
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 2,
+          "total": 2
+        },
+        "checks": [
+          {
+            "contains": "Titolo di studio ok (Diploma ITS Academy)",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "marche-startinnova-diploma-non-ammesso",
+      "bonusId": "inc-b0656fb5415b",
+      "profile": "persona_liguria",
+      "patch": {
+        "education": "diploma"
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Titolo di studio non compatibile: richiesto laurea o diploma ITS Academy",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "fvg-turismo-impresa-idonea",
+      "bonusId": "scr-2c7a5f9a064b",
+      "profile": "impresa_fvg",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 3,
+          "total": 3
+        },
+        "checks": [
+          {
+            "contains": "Attività iscritta al Registro delle Imprese (ATECO 79.11.00)",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "fvg-turismo-ateco-errato",
+      "bonusId": "scr-2c7a5f9a064b",
+      "profile": "impresa_fvg",
+      "patch": {
+        "business_ateco": "62.01.00"
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Codice ATECO non compatibile",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "fvg-turismo-ateco-mancante",
+      "bonusId": "scr-2c7a5f9a064b",
+      "profile": "impresa_fvg",
+      "patch": {
+        "business_ateco": ""
+      },
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 2,
+          "total": 3
+        },
+        "checks": [
+          {
+            "contains": "Codice ATECO dell'attività — da indicare nel profilo",
+            "state": "missing",
+            "missingField": "business"
+          }
+        ]
+      }
+    },
+    {
+      "name": "fvg-turismo-privato-non-ammesso",
+      "bonusId": "scr-2c7a5f9a064b",
+      "profile": "persona_fvg",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Bando non destinato a privati",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ecobonus-impresa-da-verificare",
+      "bonusId": "scr-ecd208158d33",
+      "profile": "impresa_liguria",
+      "expect": {
+        "status": "maybe",
+        "criteria": {
+          "verified": 1,
+          "total": 3
+        },
+        "checks": [
+          {
+            "contains": "Requisito aggiuntivo: acquisto di un veicolo commerciale nuovo",
+            "state": "warn",
+            "quoteContains": "acquisto di un veicolo commerciale nuovo"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ecobonus-privato-non-ammesso",
+      "bonusId": "scr-ecd208158d33",
+      "profile": "persona_liguria",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Bando non destinato a privati: è riservato a imprese",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dm-fer2-impresa-probabile",
+      "bonusId": "inc-fecbfc1dd1a5",
+      "profile": "impresa_liguria",
+      "expect": {
+        "status": "probable",
+        "score": 100,
+        "criteria": {
+          "verified": 1,
+          "total": 1
+        },
+        "checks": [
+          {
+            "contains": "Destinatari compatibili con il profilo",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dm-fer2-privato-non-ammesso",
+      "bonusId": "inc-fecbfc1dd1a5",
+      "profile": "persona_liguria",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Bando non destinato a privati",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "barriere-firenze-idoneo",
+      "bonusId": "scr-29d515109698",
+      "profile": "persona_toscana",
+      "patch": {
+        "requester_disabled": true
+      },
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 3,
+          "total": 3
+        },
+        "checks": [
+          {
+            "contains": "Residenza Firenze ok",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "home-care-idoneo",
+      "bonusId": "scr-8b37c38c13fc",
+      "profile": "persona_liguria",
+      "patch": {
+        "requester_disabled": true
+      },
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 3,
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "bando-auto-veneto-idoneo",
+      "bonusId": "scr-b6e42c643d47",
+      "profile": "persona_veneto",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 3,
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "bando-auto-isee-sopra-soglia",
+      "bonusId": "scr-b6e42c643d47",
+      "profile": "persona_veneto",
+      "patch": {
+        "isee_value": 70000
+      },
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "ISEE sopra il limite richiesto",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cinema-toscana-impresa-idonea",
+      "bonusId": "scr-2c78326f735d",
+      "profile": "impresa_toscana",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "criteria": {
+          "verified": 2,
+          "total": 2
+        }
+      }
+    },
+    {
+      "name": "puc-milano-fuori-comune",
+      "bonusId": "scr-b238d95843a7",
+      "profile": "impresa_toscana",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Riservato a residenti nel Comune di Milano",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "caf-milano-residente-idoneo",
+      "bonusId": "scr-16bf8238996e",
+      "profile": "persona_milano",
+      "expect": {
+        "status": "eligible",
+        "score": 100,
+        "checks": [
+          {
+            "contains": "Residenza Milano ok",
+            "state": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "name": "caf-milano-non-residente",
+      "bonusId": "scr-16bf8238996e",
+      "profile": "persona_liguria",
+      "expect": {
+        "status": "not_eligible",
+        "checks": [
+          {
+            "contains": "Riservato a residenti nel Comune di Milano",
+            "state": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dichiarazione-precompilata-nessun-requisito",
+      "bonusId": "scr-6608850beb5f",
+      "profile": "persona_liguria",
+      "expect": {
+        "status": "maybe",
+        "forbidLabels": [
+          "Lavoratore dipendente",
+          "Pensionato"
+        ]
+      }
+    }
+  ]
+}

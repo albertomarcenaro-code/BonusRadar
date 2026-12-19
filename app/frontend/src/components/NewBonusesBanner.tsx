@@ -4,13 +4,19 @@ import { Bell, Sparkles, X } from "lucide-react";
 import { useComuniReady } from "@/hooks/useComuni";
 import { useAuth } from "@/lib/authStore";
 import { useBonuses } from "@/lib/queries";
-import { countNewCompatible, notifyNewCompatible, readLastVisit, writeLastVisit } from "@/lib/newBonuses";
+import {
+  currentMatchedIds,
+  newMatchIds,
+  notifyNewCompatible,
+  readLastMatches,
+  writeLastMatches,
+} from "@/lib/newBonuses";
 
 /**
- * Banner "Ci sono X nuovi bandi…": confronta il catalogo con la data
- * dell'ultimo accesso salvata nel browser. Si valuta una sola volta per
- * caricamento (il catalogo può essere riletto più volte) e solo con un profilo
- * pronto, altrimenti non c'è nulla con cui fare il matching.
+ * Banner «Ci sono X nuovi match…»: confronta gli id dei match (IDONEO o
+ * PROBABILE) con lo snapshot dell'ultima visita salvato nel browser. Si valuta
+ * una sola volta per caricamento (il catalogo può essere riletto più volte) e
+ * solo con un profilo pronto, altrimenti non c'è nulla con cui fare il matching.
  */
 export default function NewBonusesBanner() {
   const { token, profile } = useAuth();
@@ -35,17 +41,18 @@ export default function NewBonusesBanner() {
   useEffect(() => {
     if (evaluated.current || !token || !profile || !bonuses?.length || !comuniReady) return;
     evaluated.current = true;
-    const since = readLastVisit();
-    // Primo accesso in assoluto: si fissa il riferimento senza annunciare
-    // l'intero catalogo come "nuovo".
-    if (since) {
-      const nuovi = countNewCompatible(bonuses, profile, since);
+    const prev = readLastMatches();
+    const current = currentMatchedIds(bonuses, profile);
+    // Primo accesso in assoluto: si fissa lo snapshot senza annunciare l'intero
+    // catalogo come «nuovo».
+    if (prev) {
+      const nuovi = newMatchIds(current, prev).length;
       if (nuovi > 0) {
         setCount(nuovi);
         void notifyNewCompatible(nuovi);
       }
     }
-    writeLastVisit();
+    writeLastMatches(current);
   }, [token, profile, bonuses, comuniReady]);
 
   if (count === 0 || dismissed) return null;
@@ -58,7 +65,15 @@ export default function NewBonusesBanner() {
     >
       <Sparkles className="size-4 shrink-0 text-accent" />
       <p>
-        Ci sono <strong className="text-accent">{count}</strong> nuovi bandi che potrebbero fare per te!
+        {count === 1 ? (
+          <>
+            C'è <strong className="text-accent">1</strong> nuovo match rispetto all&apos;ultima visita!
+          </>
+        ) : (
+          <>
+            Ci sono <strong className="text-accent">{count}</strong> nuovi match rispetto all&apos;ultima visita!
+          </>
+        )}
       </p>
       {permission === "default" && (
         <button
@@ -71,7 +86,7 @@ export default function NewBonusesBanner() {
         </button>
       )}
       <Link to="/bonus" className="ml-1 shrink-0 font-semibold text-accent hover:underline">
-        Vedi
+        Vedi nel catalogo
       </Link>
       <button
         type="button"

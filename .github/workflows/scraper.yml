@@ -62,6 +62,14 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 scripts/scraper.py
 
+      # R5: alert quando la copertura dei criteri del match scende rispetto al
+      # catalogo del commit precedente. Un fallimento dello step segnala
+      # l'allarme in Actions; il commit del catalogo avviene comunque nello
+      # step successivo (`if: !cancelled()`).
+      - name: Alert copertura criteri del match
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_criteri_coverage.py
+
       # Anche se lo scraper esce con errore (database non aggiornato), il file
       # JSON e il riepilogo vanno committati lo stesso: il JSON è il catalogo di
       # riserva degli utenti non autenticati e non deve invecchiare per un guasto

@@ -1354,7 +1354,7 @@ function checkAltriCriteri(profile: Profile | null, bonus: Bonus, criteri: Crite
     }
 
     // Proprietà di immobili (campo «Abitazione» del profilo).
-    if (/proprietari[oi]?\s+di\s+(?:immobili|case|abitazioni)|proprietari[oi]?\s+dell['’]?abitazione/i.test(voce)) {
+    if (/proprietari[oae]?\s+di\s+(?:immobili|case|abitazioni)|proprietari[oae]?\s+dell['’]?abitazione/i.test(voce)) {
       const gateQ = { ...gate, quote: sourceQuote(bonus, /proprietar/i, criteri) };
       if (!profile?.housing) {
         out.push({

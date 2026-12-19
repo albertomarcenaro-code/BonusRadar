@@ -8,7 +8,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ["src/**/*.{ts,tsx}", "e2e/**/*.{js,mjs,ts}"],
+    files: ["src/**/*.{ts,tsx}", "e2e/**/*.{js,mjs,ts}", "tests/**/*.{js,mjs,ts}"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",

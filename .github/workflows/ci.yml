@@ -40,5 +40,9 @@ jobs:
       - name: Typecheck
         run: npx tsc -b --noEmit
 
+      # R5: golden set del match e regressioni dei percorsi testuale/strutturato.
+      - name: Test di regressione match
+        run: npm run test:regressions
+
       - name: Build
         run: npx vite build
