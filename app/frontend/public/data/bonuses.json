@@ -1297,8 +1297,30 @@
       "target": [
         "persona"
       ],
-      "criteri": null,
-      "criteri_status": "assente",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "donne inserite in percorsi di uscita dalla violenza e di autonomia"
+        },
+        "territorio": {
+          "regione": "Toscana",
+          "comune": null,
+          "provincia": null,
+          "quote": "essere residenti e/o domiciliate in Toscana."
+        },
+        "altri": [
+          "cittadinanza non comunitaria: possesso di regolare permesso di soggiorno che consenta lo svolgimento di un'attività lavorativa"
+        ],
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato",
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
@@ -1338,8 +1360,31 @@
       "target": [
         "persona"
       ],
-      "criteri": null,
-      "criteri_status": "assente",
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "donne inserite in percorsi di uscita dalla violenza"
+        },
+        "territorio": {
+          "regione": "Toscana",
+          "comune": null,
+          "provincia": null,
+          "quote": "essere residenti e/o domiciliate in Toscana."
+        },
+        "altri": [
+          "donne inserite in percorsi di uscita dalla violenza",
+          "possesso di regolare permesso di soggiorno che consenta lo svolgimento di un'attività lavorativa in caso di cittadinanza non comunitaria"
+        ],
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato",
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
@@ -2426,8 +2471,30 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti",
       "discovered_at": "2026-12-03T11:15:27Z",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "L’incentivo si rivolge ad agenzie di viaggi e tour operator"
+        },
+        "territorio": {
+          "regione": "Friuli-Venezia Giulia",
+          "comune": null,
+          "provincia": null,
+          "quote": "sede legale o operativa attiva nel territorio della Regione Friuli-Venezia Giulia"
+        },
+        "altri": [
+          "Iscrizione al Registro delle imprese con un codice ATECO riconducibile all'attività di agenzia di viaggio o di tour operator"
+        ],
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "scr-ecd208158d33",
@@ -2460,8 +2527,25 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti",
       "discovered_at": "2026-12-03T11:15:27Z",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Incentivi e strumenti per le imprese"
+        },
+        "altri": [
+          "acquisto di un veicolo commerciale nuovo",
+          "installazione impianti a GPL o metano per autotrazione su veicoli di categoria M1"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "scr-c04b438e1cbb",
@@ -2495,8 +2579,27 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, documenti",
       "discovered_at": "2026-12-03T11:15:27Z",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "ai cittadini residenti, anziani e non"
+        },
+        "territorio": {
+          "regione": null,
+          "comune": "Firenze",
+          "provincia": null,
+          "quote": "Il Comune di Firenze concede, a titolo gratuito, appezzamenti di terreno di proprietà comunale ai cittadini residenti"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "scr-e39d4f9e12f8",
@@ -2537,8 +2640,21 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, requisiti, documenti",
       "discovered_at": "2026-12-03T11:15:27Z",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "territorio": {
+          "regione": "Friuli Venezia Giulia",
+          "comune": null,
+          "provincia": null,
+          "quote": "Sede operativa o residenza in Friuli Venezia Giulia"
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "scr-b70315891ea7",
@@ -2983,8 +3099,21 @@
       "status": "open",
       "gate_reason": "evidenze: scadenza, documenti",
       "discovered_at": "2026-11-20T10:27:05Z",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "territorio": {
+          "regione": "Friuli Venezia Giulia",
+          "comune": null,
+          "provincia": null,
+          "quote": "Sede operativa o residenza in Friuli Venezia Giulia"
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "scr-0b3bb316cd1a",
@@ -3113,8 +3242,22 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa",
+            "persona"
+          ],
+          "quote": "Destinatari: Cittadino, Impresa"
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "inc-4ef47a459efc",
@@ -3329,8 +3472,29 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa",
+            "artigiano",
+            "persona"
+          ],
+          "quote": "Il bando è rivolto a coloro i quali intendano costituire nuove attività economiche sul territorio comunale. Possono beneficiare del contributo anche le imprese regolarmente costituite e iscritte al registro delle imprese purché intrapren…"
+        },
+        "territorio": {
+          "regione": "Sicilia",
+          "comune": "Giuliana",
+          "provincia": null,
+          "quote": "nel Comune di Giuliana"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-5979226d3b0d",
@@ -3368,8 +3532,28 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa",
+            "professionista"
+          ],
+          "quote": "Destinatari: Cittadino, Consorzio, Cooperative/Associazioni Non Profit, Ente Pubblico, Impresa, Impresa da costituire - Altro, Impresa da costituire - Femminile, Impresa da costituire - Giovanile, Impresa - prevalenza femminile, Impresa - prevalenza giovanile, Impresa - SU/PMI innovativa, Istituto finanziario, Professionista, Rete d'impresa, Università/Ente di Ricerca"
+        },
+        "territorio": {
+          "regione": "Sicilia",
+          "comune": null,
+          "provincia": null,
+          "quote": "Regioni: Sicilia"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-3615e97811c2",
@@ -3406,8 +3590,28 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona",
+            "impresa"
+          ],
+          "quote": "Destinatari: Cittadino, Consorzio, Impresa"
+        },
+        "territorio": {
+          "regione": "Friuli-Venezia Giulia",
+          "comune": null,
+          "provincia": null,
+          "quote": "Regioni: Friuli-Venezia Giulia"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-9c693d1979dc",
@@ -3443,8 +3647,27 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "b) imprese iscritte nel Registro delle imprese ."
+        },
+        "territorio": {
+          "regione": "Trentino-Alto Adige/Südtirol",
+          "comune": null,
+          "provincia": "Trento",
+          "quote": "Provincia Autonoma di Trento"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-f6b9b6ccd044",
@@ -3481,8 +3704,28 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa",
+            "persona"
+          ],
+          "quote": "Destinatari: Cittadino, Consorzio, Cooperative/Associazioni Non Profit, Ente Pubblico, Impresa"
+        },
+        "altri": [
+          "Comuni",
+          "operatori economici",
+          "proprietari di immobili",
+          "associazioni"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "inc-92313afe5de1",
@@ -3593,8 +3836,24 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "L'intervento punta a favorire l'occupazione di giovani disoccupati laureati o diplomati ITS Academy nel territorio della Regione Marche under 36"
+        },
+        "altri": [
+          "essere laureati o diplomati degli ITS Academy"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "inc-4be358aec160",
@@ -3630,8 +3889,41 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "L’Avviso “Marche per le imprese – Sostegno alla creazione di nuove imprese – Over 36” è rivolto a persone disoccupate di età compresa tra 36 e 65 anni e mira a favorire la nascita di nuove attività imprenditoriali nel territorio marchigiano."
+        },
+        "territorio": {
+          "regione": "Marche",
+          "comune": null,
+          "provincia": null,
+          "quote": "nel territorio marchigiano."
+        },
+        "eta": [
+          {
+            "min": 36,
+            "max": 65,
+            "soggetto": "richiedente",
+            "quote": "di età compresa tra 36 e 65 anni"
+          }
+        ],
+        "lavoro": {
+          "stati": [
+            "disoccupato"
+          ],
+          "quote": "rivolto a persone disoccupate"
+        },
+        "copertura": {
+          "decisivi": 4,
+          "morbidi": 0,
+          "citazioni": 4
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-dd84925e1094",
@@ -3667,8 +3959,41 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "per ogni neo-impresa costituita"
+        },
+        "territorio": {
+          "regione": "Marche",
+          "comune": null,
+          "provincia": null,
+          "quote": "residenti nella regione Marche"
+        },
+        "eta": [
+          {
+            "min": 18,
+            "max": 35,
+            "soggetto": "richiedente",
+            "quote": "Soggetti di età compresa tra 18 e 35 anni (36 anni non compiuti alla data di presentazione della domanda)"
+          }
+        ],
+        "lavoro": {
+          "stati": [
+            "disoccupato"
+          ],
+          "quote": "disoccupati ai sensi del D. Lgs n. 150/2015 e ss.mm.ii."
+        },
+        "copertura": {
+          "decisivi": 4,
+          "morbidi": 0,
+          "citazioni": 4
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-8ab5d9bd8cdc",
@@ -3798,8 +4123,26 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Destinatari: Cittadino, Ente Pubblico, Impresa, Università/Ente di Ricerca"
+        },
+        "altri": [
+          "Cittadino",
+          "Ente Pubblico",
+          "Università/Ente di Ricerca"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "inc-a4d6d7701a87",
@@ -3836,8 +4179,28 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona",
+            "impresa"
+          ],
+          "quote": "Destinatari: Cittadino, Impresa"
+        },
+        "territorio": {
+          "regione": "Trentino-Alto Adige",
+          "comune": null,
+          "provincia": "Trento",
+          "quote": "Provincia Autonoma di Trento"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-307ed7abe34f",
@@ -3874,8 +4237,21 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Il bando è rivolto alle imprese."
+        },
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "inc-07ee33e4bb59",
@@ -3911,8 +4287,42 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona",
+            "professionista"
+          ],
+          "quote": "Ai disoccupati, tra i 18 e i 60 anni, residenti in Valle d'Aosta"
+        },
+        "territorio": {
+          "regione": "Valle d'Aosta",
+          "comune": null,
+          "provincia": null,
+          "quote": "residenti in Valle d'Aosta"
+        },
+        "eta": [
+          {
+            "min": 18,
+            "max": 60,
+            "soggetto": "richiedente",
+            "quote": "tra i 18 e i 60 anni"
+          }
+        ],
+        "lavoro": {
+          "stati": [
+            "disoccupato"
+          ],
+          "quote": "essere disoccupati"
+        },
+        "copertura": {
+          "decisivi": 4,
+          "morbidi": 0,
+          "citazioni": 4
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-f556f02cdf62",
@@ -3949,8 +4359,30 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona",
+            "impresa"
+          ],
+          "quote": "Destinatari: Cittadino, Impresa, Impresa da costituire - Altro, Impresa da costituire - Femminile, Impresa da costituire - Giovanile, Impresa - prevalenza giovanile, Impresa - prevalenza femminile, Impresa - SU/PMI innovativa"
+        },
+        "lavoro": {
+          "stati": [
+            "disoccupato",
+            "dipendente",
+            "studente"
+          ],
+          "quote": "A chi si rivolge -giovani -studenti di scuole superiori, ITS, IFTS, universitari, laureati e ricercatori -lavoratori -occupati, disoccupa…"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-205ca78d6a6f",
@@ -3987,8 +4419,26 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa"
+          ],
+          "quote": "Destinatari: Ente Pubblico, Cittadino, Impresa, Università/Ente di Ricerca"
+        },
+        "altri": [
+          "Ente Pubblico",
+          "Cittadino",
+          "Università/Ente di Ricerca"
+        ],
+        "copertura": {
+          "decisivi": 1,
+          "morbidi": 0,
+          "citazioni": 1
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "parziale"
     },
     {
       "id": "inc-907f7f1f7ffc",
@@ -4025,8 +4475,28 @@
       "gate_reason": "import open data strutturato",
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
-      "criteri": null,
-      "criteri_status": "assente"
+      "criteri": {
+        "destinatari": {
+          "valori": [
+            "impresa",
+            "persona"
+          ],
+          "quote": "Destinatari: Impresa - SU/PMI innovativa, Rete d'impresa, Università/Ente di Ricerca, Cittadino, Consorzio, Cooperative/Associazioni Non Profit, Ente Pubblico, Impresa, Impresa da costituire - Altro, Impresa da costituire - Femminile, Impresa da costituire - Giovanile, Impresa - prevalenza femminile, Impresa - prevalenza giovanile"
+        },
+        "territorio": {
+          "regione": "Toscana",
+          "comune": null,
+          "provincia": null,
+          "quote": "Regioni: Toscana"
+        },
+        "copertura": {
+          "decisivi": 2,
+          "morbidi": 0,
+          "citazioni": 2
+        },
+        "fonte": "llm"
+      },
+      "criteri_status": "strutturato"
     },
     {
       "id": "od-dati-gov-it-bandi-2a6f84ef",
