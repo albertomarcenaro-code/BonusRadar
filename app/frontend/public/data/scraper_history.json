@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T21:35:47Z",
+  "generated_at": "2026-12-19T13:51:19Z",
   "points": [
     {
       "at": "2026-12-02T14:39:09Z",
@@ -35,6 +35,13 @@
       "con_candidati": 31,
       "estratti_db": 262,
       "pubblicati": 207
+    },
+    {
+      "at": "2026-12-19T13:51:19Z",
+      "fonti": 31,
+      "con_candidati": 27,
+      "estratti_db": 272,
+      "pubblicati": 187
     }
   ]
 }

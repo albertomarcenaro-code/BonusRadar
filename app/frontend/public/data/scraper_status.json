@@ -1,26 +1,31 @@
 {
-  "generated_at": "2026-12-07T21:35:47Z",
+  "generated_at": "2026-12-19T13:51:19Z",
   "run": {
     "ok": true,
     "exit_code": 0,
-    "llm_chiamate": 70,
+    "llm_chiamate": 54,
     "llm_budget": 200
   },
   "catalog": {
-    "estratti": 110,
-    "in_catalogo": 84,
-    "quarantena": 75,
+    "estratti": 98,
+    "in_catalogo": 187,
+    "quarantena": 77,
     "notizie": 3,
-    "scaduti": 15,
-    "righe_in_bonuses": 262
+    "scaduti": 27,
+    "righe_in_bonuses": 272,
+    "pubblicati": 187
   },
   "sources": {
-    "totali": 34,
-    "scansionate": 34,
-    "mute": [],
+    "totali": 31,
+    "scansionate": 29,
+    "mute": [
+      "Regione Toscana",
+      "Regione Toscana — Contributi famiglie"
+    ],
     "senza_candidati": [
-      "INPS",
+      "Comune di Genova",
       "Invitalia",
+      "Ministero della Cultura (MiC)",
       "SIMEST (Gruppo CDP)"
     ]
   },
@@ -29,7 +34,7 @@
     "progetto": "nlrelfafbvtngifkauuf.supabase.co",
     "service_role": true,
     "scrittura_ok": true,
-    "dettaglio": "207/207 righe",
+    "dettaglio": "187/187 righe",
     "errori": []
   }
 }
