@@ -4313,7 +4313,11 @@ def write_json(
         "quality": quality or {},
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(file, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Compatto: il catalogo entra nel precache PWA (limite 2 MiB di Workbox).
+    path.write_text(
+        json.dumps(file, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
     print(f"✓ JSON aggiornato: {path} ({len(rows)} bonus)")
     print(
         f"  contatori registro: {file['stats']['bonuses']} bonus · "
