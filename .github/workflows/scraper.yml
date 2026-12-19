@@ -97,7 +97,10 @@ jobs:
             git commit -m "Aggiornamento automatico catalogo bonus (scraper settimanale)"
             # main può essersi mosso durante la run (un deploy parte da qui):
             # senza rebase il push viene rifiutato e il catalogo appena
-            # generato va perso.
-            git pull --rebase origin main
+            # generato va perso. `--autostash` tollera eventuali file tracciati
+            # modificati dalla run e non includibili nel commit (15 dic 2026:
+            # scraper_history.json non ancora aggiunto qui → rebase rifiutato
+            # con «You have unstaged changes»).
+            git pull --rebase --autostash origin main
             git push
-          fi 
+          fi
