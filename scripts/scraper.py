@@ -2807,7 +2807,7 @@ Dal testo seguente estrai SOLO queste informazioni, rispondendo in JSON:
   "criteri": {
     "destinatari": {"valori": ["persona"], "quote": "frase esatta"},  // persona, impresa, artigiano, professionista
     "territorio": {"comune": null, "provincia": null, "regione": null, "quote": "frase esatta"},
-    "isee": {"max": 9360, "quote": "frase esatta", "soglie": [{"max": 20000, "figli_min": 4, "quote": "frase esatta"}]},  // solo se nel testo c'è un importo in euro; soglie per più limiti, figli_min/figli_max facoltativi
+    "isee": {"max": 9360, "quote": "frase esatta", "soglie": [{"max": 20000, "figli_min": 4, "quote": "frase esatta"}]},  // solo se nel testo c'è un importo in euro; soglie per più limiti, figli_min/figli_max facoltativi; se il testo dice 'aumentata da X a Y', usa Y come soglia
     "eta": [{"min": null, "max": 35, "soggetto": "richiedente", "quote": "frase esatta"}],  // soggetto: richiedente o figlio
     "nucleo": {"figli_min": null, "minori": false, "prima_infanzia": false, "quote": "frase esatta"},
     "lavoro": {"stati": ["disoccupato"], "quote": "frase esatta"},  // disoccupato, dipendente, autonomo, studente, pensionato, casalingo
@@ -3003,6 +3003,15 @@ def _llm_criteri(data: dict, source_text: str) -> dict | None:
     if isinstance(isee, dict):
         massimo = _as_int(isee.get("max"), 1000, 1_000_000)
         quote = quoted(isee)
+        # Soglia «aumentata da X a Y»: vale il valore finale, non quello vecchio.
+        if quote:
+            _aum = re.search(
+                r"aumentat[ao][^.\n]{0,80}?\bda\s+[\d.,]+\s+a\s+([\d.,]+)", quote, re.I
+            )
+            if _aum:
+                _nuovo = _amount_number(_aum.group(1))
+                if _nuovo is not None and 1000 <= _nuovo <= 1_000_000:
+                    massimo = int(round(_nuovo))
         if massimo and quote:
             entry: dict = {"max": massimo, "quote": quote}
             soglie: list[dict] = []
@@ -3601,6 +3610,14 @@ def _criteri_isee(sentences: list[str]) -> dict | None:
             elif figli_max:
                 entry["figli_max"] = int(figli_max.group(1))
             items.append(entry)
+        if not items and re.search(r"aumentat[ao]", sentence, re.I):
+            _aum = re.search(
+                r"aumentat[ao][^.\n]{0,80}?\bda\s+[\d.,]+\s+a\s+([\d.,]+)", sentence, re.I
+            )
+            if _aum:
+                _val = _amount_number(_aum.group(1))
+                if _val is not None and _val >= 1000:
+                    items.append({"max": int(round(_val)), "quote": quote})
         if not items:
             continue
         crit: dict = {"max": min(item["max"] for item in items), "quote": quote}
