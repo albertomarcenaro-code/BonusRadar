@@ -944,7 +944,11 @@ function profileHasData(profile: Profile | null): boolean {
         profile.city ||
         profile.region ||
         profile.family_members.length > 0 ||
-        profile.employment_status),
+        profile.employment_status ||
+        profile.education ||
+        profile.citizenship ||
+        profile.housing ||
+        profile.business_registered != null),
   );
 }
 
@@ -1176,22 +1180,63 @@ function checkDisabilitaCriterio(profile: Profile | null, criteri: Criteri): Cri
 }
 
 /**
+ * Frase della fonte (requisito) che corrisponde a un criterio di `altri`:
+ * è la citazione da mostrare, non la sintesi di `altri` (che può parafrasare).
+ */
+function sourceQuote(bonus: Bonus, pattern: RegExp, criteri?: Criteri): string | undefined {
+  // Requisiti della scheda, poi la citazione dei destinatari (verbatim) e il
+  // titolo: alcune schede non ripetono nei requisiti una frase presente solo
+  // in quei testi. Il titolo si usa intero: spezzarlo sull'"art." lo tronca.
+  for (const text of bonus.requirements ?? []) {
+    for (const sentence of sentencesOf(text)) {
+      if (pattern.test(sentence)) return sentence;
+    }
+  }
+  const dest = criteri?.destinatari?.quote?.trim();
+  if (dest && pattern.test(dest)) return dest;
+  if (pattern.test(bonus.title)) return bonus.title;
+  return undefined;
+}
+
+/** Frase verbatim della fonte che contiene la voce di `altri` (se esiste). */
+function sourceQuoteForVoce(bonus: Bonus, voce: string): string | undefined {
+  const v = voce.trim().toLowerCase();
+  if (v.length < 8) return undefined;
+  for (const text of [...(bonus.requirements ?? []), bonus.title]) {
+    for (const sentence of sentencesOf(text)) {
+      if (sentence.toLowerCase().includes(v)) return sentence;
+    }
+  }
+  return undefined;
+}
+
+/** Voci di `altri` che sono solo categorie di destinatari, non requisiti da decidere. */
+const ALTRI_DESTINATARIO_RE =
+  /^(?:cittadin[oi]|comuni|comune|ent[ei]\s+pubblic[oi]|università(?:\s*\/\s*ente\s+di\s+ricerca)?|associazioni|cooperative|operatori\s+economici|imprese?|professionisti?|artigiani?|persone|famiglie)$/i;
+
+/**
  * Requisiti presenti in `criteri.altri` che il profilo può già decidere:
  * titolo di studio, cittadinanza, Registro delle Imprese/ATECO, proprietà
- * dell'immobile. Gli altri (es. «Comuni», «associazioni») restano da verificare.
+ * dell'immobile. Le categorie di destinatari si ignorano; ogni altro requisito
+ * non mappato resta «da verificare sulla fonte» e non permette un IDONEO.
  */
-function checkAltriCriteri(profile: Profile | null, criteri: Criteri): CriterioCheck[] {
+function checkAltriCriteri(profile: Profile | null, bonus: Bonus, criteri: Criteri): CriterioCheck[] {
   const out: CriterioCheck[] = [];
   const mine = normalizeTarget(profile?.type) ?? "persona";
   for (const altro of criteri.altri ?? []) {
-    const quote = quoteOf({ quote: altro });
-    const gate = { gate: true, decisive: true, quote } as const;
+    const voce = altro.trim();
+    const gate = { gate: true, decisive: true } as const;
 
     // Titolo di studio: laurea, ITS Academy o diploma.
-    const laurea = /\blaurea|\blaureat[oi]?\b/i.test(altro);
-    const its = /\bits\s*academy\b|\bits\b/i.test(altro);
-    const diploma = !its && /\bdiplom[at]?\b|\bdiploma\b/i.test(altro);
+    const laurea = /\blaurea|\blaureat[oi]?\b/i.test(voce);
+    const its = /\bits\s*academy\b|\bits\b/i.test(voce);
+    const diplom = /\bdiplom(?:a|at[aeio])\b/i.test(voce);
+    // «diplomati degli ITS Academy» è un titolo ITS, non un diploma qualsiasi.
+    const diplomSoloIts = its && /\bdiplom\w*\s+(?:degli?\s+|delle?\s+|in\s+|presso\s+)?its\b/i.test(voce);
+    const diploma = diplom && !diplomSoloIts;
     if (laurea || its || diploma) {
+      const quote = sourceQuote(bonus, /\blaurea|\blaureat[oi]?\b|\bits\s*academy\b|\bdiplom(?:a|at[aeio])\b/i, criteri);
+      const gateQ = { ...gate, quote };
       const okLevels = new Set<EducationLevel>();
       if (laurea) {
         okLevels.add("laurea");
@@ -1213,31 +1258,33 @@ function checkAltriCriteri(profile: Profile | null, criteri: Criteri): CriterioC
           label: `Titolo di studio richiesto (${richiesto}) — da indicare nel profilo`,
           state: "missing",
           missingField: "education",
-          ...gate,
+          ...gateQ,
         });
       } else if (okLevels.has(education)) {
-        out.push({ label: `Titolo di studio ok (${EDUCATION_LABEL[education]})`, state: "ok", ...gate });
+        out.push({ label: `Titolo di studio ok (${EDUCATION_LABEL[education]})`, state: "ok", ...gateQ });
       } else {
-        out.push({ label: `Titolo di studio non compatibile: richiesto ${richiesto}`, state: "fail", ...gate });
+        out.push({ label: `Titolo di studio non compatibile: richiesto ${richiesto}`, state: "fail", ...gateQ });
       }
       continue;
     }
 
     // Cittadinanza non UE: serve un regolare permesso di soggiorno per lavoro.
-    if (/permesso\s+di\s+soggiorno|cittadinanza\s+non\s+comunitaria/i.test(altro)) {
+    if (/permesso\s+di\s+soggiorno|cittadinanza\s+non\s+comunitaria/i.test(voce)) {
+      const quote = sourceQuote(bonus, /permesso\s+di\s+soggiorno|cittadinanza\s+non\s+comunitaria/i, criteri);
+      const gateQ = { ...gate, quote };
       const citizenship = profile?.citizenship || null;
       if (!citizenship || !(citizenship in CITIZENSHIP_LABEL)) {
         out.push({
           label: "Permesso di soggiorno richiesto solo per cittadini non UE — indica la cittadinanza nel profilo",
           state: "missing",
           missingField: "citizenship",
-          ...gate,
+          ...gateQ,
         });
       } else if (citizenship === "extra_ue_senza_permesso") {
         out.push({
           label: "Richiesto permesso di soggiorno che consenta lo svolgimento di un'attività lavorativa",
           state: "fail",
-          ...gate,
+          ...gateQ,
         });
       } else {
         out.push({
@@ -1246,19 +1293,20 @@ function checkAltriCriteri(profile: Profile | null, criteri: Criteri): CriterioC
               ? "Permesso di soggiorno per lavoro indicato nel profilo"
               : "Cittadinanza italiana o UE: nessun permesso di soggiorno richiesto",
           state: "ok",
-          ...gate,
+          ...gateQ,
         });
       }
       continue;
     }
 
     // Registro delle Imprese e codice ATECO (solo pubblico impresa).
-    if (/registro\s+(?:delle\s+)?imprese/i.test(altro) || /\bateco\b/i.test(altro)) {
+    if (/registro\s+(?:delle\s+)?imprese/i.test(voce) || /\bateco\b/i.test(voce)) {
+      const gateQ = { ...gate, quote: sourceQuote(bonus, /registro\s+(?:delle\s+)?imprese|\bateco\b/i, criteri) };
       if (mine === "persona") {
         out.push({
           label: "Richiesta iscrizione al Registro delle Imprese: bando riservato alle imprese",
           state: "fail",
-          ...gate,
+          ...gateQ,
         });
         continue;
       }
@@ -1267,59 +1315,73 @@ function checkAltriCriteri(profile: Profile | null, criteri: Criteri): CriterioC
           label: "Iscrizione al Registro delle Imprese — da indicare nel profilo",
           state: "missing",
           missingField: "business",
-          ...gate,
+          ...gateQ,
         });
         continue;
       }
       if (!profile.business_registered) {
-        out.push({ label: "Richiesta iscrizione al Registro delle Imprese", state: "fail", ...gate });
+        out.push({ label: "Richiesta iscrizione al Registro delle Imprese", state: "fail", ...gateQ });
         continue;
       }
-      if (/\bateco\b/i.test(altro)) {
+      if (/\bateco\b/i.test(voce)) {
         const codice = (profile.business_ateco ?? "").replace(/[^0-9]/g, "");
         if (!codice) {
           out.push({
             label: "Codice ATECO dell'attività — da indicare nel profilo",
             state: "missing",
             missingField: "business",
-            ...gate,
+            ...gateQ,
           });
           continue;
         }
-        if (/agenzia\s+di\s+viaggio|tour\s+operator/i.test(altro) && !codice.startsWith("79")) {
+        if (/agenzia\s+di\s+viaggio|tour\s+operator/i.test(voce) && !codice.startsWith("79")) {
           out.push({
             label: "Codice ATECO non compatibile: richiesto agenzia di viaggio o tour operator (codice 79…)",
             state: "fail",
-            ...gate,
+            ...gateQ,
           });
           continue;
         }
         out.push({
           label: `Attività iscritta al Registro delle Imprese (ATECO ${profile.business_ateco?.trim()})`,
           state: "ok",
-          ...gate,
+          ...gateQ,
         });
         continue;
       }
-      out.push({ label: "Attività iscritta al Registro delle Imprese", state: "ok", ...gate });
+      out.push({ label: "Attività iscritta al Registro delle Imprese", state: "ok", ...gateQ });
       continue;
     }
 
     // Proprietà di immobili (campo «Abitazione» del profilo).
-    if (/proprietari[oi]\s+di\s+(?:immobili|case|abitazioni)|proprietario\s+dell['’]?abitazione/i.test(altro)) {
+    if (/proprietari[oi]?\s+di\s+(?:immobili|case|abitazioni)|proprietari[oi]?\s+dell['’]?abitazione/i.test(voce)) {
+      const gateQ = { ...gate, quote: sourceQuote(bonus, /proprietar/i, criteri) };
       if (!profile?.housing) {
         out.push({
           label: "Proprietà dell'immobile — indica l'abitazione nel profilo",
           state: "missing",
           missingField: "housing",
-          ...gate,
+          ...gateQ,
         });
       } else if (profile.housing === "proprietario") {
-        out.push({ label: "Proprietà di immobili indicata nel profilo", state: "ok", ...gate });
+        out.push({ label: "Proprietà di immobili indicata nel profilo", state: "ok", ...gateQ });
       } else {
-        out.push({ label: "Riservato a proprietari di immobili", state: "fail", ...gate });
+        out.push({ label: "Riservato a proprietari di immobili", state: "fail", ...gateQ });
       }
+      continue;
     }
+
+    // Altre categorie di destinatari (Comuni, associazioni, enti pubblici) non
+    // sono requisiti del profilo. Ogni altro requisito non mappato (es. «donne
+    // inserite in percorsi di uscita dalla violenza») resta da verificare sulla
+    // fonte e non deve permettere un IDONEO automatico.
+    if (ALTRI_DESTINATARIO_RE.test(voce)) continue;
+    out.push({
+      label: `Requisito aggiuntivo: ${voce}`,
+      state: "warn",
+      ...gate,
+      quote: sourceQuoteForVoce(bonus, voce),
+    });
   }
   return out;
 }
@@ -1359,7 +1421,7 @@ function calculateCriteriMatch(profile: Profile | null, bonus: Bonus, criteri: C
   if (criteri.nucleo) push(checkNucleoCriterio(profile, criteri.nucleo));
   push(checkLavoroCriterio(profile, criteri));
   push(checkDisabilitaCriterio(profile, criteri));
-  for (const altro of checkAltriCriteri(profile, criteri)) checks.push(altro);
+  for (const altro of checkAltriCriteri(profile, bonus, criteri)) checks.push(altro);
 
   const scadenza = checkScadenza(bonus);
   if (scadenza) checks.push({ ...scadenza, decisive: false });
@@ -1446,7 +1508,11 @@ export function calculateBonusMatch(profile: Profile | null, bonus: Bonus): Matc
         profile.city ||
         profile.region ||
         profile.family_members.length > 0 ||
-        profile.employment_status),
+        profile.employment_status ||
+        profile.education ||
+        profile.citizenship ||
+        profile.housing ||
+        profile.business_registered != null),
   );
 
   if (checks.length === 0) {

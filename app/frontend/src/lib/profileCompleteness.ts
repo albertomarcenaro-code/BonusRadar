@@ -53,7 +53,7 @@ const SPECS: FieldSpec[] = [
     label: "Titolo di studio",
     section: 0,
     focus: "education",
-    applies: isPrivate,
+    applies: () => true,
     isDone: (p) => Boolean(p.education),
   },
   {
@@ -61,7 +61,7 @@ const SPECS: FieldSpec[] = [
     label: "Cittadinanza",
     section: 0,
     focus: "citizenship",
-    applies: isPrivate,
+    applies: () => true,
     isDone: (p) => Boolean(p.citizenship),
   },
   {
@@ -100,7 +100,7 @@ const SPECS: FieldSpec[] = [
     label: "Abitazione",
     section: 2,
     focus: "housing",
-    applies: isPrivate,
+    applies: () => true,
     isDone: (p) => Boolean(p.housing),
   },
   {
