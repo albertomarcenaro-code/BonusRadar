@@ -734,14 +734,23 @@ SOURCES: list[dict] = [
         "mode": "direct",
         "trusted": True,
         # Bonus per disagio economico e disagio fisico: la pagina raccoglie
-        # elettrico, gas, teleriscaldamento, idrico e rifiuti.
+        # elettrico, gas, teleriscaldamento, idrico e rifiuti. La scheda legge
+        # la sottopagina «Quali sono i requisiti»: l'indice non riporta le
+        # soglie ISEE (9.796 €, 20.000 € con almeno 4 figli a carico).
         "list_url": "https://www.arera.it/consumatori/bonus-sociale",
         "base_url": "https://www.arera.it/",
         "residency": "nazionale",
         "direct_urls": [
-            "https://www.arera.it/consumatori/bonus-sociale",
+            "https://www.arera.it/consumatori/bonus-sociale/bonus-sociale-per-disagio-economico/quali-sono-i-requisiti",
         ],
         "title": "Bonus sociale per luce, gas e acqua",
+        # L'importo del bonus dipende da consumi e nucleo: la pagina riporta
+        # solo le soglie ISEE, che non sono l'importo erogato.
+        "ignore_amount": True,
+        "summary": (
+            "Bonus sociale per luce, gas e acqua per i nuclei familiari in "
+            "condizioni di disagio economico o fisico."
+        ),
         "category": "energia",
         "target": ("persona",),
     },
@@ -1484,7 +1493,13 @@ def scrape_direct(source: dict) -> tuple[list[dict], bool]:
             excerpts = bonus.get("source_excerpts")
             if isinstance(excerpts, dict):
                 excerpts.pop("deadline", None)
-        summary = first_paragraph(html)
+        if source.get("ignore_amount"):
+            # Pagina di requisiti: gli importi citati sono soglie, non il bonus.
+            bonus["amount"] = ""
+            excerpts = bonus.get("source_excerpts")
+            if isinstance(excerpts, dict):
+                excerpts.pop("amount", None)
+        summary = source.get("summary") or first_paragraph(html)
         if summary:
             bonus["summary"] = summary[:397]
         items.append(bonus)
@@ -2792,7 +2807,7 @@ Dal testo seguente estrai SOLO queste informazioni, rispondendo in JSON:
   "criteri": {
     "destinatari": {"valori": ["persona"], "quote": "frase esatta"},  // persona, impresa, artigiano, professionista
     "territorio": {"comune": null, "provincia": null, "regione": null, "quote": "frase esatta"},
-    "isee": {"max": 9360, "quote": "frase esatta"},  // solo se nel testo c'è un importo in euro
+    "isee": {"max": 9360, "quote": "frase esatta", "soglie": [{"max": 20000, "figli_min": 4, "quote": "frase esatta"}]},  // solo se nel testo c'è un importo in euro; soglie per più limiti, figli_min/figli_max facoltativi
     "eta": [{"min": null, "max": 35, "soggetto": "richiedente", "quote": "frase esatta"}],  // soggetto: richiedente o figlio
     "nucleo": {"figli_min": null, "minori": false, "prima_infanzia": false, "quote": "frase esatta"},
     "lavoro": {"stati": ["disoccupato"], "quote": "frase esatta"},  // disoccupato, dipendente, autonomo, studente, pensionato, casalingo
@@ -2989,7 +3004,27 @@ def _llm_criteri(data: dict, source_text: str) -> dict | None:
         massimo = _as_int(isee.get("max"), 1000, 1_000_000)
         quote = quoted(isee)
         if massimo and quote:
-            criteri["isee"] = {"max": massimo, "quote": quote}
+            entry: dict = {"max": massimo, "quote": quote}
+            soglie: list[dict] = []
+            for item in isee.get("soglie") or []:
+                if not isinstance(item, dict):
+                    continue
+                valore = _as_int(item.get("max"), 1000, 1_000_000)
+                citazione = quoted(item)
+                if not valore or not citazione:
+                    continue
+                soglia: dict = {"max": valore, "quote": citazione}
+                figli_min = _as_int(item.get("figli_min"), 1, 20)
+                figli_max = _as_int(item.get("figli_max"), 1, 20)
+                if figli_min:
+                    soglia["figli_min"] = figli_min
+                if figli_max:
+                    soglia["figli_max"] = figli_max
+                soglie.append(soglia)
+            if len(soglie) > 1:
+                entry["soglie"] = soglie
+                entry["max"] = min(s["max"] for s in soglie)
+            criteri["isee"] = entry
 
     eta: list[dict] = []
     for item in raw.get("eta") or []:
@@ -3017,6 +3052,10 @@ def _llm_criteri(data: dict, source_text: str) -> dict | None:
     nucleo = raw.get("nucleo")
     if isinstance(nucleo, dict):
         quote = quoted(nucleo)
+        # "20.000 euro con almeno 4 figli": è la condizione di una soglia
+        # ISEE più alta, non un requisito di nucleo del bando.
+        if quote and re.search(r"isee", quote, re.I) and re.search(r"euro|€", quote, re.I):
+            quote = ""
         figli = _as_int(nucleo.get("figli_min"), 1, 20)
         minori = nucleo.get("minori") is True
         prima = nucleo.get("prima_infanzia") is True
@@ -3188,7 +3227,7 @@ CRITERI_DEST_CUE = re.compile(
     r"|riservat\w*\s+(?:a|ai|alle|ad|esclusivamente)\b"
     r"|possono\s+(?:presentare|partecipare|accedere|richiedere|beneficiare)\b"
     r"|può\s+(?:presentare|partecipare|accedere|richiedere)\b"
-    r"|aventi\s+diritto|ne\s+hanno\s+diritto",
+    r"|aventi\s+diritto|ne\s+hanno\s+diritto|ha\s+diritto\s+al",
     re.I,
 )
 # Testo di navigazione finito nella pagina ("Hidden", "Salta al contenuto"):
@@ -3253,8 +3292,9 @@ CRITERI_ELIGIBILITY_CUE = re.compile(
     r"\b(?:possono\s+(?:partecipare|presentare|accedere|richiedere|essere\s+ammess)|"
     r"può\s+(?:partecipare|presentare|accedere|richiedere)|"
     r"permette\s+di\s+(?:richiedere|presentare|accedere)|requisit|riservat|destinatari|"
-    r"beneficiari|aventi\s+diritto|spetta\s+a|in\s+possesso|"
+    r"beneficiari|aventi\s+diritto|ha\s+diritto\s+al|spetta\s+a|in\s+possesso|"
     r"necessario\s+(?:essere|possedere|avere)|"
+    r"non\s+(?:è|e)\s+superiore\s+a|non\s+superiore\s+a|inferiore\s+a|"
     r"devono\s+(?:possedere|avere|risiedere|risultare|essere)|ammess[oi])",
     re.I,
 )
@@ -3273,6 +3313,20 @@ CRITERI_REGIONI = (
 CRITERI_ISEE_RE = re.compile(
     r"isee[^.\n]{0,40}?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,6})\s*(?:euro|€)?",
     re.I,
+)
+# Soglie ISEE esplicite ("non è superiore a 9.796 euro"): la pagina può
+# elencarne più di una, distinte dal numero di figli a carico.
+CRITERI_ISEE_SOGLIA_RE = re.compile(
+    r"(?:non\s+(?:è|e)\s+superiore\s+a|non\s+superiore\s+a|inferiore\s+a|"
+    r"fino\s+a|massimo|non\s+oltre|entro)\s+(?:euro\s+)?"
+    r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,6})\s*(?:euro|€)?",
+    re.I,
+)
+CRITERI_ISEE_FIGLI_MIN_RE = re.compile(
+    r"(?:almeno|minimo|superiore\s+a|più\s+di|oltre)\s+(\d+)\s+figl", re.I
+)
+CRITERI_ISEE_FIGLI_MAX_RE = re.compile(
+    r"(?:massimo|fino\s+a|non\s+oltre)\s+(\d+)\s+figl", re.I
 )
 CRITERI_ETA_BETWEEN = re.compile(
     r"(?:tra|fra|dai)\s+(\d{2})\s+(?:e|ai|a)\s+(\d{2})\s*anni", re.I
@@ -3368,6 +3422,15 @@ def _criteri_quote(sentence: str) -> str:
     return re.sub(r"\s+", " ", sentence).strip()[:CRITERI_QUOTE_CHARS].strip()
 
 
+def _criteri_unwrap(text: str) -> str:
+    """Riunisce le righe che l'HTML ha spezzato a metà frase.
+
+    Es. ARERA: "l'ISEE" / "non è superiore a 9.796 euro …": senza il ritorno a
+    capo la soglia resta in una frase senza la parola ISEE e si perde.
+    """
+    return re.sub(r"(?<![.;!?:])\n[ \t]*(?=[a-zàèéìíòóùú'’])", " ", text or "")
+
+
 def _criteri_candidates(text: str, requirements: list[str] | None) -> list[str]:
     """Frasi su cui cercare: requisiti dichiarati + frasi con cue di eligibilità."""
     out: list[str] = []
@@ -3441,7 +3504,10 @@ def _criteri_destinatari(sentences: list[str]) -> dict | None:
         # i destinatari ("Possono presentare domanda gli Enti del Terzo Settore
         # … posizione contributiva dei dipendenti").
         cue = CRITERI_DEST_CUE.search(low)
-        window = low[cue.start() : cue.start() + 160] if cue else low
+        # Il soggetto può precedere il cue ("Il cittadino … ha diritto al bonus").
+        window = (
+            low[max(0, cue.start() - 80) : cue.start() + 160] if cue else low
+        )
         found: list[str] = []
         if TARGET_IMPRESE_RE.search(window):
             found.append("impresa")
@@ -3497,25 +3563,50 @@ def _criteri_territorio(sentences: list[str]) -> dict | None:
 
 def _criteri_isee(sentences: list[str]) -> dict | None:
     for sentence in sentences:
-        match = CRITERI_ISEE_RE.search(sentence)
-        if not match:
-            continue
-        token = match.group(1)
-        value = _amount_number(token)
-        if value is None or value < 1000:
-            continue
-        # Un anno ("ISEE 2025") non è una soglia.
-        if (
-            1900 <= value <= 2100
-            and not re.search(r"euro|€", sentence, re.I)
-            and "," not in token
-            and "." not in token
-        ):
+        if "isee" not in sentence.lower():
             continue
         quote = _criteri_quote(sentence)
         if len(quote) < CRITERI_MIN_QUOTE:
             continue
-        return {"max": int(round(value)), "quote": quote}
+        items: list[dict] = []
+        seen: set[int] = set()
+        matches = list(CRITERI_ISEE_SOGLIA_RE.finditer(sentence))
+        if not matches:
+            matches = list(CRITERI_ISEE_RE.finditer(sentence))
+        for match in matches:
+            token = match.group(1)
+            value = _amount_number(token)
+            if value is None or value < 1000:
+                continue
+            # Un anno ("ISEE 2025") non è una soglia.
+            if (
+                1900 <= value <= 2100
+                and not re.search(r"euro|€", match.group(0), re.I)
+                and "," not in token
+                and "." not in token
+            ):
+                continue
+            amount = int(round(value))
+            if amount in seen:
+                continue
+            seen.add(amount)
+            entry: dict = {"max": amount, "quote": quote}
+            # Il numero di figli è nella coda della stessa soglia ("per le
+            # famiglie numerose con almeno 4 figli a carico").
+            tail = sentence[match.end() : match.end() + 90]
+            figli_min = CRITERI_ISEE_FIGLI_MIN_RE.search(tail)
+            figli_max = CRITERI_ISEE_FIGLI_MAX_RE.search(tail)
+            if figli_min:
+                entry["figli_min"] = int(figli_min.group(1))
+            elif figli_max:
+                entry["figli_max"] = int(figli_max.group(1))
+            items.append(entry)
+        if not items:
+            continue
+        crit: dict = {"max": min(item["max"] for item in items), "quote": quote}
+        if len(items) > 1:
+            crit["soglie"] = items
+        return crit
     return None
 
 
@@ -3571,6 +3662,10 @@ def _criteri_eta(sentences: list[str]) -> list[dict]:
 def _criteri_nucleo(sentences: list[str]) -> dict | None:
     for sentence in sentences:
         low = sentence.lower()
+        # "ISEE fino a 20.000 euro con almeno 4 figli a carico": i figli sono
+        # la condizione di una soglia ISEE più alta, non un requisito del bando.
+        if "isee" in low and re.search(r"euro|€", low):
+            continue
         prima = bool(CRITERI_NIDO_RE.search(low))
         minori = bool(CRITERI_MINORI_RE.search(low))
         figli = CRITERI_FIGLI_NUMERO_RE.search(low)
@@ -3664,6 +3759,7 @@ def extract_criteri(
     viene scartato invece di essere pubblicato. `decisivi = 0` → nessun
     criterio, così il matching ricade sul percorso testuale storico.
     """
+    text = _criteri_unwrap(text)
     sentences = _criteri_candidates(text, requirements)
     if not sentences:
         return None
@@ -3784,6 +3880,7 @@ def enrich_from_detail(bonus: dict) -> dict:
     criteri = extract_criteri(
         f"{bonus.get('title', '')} {text[:12000]} {url}", final_requirements
     )
+    regex_criteri = criteri
     # Il modello può leggere più criteri delle regex, ma solo con citazioni
     # validate: se ne trova meno decisivi, restano quelli deterministici.
     if llm and llm.get("criteri"):
@@ -3791,6 +3888,18 @@ def enrich_from_detail(bonus: dict) -> dict:
         regex_decisivi = ((criteri or {}).get("copertura") or {}).get("decisivi", 0)
         if llm_decisivi > regex_decisivi:
             criteri = llm["criteri"]
+            # Le soglie ISEE lette dalle regex restano anche se il modello
+            # restituisce solo il limite base.
+            regex_isee = (regex_criteri or {}).get("isee")
+            llm_isee = (criteri or {}).get("isee")
+            if (
+                isinstance(regex_isee, dict)
+                and regex_isee.get("soglie")
+                and isinstance(llm_isee, dict)
+                and not llm_isee.get("soglie")
+            ):
+                llm_isee["soglie"] = regex_isee["soglie"]
+                llm_isee["max"] = regex_isee["max"]
     detail["criteri"] = criteri
     detail["criteri_status"] = criteri_status(criteri)
     destinatari = (criteri or {}).get("destinatari")

@@ -979,10 +979,21 @@ function checkDestinatariCriterio(profile: Profile | null, criteri: Criteri): Cr
 function checkIseeCriterio(profile: Profile | null, criteri: Criteri): CriterioCheck | null {
   const isee = criteri.isee;
   if (!isee || !(isee.max > 0)) return null;
-  const quote = quoteOf(isee);
+  // Soglia applicabile: la più alta tra quelle compatibili con i figli a
+  // carico del nucleo (es. ARERA: 9.796 € di base, 20.000 € con ≥4 figli).
+  const kids = kidsWithAge(profile).kids.length;
+  let limit = isee.max;
+  let quote = quoteOf(isee);
+  for (const soglia of isee.soglie ?? []) {
+    if (!(soglia.max > limit)) continue;
+    if (soglia.figli_min != null && kids < soglia.figli_min) continue;
+    if (soglia.figli_max != null && kids > soglia.figli_max) continue;
+    limit = soglia.max;
+    quote = quoteOf(soglia);
+  }
   if (profile?.isee_value == null) {
     return {
-      label: `ISEE richiesto ≤ ${num(isee.max)} € — da inserire nel profilo`,
+      label: `ISEE richiesto ≤ ${num(limit)} € — da inserire nel profilo`,
       state: "missing",
       gate: true,
       decisive: true,
@@ -990,9 +1001,9 @@ function checkIseeCriterio(profile: Profile | null, criteri: Criteri): CriterioC
       missingField: "isee_value",
     };
   }
-  if (profile.isee_value <= isee.max) {
+  if (profile.isee_value <= limit) {
     return {
-      label: `ISEE ok (${num(profile.isee_value)} € ≤ ${num(isee.max)} €)`,
+      label: `ISEE ok (${num(profile.isee_value)} € ≤ ${num(limit)} €)`,
       state: "ok",
       gate: true,
       decisive: true,
@@ -1000,7 +1011,7 @@ function checkIseeCriterio(profile: Profile | null, criteri: Criteri): CriterioC
     };
   }
   return {
-    label: `ISEE sopra il limite richiesto (${num(profile.isee_value)} € > ${num(isee.max)} €)`,
+    label: `ISEE sopra il limite richiesto (${num(profile.isee_value)} € > ${num(limit)} €)`,
     state: "fail",
     gate: true,
     decisive: true,

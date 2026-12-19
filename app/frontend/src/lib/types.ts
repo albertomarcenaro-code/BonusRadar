@@ -118,9 +118,20 @@ export interface CriteriTerritorio extends CriterioCitato {
   provincia?: string | null;
 }
 
-export interface CriteriIsee extends CriterioCitato {
-  /** Soglia massima ISEE in euro. */
+export interface CriteriIseeSoglia extends CriterioCitato {
+  /** Soglia massima ISEE in euro per questo caso. */
   max: number;
+  /** Numero minimo di figli a carico richiesto (es. famiglie numerose). */
+  figli_min?: number | null;
+  /** Numero massimo di figli a carico per questa soglia. */
+  figli_max?: number | null;
+}
+
+export interface CriteriIsee extends CriterioCitato {
+  /** Soglia massima ISEE in euro (la più bassa se ci sono più soglie). */
+  max: number;
+  /** Soglie aggiuntive per numero di figli a carico. */
+  soglie?: CriteriIseeSoglia[] | null;
 }
 
 export interface CriteriEta extends CriterioCitato {
