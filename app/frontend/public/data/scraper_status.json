@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T13:51:19Z",
+  "generated_at": "2026-12-19T14:32:50Z",
   "run": {
     "ok": true,
     "exit_code": 0,
@@ -11,9 +11,9 @@
     "in_catalogo": 187,
     "quarantena": 77,
     "notizie": 3,
-    "scaduti": 27,
-    "righe_in_bonuses": 272,
-    "pubblicati": 187
+    "scaduti": 15,
+    "righe_in_bonuses": 805,
+    "pubblicati": 710
   },
   "sources": {
     "totali": 31,
@@ -34,7 +34,7 @@
     "progetto": "nlrelfafbvtngifkauuf.supabase.co",
     "service_role": true,
     "scrittura_ok": true,
-    "dettaglio": "187/187 righe",
+    "dettaglio": "710/710 righe",
     "errori": []
   }
 }
