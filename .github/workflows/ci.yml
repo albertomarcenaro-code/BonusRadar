@@ -46,3 +46,22 @@ jobs:
 
       - name: Build
         run: npx vite build
+
+  # Controlli di qualità del catalogo (ISEE citato ma non strutturato,
+  # coerenza citazioni/testo, scadenze incoerenti, duplicati). Bloccanti:
+  # il catalogo è pulito e il codice di uscita dello script è != 0 sui
+  # problemi, quindi un problema di qualità ferma la CI.
+  catalog-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Controllo qualità catalogo
+        run: python3 scripts/check_catalog_quality.py

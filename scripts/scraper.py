@@ -3926,6 +3926,10 @@ def enrich_from_detail(bonus: dict) -> dict:
     detail["detail_fetched_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if excerpts:
         detail["source_excerpts"] = excerpts
+    # Testo integrale (troncato) della pagina di dettaglio: serve ai controlli
+    # di qualità per verificare le citazioni estratte.
+    if text:
+        detail["detail_text"] = text[:12000]
     return {**bonus, **detail}
 
 
