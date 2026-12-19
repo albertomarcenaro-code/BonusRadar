@@ -1244,18 +1244,22 @@
         "persona"
       ],
       "criteri": {
+        "territorio": {
+          "regione": "toscana",
+          "quote": "Residenza in Toscana"
+        },
         "disabilita": {
           "soggetto": "familiare",
           "quote": "L'importo massimo finanziabile per ciascuna domanda di finanziamento di interventi che si realizzino attraverso la modalità dei campi estivi con pernottamento, destinati a bambini/e e ragazzi/e di età compresa fra i 6 ed"
         },
         "copertura": {
-          "decisivi": 1,
+          "decisivi": 2,
           "morbidi": 0,
-          "citazioni": 1
+          "citazioni": 2
         },
         "fonte": "regex"
       },
-      "criteri_status": "parziale",
+      "criteri_status": "strutturato",
       "eligibility": "unknown",
       "eligibility_reason": "",
       "is_new": true,
@@ -2620,14 +2624,20 @@
           ],
           "quote": "Possono presentare la domanda di manifestazione di interesse gli Enti del Terzo Settore con sede operativa nel territorio del Comune di Milano."
         },
+        "territorio": {
+          "comune": "milano",
+          "provincia": null,
+          "regione": null,
+          "quote": "Possono presentare la domanda di manifestazione di interesse gli Enti del Terzo Settore con sede operativa nel territorio del Comune di Milano."
+        },
         "copertura": {
-          "decisivi": 1,
+          "decisivi": 2,
           "morbidi": 0,
-          "citazioni": 1
+          "citazioni": 2
         },
         "fonte": "regex"
       },
-      "criteri_status": "parziale"
+      "criteri_status": "strutturato"
     },
     {
       "id": "scr-84061dce2693",
@@ -3734,18 +3744,24 @@
       "discovered_at": "2026-11-20T10:27:05Z",
       "source": "incentivitalia",
       "criteri": {
+        "destinatari": {
+          "valori": [
+            "persona"
+          ],
+          "quote": "Destinatari: Cittadino"
+        },
         "territorio": {
           "regione": "campania",
           "quote": "A chi si rivolge Sono destinatari del sostegno disoccupati, occupati a rischio di perdita di occupazione, giovani e donne con residenza nella Regione Campania."
         },
         "copertura": {
-          "decisivi": 1,
+          "decisivi": 2,
           "morbidi": 0,
-          "citazioni": 1
+          "citazioni": 2
         },
         "fonte": "regex"
       },
-      "criteri_status": "parziale"
+      "criteri_status": "strutturato"
     },
     {
       "id": "inc-fecbfc1dd1a5",
