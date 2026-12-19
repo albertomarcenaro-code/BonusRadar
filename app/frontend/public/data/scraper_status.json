@@ -1,27 +1,24 @@
 {
-  "generated_at": "2026-12-19T14:32:50Z",
+  "generated_at": "2026-12-19T16:55:15Z",
   "run": {
     "ok": true,
     "exit_code": 0,
-    "llm_chiamate": 54,
+    "llm_chiamate": 63,
     "llm_budget": 200
   },
   "catalog": {
-    "estratti": 98,
-    "in_catalogo": 187,
-    "quarantena": 77,
+    "estratti": 113,
+    "in_catalogo": 516,
+    "quarantena": 73,
     "notizie": 3,
-    "scaduti": 15,
-    "righe_in_bonuses": 805,
-    "pubblicati": 710
+    "scaduti": 18,
+    "righe_in_bonuses": 806,
+    "pubblicati": 708
   },
   "sources": {
     "totali": 31,
-    "scansionate": 29,
-    "mute": [
-      "Regione Toscana",
-      "Regione Toscana — Contributi famiglie"
-    ],
+    "scansionate": 31,
+    "mute": [],
     "senza_candidati": [
       "Comune di Genova",
       "Invitalia",
@@ -34,7 +31,7 @@
     "progetto": "nlrelfafbvtngifkauuf.supabase.co",
     "service_role": true,
     "scrittura_ok": true,
-    "dettaglio": "710/710 righe",
+    "dettaglio": "708/708 righe",
     "errori": []
   }
 }
