@@ -126,6 +126,14 @@ SOURCES: list[dict] = [
         # i bandi ancora aperti, invece dei 1975 storici dal 2016.
         # Il dataset non ha link né importi: il link alla riga si costruisce
         # con `source_url_template`.
+        # Il dataset è una sola anagrafica: titolo, ente, date, direzione e
+        # tipo di strumento. Non contiene né requisiti né descrizione, quindi
+        # `requirements` resta vuoto: i criteri non si possono estrarre da qui.
+        # La scheda almeno non è muta: `description_template` compone una
+        # descrizione breve con i campi che il dataset dichiara davvero.
+        # La pagina di dettaglio del portale (bandi.regione.lombardia.it) ha il
+        # testo completo, ma da qui e dai runner GitHub risponde con la pagina
+        # di cortesia «servizio momentaneamente indisponibile».
         "name": "Regione Lombardia",
         "url": (
             "https://www.dati.lombardia.it/resource/bukx-h2uy.json"
@@ -136,10 +144,18 @@ SOURCES: list[dict] = [
             "authority": "ente",
             "amount": "",
             "deadline": "chiusura_adesione",
+            "opening_date": "apertura_adesione",
             "requirements": "",
             "source_url": "",
             "category": "",
         },
+        "description_template": (
+            "Bando pubblicato nell'anagrafica dei bandi regionali di Regione Lombardia. "
+            "Direzione Generale: {direzione_generale}. "
+            "Tipo di strumento: {tipo_strumento}. "
+            "Apertura adesioni: {apertura_adesione}. "
+            "Chiusura adesioni: {chiusura_adesione}."
+        ),
         "source_url_template": (
             "https://www.dati.lombardia.it/resource/bukx-h2uy.json"
             "?codice_bando={codice_bando}"
@@ -396,6 +412,28 @@ def render_template(template: str, record: dict) -> str:
     return "" if missing else rendered
 
 
+def render_text_template(template: str, record: dict) -> str:
+    """Riempie un template descrittivo con i campi del record (testo semplice)."""
+    if not template:
+        return ""
+    missing = False
+
+    def replace(match: re.Match) -> str:
+        nonlocal missing
+        value = clean_text(dig(record, match.group(1)))
+        if not value:
+            missing = True
+            return ""
+        if "T" in value and ISO_DATE_RE.match(value):
+            value = normalize_deadline(value)
+        return value
+
+    rendered = PLACEHOLDER_RE.sub(replace, template)
+    if missing:
+        return ""
+    return re.sub(r"\s+", " ", rendered).strip()
+
+
 def targets_for(source: dict, record: dict) -> list[str]:
     """Target del catalogo: da `field_map.target` se presente, dal codice se no."""
     field = (source.get("field_map") or {}).get("target") or ""
@@ -432,10 +470,16 @@ def build_bonus(record: dict, source: dict) -> dict | None:
 
     source_name = clean_text(source.get("name")) or "open data"
     requirements_text = clean_text(mapped("requirements"))
+    # Testo della scheda: i requisiti se la fonte li pubblica, altrimenti una
+    # descrizione composta dai campi strutturati (`description_template`).
+    # La descrizione non entra mai in `requirements`: non è un requisito.
+    description_text = requirements_text or render_text_template(
+        source.get("description_template") or "", record
+    )
     summary = (
-        requirements_text[:397].rstrip() + "…"
-        if len(requirements_text) > 400
-        else requirements_text
+        description_text[:397].rstrip() + "…"
+        if len(description_text) > 400
+        else description_text
     )
     # `id` stabile per scheda: nome della fonte + link del bando. Lo stesso
     # bando pubblicato da due fonti con lo stesso URL resta una scheda sola.
@@ -446,8 +490,9 @@ def build_bonus(record: dict, source: dict) -> dict | None:
         "category": clean_text(mapped("category")),
         "amount": format_amount(mapped("amount")),
         "deadline": normalize_deadline(mapped("deadline")),
+        "opening_date": normalize_deadline(mapped("opening_date")),
         "summary": summary,
-        "description": requirements_text[:2000],
+        "description": description_text[:2000],
         "requirements": [requirements_text[:1000]] if requirements_text else [],
         "target": targets_for(source, record),
         "source_url": url,
@@ -518,6 +563,7 @@ def run(
             "enabled": bool(source.get("enabled", True)),
             "records": 0,
             "imported": 0,
+            "senza_requisiti": 0,
             "error": "",
         }
         report.append(entry)
@@ -536,12 +582,18 @@ def run(
                 bonus = build_bonus(record, source)
                 if bonus:
                     kept.append(bonus)
+            entry["senza_requisiti"] = sum(1 for b in kept if not b.get("requirements"))
             before = len(catalogue)
             catalogue = dedupe(catalogue + kept)
             entry["imported"] = len(catalogue) - before
+            extra = (
+                f" · {entry['senza_requisiti']} senza requisiti (solo anagrafica)"
+                if entry["senza_requisiti"]
+                else ""
+            )
             print(
                 f"· {name}: {len(records)} record · {len(kept)} mappati · "
-                f"{entry['imported']} nuovi in catalogo"
+                f"{entry['imported']} nuovi in catalogo{extra}"
             )
         except SourceError as exc:
             entry["error"] = str(exc)
