@@ -15,6 +15,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { MatchBadge } from "@/components/match";
 import { useComuniReady } from "@/hooks/useComuni";
 import { calculateBonusMatch } from "@/lib/matching";
+import { missingFieldImpact, profileCompleteness } from "@/lib/profileCompleteness";
 import { useBonuses, useDashboard, useScanStatus } from "@/lib/queries";
 import { useAuth } from "@/lib/authStore";
 import { kindFromTarget } from "@/lib/userType";
@@ -53,6 +54,10 @@ export default function Dashboard() {
     () => [...matches.values()].filter((m) => m.status === "probable").length,
     [matches],
   );
+  const savedProfile = (profile ?? null) as UserProfile | null;
+  // Completamento del profilo e bandi in attesa di un dato mancante.
+  const completeness = useMemo(() => profileCompleteness(savedProfile), [savedProfile]);
+  const impact = useMemo(() => missingFieldImpact(matches, savedProfile), [matches, savedProfile]);
 
   // In evidenza: prima gli idonei, poi i "da verificare", ordinati per affinità.
   const top = useMemo(() => {
@@ -214,11 +219,81 @@ export default function Dashboard() {
       </section>
 
       <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat testId="stat-eligible" label="Idonei per te" value={eligibleCount || d?.bonus_eligible} accent="text-positive" icon={CheckCircle2} scrollTo="in-evidenza" />
+        <Stat testId="stat-eligible" label="Idonei per te" value={eligibleCount || d?.bonus_eligible} accent="text-positive" icon={CheckCircle2} to="/bonus?filtro=eligible" />
         <Stat testId="stat-favorites" label="Preferiti salvati" value={d?.favorites_total} accent="text-signal" icon={Heart} scrollTo="preferiti" />
         <Stat testId="stat-docs-to-sign" label="Documenti da firmare" value={d?.documents_to_sign} accent="text-accent" icon={FileSignature} to="/profile" />
         <Stat testId="stat-bonus-total" label="Bonus nel catalogo" value={d?.bonus_total} accent="text-ink" icon={Sparkles} to="/bonus" />
       </section>
+
+      {!isLoading && profile && (
+        <section
+          className="mt-6 rounded-2xl border border-line bg-white/[0.03] p-4 sm:p-5"
+          data-testid="dashboard-match-summary"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Match col profilo</p>
+              <h2 className="mt-1 font-display text-lg font-bold text-ink">
+                Profilo completo al {completeness.percent}% · {eligibleCount} idonei, {probableCount} probabili
+              </h2>
+              <div
+                className="mt-3 h-2 max-w-md rounded-full bg-white/[0.08]"
+                role="progressbar"
+                aria-valuenow={completeness.percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Completamento del profilo per il match"
+              >
+                <div className="h-2 rounded-full bg-accent" style={{ width: `${completeness.percent}%` }} />
+              </div>
+              {impact.length > 0 ? (
+                <ul className="mt-3 flex flex-wrap gap-2" data-testid="dashboard-missing-fields">
+                  {impact.slice(0, 4).map((i) => (
+                    <li key={i.field}>
+                      <Link
+                        to={i.to}
+                        className="flex min-h-8 items-center gap-1.5 rounded-full border border-signal/40 bg-signal/10 px-3 py-1 text-xs font-semibold text-signal transition-colors duration-150 hover:border-accent/50 hover:text-accent"
+                        data-testid={`dashboard-missing-${i.field}`}
+                      >
+                        {i.label}
+                        <span className="font-mono text-[11px] font-normal">· {i.bandi} {i.bandi === 1 ? "bando" : "bandi"}</span>
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-muted">
+                  Nessun dato mancante: il profilo copre tutti i requisiti riconosciuti nei bandi.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/bonus?filtro=eligible"
+                className={buttonVariants({ size: "sm" })}
+                data-testid="dashboard-quick-eligible"
+              >
+                Idonei per me ({eligibleCount})
+              </Link>
+              <Link
+                to="/bonus?filtro=probable"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+                data-testid="dashboard-quick-probable"
+              >
+                Probabili ({probableCount})
+              </Link>
+              <Link
+                to="/profile"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+                data-testid="dashboard-quick-profile"
+              >
+                Modifica profilo
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {!isLoading && !profile && (
         <section className="mt-6" data-testid="dashboard-no-profile-banner">

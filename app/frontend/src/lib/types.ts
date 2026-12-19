@@ -10,6 +10,12 @@ export interface FamilyMember {
   dependent: boolean;
 }
 
+/** Titolo di studio più alto (requisiti su laurea, diploma, ITS). */
+export type EducationLevel = "media" | "diploma" | "its" | "laurea" | "post_laurea";
+
+/** Cittadinanza (requisiti su permesso di soggiorno per cittadini non UE). */
+export type Citizenship = "italiana" | "ue" | "extra_ue_permesso" | "extra_ue_senza_permesso";
+
 export interface ProfileIn {
   full_name: string;
   fiscal_code: string;
@@ -28,12 +34,26 @@ export interface ProfileIn {
   iban: string;
   employment_status: string;
   /**
+   * Il richiedente ha una disabilità o invalidità riconosciuta. Assente =
+   * non ancora dichiarato (il matching lo chiede come dato mancante).
+   */
+  requester_disabled?: boolean;
+  /** Titolo di studio più alto. Assente = non dichiarato. */
+  education?: EducationLevel | "";
+  /** Cittadinanza. Assente = non dichiarata. */
+  citizenship?: Citizenship | "";
+  /** Iscritta al Registro delle Imprese (pubblico impresa). Assente = non dichiarato. */
+  business_registered?: boolean;
+  /** Codice ATECO dell'attività (es. "79.11.00"). */
+  business_ateco?: string;
+  /**
    * Pubblico con cui si partecipa ai bandi: `persona` (privato), `impresa`,
    * `artigiano`, `professionista`. Assente = privato.
    */
   type?: BonusTarget;
   annual_income: number | null;
   isee_value: number | null;
+  /** Abitazione: proprietario, affitto, comodato, altro. */
   housing: string;
   family_members: FamilyMember[];
   interests: string[];

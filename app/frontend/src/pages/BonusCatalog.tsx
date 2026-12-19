@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowUpDown, CalendarClock, Check, ExternalLink, FileText, Heart, Loader2, RefreshCw, RotateCcw, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowUpDown, CalendarClock, Check, ExternalLink, FileText, Heart, Loader2, RefreshCw, RotateCcw, Search, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader";
-import { MatchBadge, MatchChecks, MatchFallbackCta } from "@/components/match";
+import { MatchBadge, MatchChecks, MatchFallbackCta, MatchLegend } from "@/components/match";
 import { useComuniReady } from "@/hooks/useComuni";
-import { calculateBonusMatch, findDeadline, normalizeTarget } from "@/lib/matching";
+import { MATCH_DESCRIPTION, calculateBonusMatch, findDeadline, normalizeTarget } from "@/lib/matching";
 import { kindFromTarget } from "@/lib/userType";
 import type { MatchStatus } from "@/lib/matching";
 import { searchLocalBonuses } from "@/lib/webSearch";
@@ -157,9 +157,13 @@ export default function BonusCatalog() {
   const { profile } = useAuth();
   const favSet = useMemo(() => new Set(favorites ?? []), [favorites]);
   const discSet = useMemo(() => new Set(discarded ?? []), [discarded]);
-  const [filter, setFilter] = useState<"all" | MatchStatus>("all");
-  const [sort, setSort] = useState<SortKey>("consigliato");
   const [params, setParams] = useSearchParams();
+  // Filtro di idoneità iniziale: può arrivare dalla Panoramica (`?filtro=eligible`).
+  const [filter, setFilter] = useState<"all" | MatchStatus>(() => {
+    const f = params.get("filtro");
+    return f && FILTERS.some((x) => x.key === f) ? (f as "all" | MatchStatus) : "all";
+  });
+  const [sort, setSort] = useState<SortKey>("consigliato");
   // Ricerca, categoria e stato stanno nell'URL: un link condiviso riapre gli
   // stessi filtri. Un valore non valido torna al filtro neutro.
   const [category, setCategory] = useState(() => {
@@ -194,8 +198,10 @@ export default function BonusCatalog() {
     else next.delete("categoria");
     if (deadline !== "tutti") next.set("stato", deadline);
     else next.delete("stato");
+    if (filter !== "all") next.set("filtro", filter);
+    else next.delete("filtro");
     if (next.toString() !== params.toString()) setParams(next, { replace: true });
-  }, [q, category, deadline, params, setParams]);
+  }, [q, category, deadline, filter, params, setParams]);
 
   // Senza indicazione nell'URL il catalogo segue il pubblico del profilo.
   useEffect(() => {
@@ -425,7 +431,7 @@ export default function BonusCatalog() {
       />
 
       {/* Un solo avviso, e solo se serve: prima il profilo, poi il pubblico. */}
-      {dash && !dash.has_profile ? (
+      {!profile && dash && !dash.has_profile ? (
         <div className="mb-4 flex flex-col gap-2 rounded-xl border border-signal/30 bg-signal/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" data-testid="bonus-no-profile-banner">
           <p className="text-sm text-signal">Completa il profilo per sapere quali bonus sono tuoi.</p>
           <Link to="/profile" className="text-sm font-semibold text-accent hover:underline" data-testid="link-to-profile">
@@ -547,6 +553,12 @@ export default function BonusCatalog() {
               className={cn(
                 "min-h-9 shrink-0 rounded-md px-3 text-sm transition-colors duration-150",
                 filter === f.key ? "bg-white/[0.1] font-semibold text-ink shadow-xs" : "text-muted hover:text-ink",
+                // «Idonei per me» è il filtro rapido in evidenza: tinto d'accento
+                // anche quando non è attivo, con il conteggio sempre visibile.
+                f.key === "eligible" &&
+                  (filter === f.key
+                    ? "bg-positive/15 text-positive shadow-xs"
+                    : "bg-positive/10 text-positive hover:bg-positive/15"),
               )}
               data-testid={`bonus-filter-eligibility-${f.key}`}
             >
@@ -632,6 +644,7 @@ export default function BonusCatalog() {
             </button>
           )}
         </div>
+        <MatchLegend className="mt-1" />
       </div>
 
       {/* Preferiti e scartati: una riga sola, il pannello si apre a richiesta. */}
@@ -865,6 +878,7 @@ function BonusCard({
   const discard = useToggleDiscarded();
   // Riepilogo breve delle verifiche: il dettaglio ha l'elenco completo.
   const ok = match.checks.filter((c) => c.state === "ok").length;
+  const missing = match.checks.filter((c) => c.state === "missing").length;
   const warn = match.checks.filter((c) => c.state === "warn").length;
   const fail = match.checks.filter((c) => c.state === "fail").length;
   return (
@@ -936,21 +950,27 @@ function BonusCard({
       </div>
 
       {/* Una riga di esito: chi vuole i dettagli apre la scheda. */}
-      {ok + warn + fail > 0 && (
+      {ok + missing + warn + fail > 0 && (
         <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-testid="bonus-match-summary">
           {ok > 0 && (
             <span className="flex items-center gap-1 text-muted">
-              <Check className="size-3.5 text-positive" /> {ok} ok
+              <Check className="size-3.5 text-positive" aria-hidden="true" /> {ok} ok
+            </span>
+          )}
+          {missing > 0 && (
+            <span className="flex items-center gap-1 text-signal">
+              <UserRound className="size-3.5" aria-hidden="true" /> {missing}{" "}
+              {missing === 1 ? "dato mancante" : "dati mancanti"}
             </span>
           )}
           {warn > 0 && (
             <span className="flex items-center gap-1 text-signal">
-              <AlertTriangle className="size-3.5" /> {warn} da confermare
+              <AlertTriangle className="size-3.5" aria-hidden="true" /> {warn} da verificare
             </span>
           )}
           {fail > 0 && (
             <span className="flex items-center gap-1 text-negative">
-              <X className="size-3.5" /> {fail} non {fail === 1 ? "soddisfatto" : "soddisfatti"}
+              <X className="size-3.5" aria-hidden="true" /> {fail} non {fail === 1 ? "soddisfatto" : "soddisfatti"}
             </span>
           )}
         </p>
@@ -1045,12 +1065,16 @@ function BonusDetailPanel({
         {!isLocal && <span className="rounded-md bg-positive/10 px-2 py-1 text-xs font-semibold text-positive">Dal catalogo aggiornato</span>}
       </div>
 
+      <p className="mt-3 text-sm text-muted" data-testid="bonus-detail-match-explain">
+        {MATCH_DESCRIPTION[match.status]}
+      </p>
       <p className="mt-4 text-sm leading-relaxed text-muted">{b.summary}</p>
 
       {profile && match.checks.length > 0 && (
         <div className="mt-5 rounded-xl border border-line bg-white/[0.03] p-4" data-testid="bonus-detail-checks">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-dim">Verifiche sul tuo profilo</p>
           <MatchChecks result={match} />
+          <MatchLegend className="mt-3" />
         </div>
       )}
       {!profile && <MatchFallbackCta />}

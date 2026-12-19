@@ -26,18 +26,52 @@
  *     non entrano nel punteggio.
  */
 import { findComuneByCode, findComuniByName, findProvinceSigla } from "@/lib/comuni";
-import type { Bonus, BonusTarget, Criteri, FamilyMember, Profile } from "@/lib/types";
+import type { Bonus, BonusTarget, Citizenship, Criteri, EducationLevel, FamilyMember, Profile } from "@/lib/types";
 
 export type MatchStatus = "eligible" | "probable" | "maybe" | "not_eligible" | "unknown";
+
+/**
+ * Campo del profilo che serve per decidere. La UI lo usa per la CTA
+ * «Completa il profilo» accanto al check (es. `isee_value` → sezione ISEE).
+ */
+export type MatchField =
+  | "residence"
+  | "birth_date"
+  | "isee_value"
+  | "employment_status"
+  | "family"
+  | "disability"
+  | "education"
+  | "citizenship"
+  | "housing"
+  | "business";
+
+/** Etichette dei valori del profilo usate da profilo e matching. */
+export const EDUCATION_LABEL: Record<EducationLevel, string> = {
+  media: "Licenza media",
+  diploma: "Diploma di maturità",
+  its: "Diploma ITS Academy",
+  laurea: "Laurea",
+  post_laurea: "Master o dottorato",
+};
+
+export const CITIZENSHIP_LABEL: Record<Citizenship, string> = {
+  italiana: "Italiana",
+  ue: "Altro Paese dell'Unione Europea",
+  extra_ue_permesso: "Paese non UE, con permesso di soggiorno per lavoro",
+  extra_ue_senza_permesso: "Paese non UE, senza permesso di soggiorno per lavoro",
+};
 
 export interface MatchCheck {
   /** Etichetta mostrata nella UI (es. "ISEE ok"). */
   label: string;
   /**
-   * Stato della verifica: `info` è un avviso (scadenza, pubblico generico)
-   * che resta utile in pagina ma non decide l'idoneità.
+   * Stato della verifica:
+   *  - `missing`: manca un dato nel profilo (l'utente può risolverlo);
+   *  - `warn`: c'è un requisito che va verificato sulla fonte;
+   *  - `info`: avviso (scadenza) che non decide l'idoneità.
    */
-  state: "ok" | "warn" | "fail" | "info";
+  state: "ok" | "missing" | "warn" | "fail" | "info";
   /**
    * Requisito essenziale del bando: senza almeno un `gate` verificato
    * positivamente non si può dire IDONEO.
@@ -45,6 +79,8 @@ export interface MatchCheck {
   gate?: boolean;
   /** Frase della fonte da cui viene il criterio (solo percorso strutturato). */
   quote?: string;
+  /** Campo che manca nel profilo (solo per `state: "missing"`). */
+  missingField?: MatchField;
 }
 
 export interface MatchResult {
@@ -259,7 +295,12 @@ function checkIsee(profile: Profile | null, bonus: Bonus): MatchCheck | null {
   const limit = findIseeLimit(bonus);
   if (limit === null) return null;
   if (profile?.isee_value == null) {
-    return { label: `ISEE richiesto ≤ ${num(limit)} € — da inserire nel profilo`, state: "warn", gate: true };
+    return {
+      label: `ISEE richiesto ≤ ${num(limit)} € — da inserire nel profilo`,
+      state: "missing",
+      gate: true,
+      missingField: "isee_value",
+    };
   }
   if (profile.isee_value <= limit) {
     return { label: `ISEE ok (${num(profile.isee_value)} € ≤ ${num(limit)} €)`, state: "ok", gate: true };
@@ -419,8 +460,9 @@ function verificaTerritorio(
   if (!hasAddress) {
     return {
       label: `${label} — comune, provincia e regione da inserire nel profilo`,
-      state: "warn",
+      state: "missing",
       gate: true,
+      missingField: "residence",
     };
   }
 
@@ -556,7 +598,12 @@ function checkEtaRichiedente(profile: Profile | null, bonus: Bonus): MatchCheck 
   const birth = parseDate(profile?.birth_date);
   const label = `Età richiesta: ${describeRange(range)}`;
   if (!birth) {
-    return { label: `${label} — data di nascita da inserire nel profilo`, state: "warn", gate: true };
+    return {
+      label: `${label} — data di nascita da inserire nel profilo`,
+      state: "missing",
+      gate: true,
+      missingField: "birth_date",
+    };
   }
 
   const age = ageInYears(birth);
@@ -623,7 +670,14 @@ function checkFigli(profile: Profile | null, bonus: Bonus): MatchCheck | null {
   const { kids, aged } = kidsWithAge(profile);
   const youngest = aged.length > 0 ? aged.reduce((a, b) => (a.months <= b.months ? a : b)) : null;
 
-  if (!profile) return { label: "Nucleo familiare — da compilare nel profilo", state: "warn", gate: true };
+  if (!profile) {
+    return {
+      label: "Nucleo familiare — da compilare nel profilo",
+      state: "missing",
+      gate: true,
+      missingField: "family",
+    };
+  }
 
   // 1) Prima infanzia: serve un figlio sotto i 36 mesi.
   if (needsToddler) {
@@ -631,7 +685,12 @@ function checkFigli(profile: Profile | null, bonus: Bonus): MatchCheck | null {
       return { label: "Riservato a famiglie con un figlio sotto i 3 anni (nessun figlio nel nucleo)", state: "fail", gate: true };
     }
     if (!youngest) {
-      return { label: "Figli senza data di nascita: indica l'età per verificare il limite dei 3 anni", state: "warn", gate: true };
+      return {
+        label: "Figli senza data di nascita: indica l'età per verificare il limite dei 3 anni",
+        state: "missing",
+        gate: true,
+        missingField: "family",
+      };
     }
     if (youngest.months < TODDLER_MONTHS) {
       return { label: `Figlio sotto i 3 anni ok (${ageLabel(youngest.birth)})`, state: "ok", gate: true };
@@ -649,7 +708,12 @@ function checkFigli(profile: Profile | null, bonus: Bonus): MatchCheck | null {
       return { label: "Riservato a famiglie con figli minorenni (nessun figlio nel nucleo)", state: "fail", gate: true };
     }
     if (!youngest) {
-      return { label: "Figli senza data di nascita: indica l'età per verificare la minore età", state: "warn", gate: true };
+      return {
+        label: "Figli senza data di nascita: indica l'età per verificare la minore età",
+        state: "missing",
+        gate: true,
+        missingField: "family",
+      };
     }
     const minors = aged.filter((k) => k.months < MINOR_MONTHS).length;
     if (minors > 0) return { label: `Figli minorenni ok (${minors})`, state: "ok", gate: true };
@@ -661,8 +725,9 @@ function checkFigli(profile: Profile | null, bonus: Bonus): MatchCheck | null {
     if (kids.length === 0) {
       return {
         label: `Richiesti ${figli > 1 ? `${figli} figli` : "figli"} — nucleo non ancora compilato`,
-        state: "warn",
+        state: "missing",
         gate: true,
+        missingField: "family",
       };
     }
     if (kids.length >= figli) {
@@ -725,7 +790,12 @@ function checkLavoro(profile: Profile | null, bonus: Bonus): MatchCheck | null {
   const match = WORK_MAP.find((w) => w.pattern.test(text));
   if (!match) return null;
   if (!profile?.employment_status) {
-    return { label: `${match.label} — condizione lavorativa da indicare`, state: "warn", gate: true };
+    return {
+      label: `${match.label} — condizione lavorativa da indicare`,
+      state: "missing",
+      gate: true,
+      missingField: "employment_status",
+    };
   }
   if (match.statuses.includes(profile.employment_status)) {
     return { label: `${match.label} ok`, state: "ok", gate: true };
@@ -746,15 +816,30 @@ function checkDisabilita(profile: Profile | null, bonus: Bonus): MatchCheck | nu
 
   if (DISABILE_FAMILIARE_RE.test(text)) {
     if (!profile) {
-      return { label: "Richiesto un familiare con disabilità — profilo da compilare", state: "warn", gate: true };
+      return {
+        label: "Richiesto un familiare con disabilità — profilo da compilare",
+        state: "missing",
+        gate: true,
+        missingField: "family",
+      };
     }
     const disabled = (profile.family_members ?? []).some((m) => m.disabled);
     if (disabled) return { label: "Familiare con disabilità indicato nel profilo", state: "ok", gate: true };
     return { label: "Richiesto un familiare con disabilità (nessuno indicato nel nucleo)", state: "fail", gate: true };
   }
 
-  // Il profilo non registra la disabilità del richiedente: non si può decidere.
-  return { label: "Disabilità: non registrata nel profilo — verifica il requisito sulla fonte", state: "warn", gate: true };
+  if (profile?.requester_disabled == null) {
+    return {
+      label: "Indica nel profilo se hai una disabilità o invalidità riconosciuta",
+      state: "missing",
+      gate: true,
+      missingField: "disability",
+    };
+  }
+  if (profile.requester_disabled) {
+    return { label: "Disabilità del richiedente indicata nel profilo", state: "ok", gate: true };
+  }
+  return { label: "Bando riservato a persone con disabilità o invalidità", state: "fail", gate: true };
 }
 
 // ---------------------------------------------------------------
@@ -894,10 +979,11 @@ function checkIseeCriterio(profile: Profile | null, criteri: Criteri): CriterioC
   if (profile?.isee_value == null) {
     return {
       label: `ISEE richiesto ≤ ${num(isee.max)} € — da inserire nel profilo`,
-      state: "warn",
+      state: "missing",
       gate: true,
       decisive: true,
       quote,
+      missingField: "isee_value",
     };
   }
   if (profile.isee_value <= isee.max) {
@@ -931,7 +1017,14 @@ function checkEtaCriterio(profile: Profile | null, eta: NonNullable<Criteri["eta
       return { label: "Riservato a famiglie con figli: nessun figlio nel nucleo", state: "fail", gate: true, decisive: true, quote };
     }
     if (aged.length === 0) {
-      return { label: `${label} — indica la data di nascita dei figli`, state: "warn", gate: true, decisive: true, quote };
+      return {
+        label: `${label} — indica la data di nascita dei figli`,
+        state: "missing",
+        gate: true,
+        decisive: true,
+        quote,
+        missingField: "family",
+      };
     }
     const ok = aged.some(
       (kid) =>
@@ -942,7 +1035,14 @@ function checkEtaCriterio(profile: Profile | null, eta: NonNullable<Criteri["eta
   }
 
   if (!birth) {
-    return { label: `${label} — data di nascita da inserire nel profilo`, state: "warn", gate: true, decisive: true, quote };
+    return {
+      label: `${label} — data di nascita da inserire nel profilo`,
+      state: "missing",
+      gate: true,
+      decisive: true,
+      quote,
+      missingField: "birth_date",
+    };
   }
   const age = ageInYears(birth);
   if (range.max != null && age > range.max) {
@@ -965,7 +1065,12 @@ function checkNucleoCriterio(profile: Profile | null, nucleo: NonNullable<Criter
     }
     const youngest = aged.length ? aged.reduce((a, b) => (a.months <= b.months ? a : b)) : null;
     if (!youngest) {
-      return { label: "Figli senza data di nascita: indica l'età per verificare il limite dei 3 anni", state: "warn", ...gate };
+      return {
+        label: "Figli senza data di nascita: indica l'età per verificare il limite dei 3 anni",
+        state: "missing",
+        missingField: "family",
+        ...gate,
+      };
     }
     if (youngest.months < TODDLER_MONTHS) {
       return { label: `Figlio sotto i 3 anni ok (${ageLabel(youngest.birth)})`, state: "ok", ...gate };
@@ -982,7 +1087,12 @@ function checkNucleoCriterio(profile: Profile | null, nucleo: NonNullable<Criter
       return { label: "Riservato a famiglie con figli minorenni (nessun figlio nel nucleo)", state: "fail", ...gate };
     }
     if (aged.length === 0) {
-      return { label: "Figli senza data di nascita: indica l'età per verificare la minore età", state: "warn", ...gate };
+      return {
+        label: "Figli senza data di nascita: indica l'età per verificare la minore età",
+        state: "missing",
+        missingField: "family",
+        ...gate,
+      };
     }
     const minors = aged.filter((k) => k.months < MINOR_MONTHS).length;
     return minors > 0
@@ -993,7 +1103,12 @@ function checkNucleoCriterio(profile: Profile | null, nucleo: NonNullable<Criter
   const needed = nucleo.figli_min ?? 0;
   if (needed > 0) {
     if (kids.length === 0) {
-      return { label: `Richiesti ${needed > 1 ? `${needed} figli` : "figli"} — nucleo non ancora compilato`, state: "warn", ...gate };
+      return {
+        label: `Richiesti ${needed > 1 ? `${needed} figli` : "figli"} — nucleo non ancora compilato`,
+        state: "missing",
+        missingField: "family",
+        ...gate,
+      };
     }
     return kids.length >= needed
       ? { label: `Famiglia ok (${kids.length} ${kids.length === 1 ? "figlio" : "figli"})`, state: "ok", ...gate }
@@ -1009,7 +1124,14 @@ function checkLavoroCriterio(profile: Profile | null, criteri: Criteri): Criteri
   const quote = quoteOf(criteri.lavoro);
   const label = stati.map((s) => WORK_CRITERI_LABEL[s]).join(" o ");
   if (!profile?.employment_status) {
-    return { label: `${label} — condizione lavorativa da indicare`, state: "warn", gate: true, decisive: true, quote };
+    return {
+      label: `${label} — condizione lavorativa da indicare`,
+      state: "missing",
+      gate: true,
+      decisive: true,
+      quote,
+      missingField: "employment_status",
+    };
   }
   if (stati.includes(profile.employment_status)) {
     return { label: `${label} ok`, state: "ok", gate: true, decisive: true, quote };
@@ -1023,21 +1145,183 @@ function checkDisabilitaCriterio(profile: Profile | null, criteri: Criteri): Cri
   const quote = quoteOf(disabilita);
   if (disabilita.soggetto === "familiare") {
     if (!profile) {
-      return { label: "Richiesto un familiare con disabilità — profilo da compilare", state: "warn", gate: true, decisive: true, quote };
+      return {
+        label: "Richiesto un familiare con disabilità — profilo da compilare",
+        state: "missing",
+        gate: true,
+        decisive: true,
+        quote,
+        missingField: "family",
+      };
     }
     const disabled = (profile.family_members ?? []).some((m) => m.disabled);
     return disabled
       ? { label: "Familiare con disabilità indicato nel profilo", state: "ok", gate: true, decisive: true, quote }
       : { label: "Richiesto un familiare con disabilità (nessuno indicato nel nucleo)", state: "fail", gate: true, decisive: true, quote };
   }
-  // Il profilo non registra la disabilità del richiedente: non si può decidere.
-  return {
-    label: "Disabilità: non registrata nel profilo — verifica il requisito sulla fonte",
-    state: "warn",
-    gate: true,
-    decisive: true,
-    quote,
-  };
+  if (profile?.requester_disabled == null) {
+    return {
+      label: "Indica nel profilo se hai una disabilità o invalidità riconosciuta",
+      state: "missing",
+      gate: true,
+      decisive: true,
+      quote,
+      missingField: "disability",
+    };
+  }
+  if (profile.requester_disabled) {
+    return { label: "Disabilità del richiedente indicata nel profilo", state: "ok", gate: true, decisive: true, quote };
+  }
+  return { label: "Bando riservato a persone con disabilità o invalidità", state: "fail", gate: true, decisive: true, quote };
+}
+
+/**
+ * Requisiti presenti in `criteri.altri` che il profilo può già decidere:
+ * titolo di studio, cittadinanza, Registro delle Imprese/ATECO, proprietà
+ * dell'immobile. Gli altri (es. «Comuni», «associazioni») restano da verificare.
+ */
+function checkAltriCriteri(profile: Profile | null, criteri: Criteri): CriterioCheck[] {
+  const out: CriterioCheck[] = [];
+  const mine = normalizeTarget(profile?.type) ?? "persona";
+  for (const altro of criteri.altri ?? []) {
+    const quote = quoteOf({ quote: altro });
+    const gate = { gate: true, decisive: true, quote } as const;
+
+    // Titolo di studio: laurea, ITS Academy o diploma.
+    const laurea = /\blaurea|\blaureat[oi]?\b/i.test(altro);
+    const its = /\bits\s*academy\b|\bits\b/i.test(altro);
+    const diploma = !its && /\bdiplom[at]?\b|\bdiploma\b/i.test(altro);
+    if (laurea || its || diploma) {
+      const okLevels = new Set<EducationLevel>();
+      if (laurea) {
+        okLevels.add("laurea");
+        okLevels.add("post_laurea");
+      }
+      if (its) okLevels.add("its");
+      if (diploma) {
+        okLevels.add("diploma");
+        okLevels.add("its");
+        okLevels.add("laurea");
+        okLevels.add("post_laurea");
+      }
+      const richiesto = [laurea ? "laurea" : "", its ? "diploma ITS Academy" : "", diploma ? "diploma" : ""]
+        .filter(Boolean)
+        .join(" o ");
+      const education = profile?.education || null;
+      if (!education || !(education in EDUCATION_LABEL)) {
+        out.push({
+          label: `Titolo di studio richiesto (${richiesto}) — da indicare nel profilo`,
+          state: "missing",
+          missingField: "education",
+          ...gate,
+        });
+      } else if (okLevels.has(education)) {
+        out.push({ label: `Titolo di studio ok (${EDUCATION_LABEL[education]})`, state: "ok", ...gate });
+      } else {
+        out.push({ label: `Titolo di studio non compatibile: richiesto ${richiesto}`, state: "fail", ...gate });
+      }
+      continue;
+    }
+
+    // Cittadinanza non UE: serve un regolare permesso di soggiorno per lavoro.
+    if (/permesso\s+di\s+soggiorno|cittadinanza\s+non\s+comunitaria/i.test(altro)) {
+      const citizenship = profile?.citizenship || null;
+      if (!citizenship || !(citizenship in CITIZENSHIP_LABEL)) {
+        out.push({
+          label: "Permesso di soggiorno richiesto solo per cittadini non UE — indica la cittadinanza nel profilo",
+          state: "missing",
+          missingField: "citizenship",
+          ...gate,
+        });
+      } else if (citizenship === "extra_ue_senza_permesso") {
+        out.push({
+          label: "Richiesto permesso di soggiorno che consenta lo svolgimento di un'attività lavorativa",
+          state: "fail",
+          ...gate,
+        });
+      } else {
+        out.push({
+          label:
+            citizenship === "extra_ue_permesso"
+              ? "Permesso di soggiorno per lavoro indicato nel profilo"
+              : "Cittadinanza italiana o UE: nessun permesso di soggiorno richiesto",
+          state: "ok",
+          ...gate,
+        });
+      }
+      continue;
+    }
+
+    // Registro delle Imprese e codice ATECO (solo pubblico impresa).
+    if (/registro\s+(?:delle\s+)?imprese/i.test(altro) || /\bateco\b/i.test(altro)) {
+      if (mine === "persona") {
+        out.push({
+          label: "Richiesta iscrizione al Registro delle Imprese: bando riservato alle imprese",
+          state: "fail",
+          ...gate,
+        });
+        continue;
+      }
+      if (profile?.business_registered == null) {
+        out.push({
+          label: "Iscrizione al Registro delle Imprese — da indicare nel profilo",
+          state: "missing",
+          missingField: "business",
+          ...gate,
+        });
+        continue;
+      }
+      if (!profile.business_registered) {
+        out.push({ label: "Richiesta iscrizione al Registro delle Imprese", state: "fail", ...gate });
+        continue;
+      }
+      if (/\bateco\b/i.test(altro)) {
+        const codice = (profile.business_ateco ?? "").replace(/[^0-9]/g, "");
+        if (!codice) {
+          out.push({
+            label: "Codice ATECO dell'attività — da indicare nel profilo",
+            state: "missing",
+            missingField: "business",
+            ...gate,
+          });
+          continue;
+        }
+        if (/agenzia\s+di\s+viaggio|tour\s+operator/i.test(altro) && !codice.startsWith("79")) {
+          out.push({
+            label: "Codice ATECO non compatibile: richiesto agenzia di viaggio o tour operator (codice 79…)",
+            state: "fail",
+            ...gate,
+          });
+          continue;
+        }
+        out.push({
+          label: `Attività iscritta al Registro delle Imprese (ATECO ${profile.business_ateco?.trim()})`,
+          state: "ok",
+          ...gate,
+        });
+        continue;
+      }
+      out.push({ label: "Attività iscritta al Registro delle Imprese", state: "ok", ...gate });
+      continue;
+    }
+
+    // Proprietà di immobili (campo «Abitazione» del profilo).
+    if (/proprietari[oi]\s+di\s+(?:immobili|case|abitazioni)|proprietario\s+dell['’]?abitazione/i.test(altro)) {
+      if (!profile?.housing) {
+        out.push({
+          label: "Proprietà dell'immobile — indica l'abitazione nel profilo",
+          state: "missing",
+          missingField: "housing",
+          ...gate,
+        });
+      } else if (profile.housing === "proprietario") {
+        out.push({ label: "Proprietà di immobili indicata nel profilo", state: "ok", ...gate });
+      } else {
+        out.push({ label: "Riservato a proprietari di immobili", state: "fail", ...gate });
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -1075,6 +1359,7 @@ function calculateCriteriMatch(profile: Profile | null, bonus: Bonus, criteri: C
   if (criteri.nucleo) push(checkNucleoCriterio(profile, criteri.nucleo));
   push(checkLavoroCriterio(profile, criteri));
   push(checkDisabilitaCriterio(profile, criteri));
+  for (const altro of checkAltriCriteri(profile, criteri)) checks.push(altro);
 
   const scadenza = checkScadenza(bonus);
   if (scadenza) checks.push({ ...scadenza, decisive: false });
@@ -1082,7 +1367,9 @@ function calculateCriteriMatch(profile: Profile | null, bonus: Bonus, criteri: C
   const decisive = checks.filter((c) => c.decisive);
   const verified = decisive.filter((c) => c.state === "ok").length;
   const failed = decisive.filter((c) => c.state === "fail").length;
-  const unknown = decisive.filter((c) => c.state === "warn").length;
+  // Dato mancante nel profilo o requisito da verificare: entrambi bloccano
+  // l'IDONEO, ma la UI li distingue e il primo ha una CTA al profilo.
+  const pending = decisive.filter((c) => c.state === "warn" || c.state === "missing").length;
   const total = decisive.length;
   const score = total > 0 ? Math.round((verified / total) * 100) : 0;
   const out: MatchCheck[] = checks.map((check) => {
@@ -1094,8 +1381,8 @@ function calculateCriteriMatch(profile: Profile | null, bonus: Bonus, criteri: C
   let status: MatchStatus;
   if (!profileHasData(profile)) status = "unknown";
   else if (failed > 0) status = "not_eligible";
-  else if (total >= 2 && verified >= 2 && unknown === 0) status = "eligible";
-  else if (total >= 1 && verified >= 1 && unknown === 0) status = "probable";
+  else if (total >= 2 && verified >= 2 && pending === 0) status = "eligible";
+  else if (total >= 1 && verified >= 1 && pending === 0) status = "probable";
   else status = "maybe";
 
   if (status === "maybe" && total < 2) {
@@ -1115,7 +1402,7 @@ function calculateCriteriMatch(profile: Profile | null, bonus: Bonus, criteri: C
 // Aggregazione
 // ---------------------------------------------------------------
 /** Pesi dei soli requisiti essenziali: gli avvisi `info` non contano. */
-const SCORE_WEIGHT = { ok: 100, warn: 40, fail: 0, info: 0 } as const;
+const SCORE_WEIGHT = { ok: 100, missing: 40, warn: 40, fail: 0, info: 0 } as const;
 
 /**
  * Calcola il matching tra il profilo utente e un bonus del catalogo.
@@ -1184,7 +1471,7 @@ export function calculateBonusMatch(profile: Profile | null, bonus: Bonus): Matc
   const gates = checks.filter((c) => c.gate);
   const gatesOk = gates.filter((c) => c.state === "ok");
   const hasFail = gates.some((c) => c.state === "fail");
-  const hasWarn = gates.some((c) => c.state === "warn");
+  const hasPending = gates.some((c) => c.state === "warn" || c.state === "missing");
   const score = gates.length
     ? Math.round(gates.reduce((acc, c) => acc + SCORE_WEIGHT[c.state], 0) / gates.length)
     : 0;
@@ -1202,7 +1489,7 @@ export function calculateBonusMatch(profile: Profile | null, bonus: Bonus): Matc
           : "Nessun requisito essenziale verificato: controlla la fonte prima di procedere",
       state: "warn",
     });
-  } else if (hasWarn) status = "maybe";
+  } else if (hasPending) status = "maybe";
   else status = "eligible";
 
   return { status, score, checks };
@@ -1225,6 +1512,24 @@ export const MATCH_LABEL: Record<MatchStatus, string> = {
   maybe: "VERIFICA DETTAGLI",
   not_eligible: "NON IDONEO",
   unknown: "PROFILO INCOMPLETO",
+};
+
+/** Spiegazione breve di ogni stato, per legenda e scheda del bando. */
+export const MATCH_DESCRIPTION: Record<MatchStatus, string> = {
+  eligible: "I requisiti decisivi risultano soddisfatti. Controlla sempre la fonte prima di presentare domanda.",
+  probable: "Un requisito decisivo è verificato e nessuno è fallito. Gli altri vanno controllati sulla fonte.",
+  maybe: "Manca un dato nel profilo o un requisito va verificato sulla fonte: apri le verifiche per capire cosa fare.",
+  not_eligible: "Almeno un requisito decisivo non è soddisfatto con i dati attuali del profilo.",
+  unknown: "Completa il profilo per far partire il confronto con questo bando.",
+};
+
+/** Etichette leggibili per i singoli check (anche per screen reader). */
+export const CHECK_STATE_LABEL: Record<MatchCheck["state"], string> = {
+  ok: "Soddisfatto",
+  missing: "Dato mancante nel profilo",
+  warn: "Da verificare sulla fonte",
+  fail: "Non soddisfatto",
+  info: "Informazione",
 };
 
 export const MATCH_CLASS: Record<MatchStatus, string> = {

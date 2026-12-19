@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowLeft,
   ArrowRight,
   Bell,
+  Check,
   Download,
   FileSignature,
   FileText,
@@ -28,6 +29,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   useAttachments,
+  useBonuses,
   useDeleteAttachment,
   useDeleteDoc,
   useDocuments,
@@ -37,9 +39,11 @@ import {
   useUploadAttachment,
 } from "@/lib/queries";
 import { useAuth } from "@/lib/authStore";
+import { CITIZENSHIP_LABEL, EDUCATION_LABEL, calculateBonusMatch } from "@/lib/matching";
+import { missingFieldImpact, profileCompleteness } from "@/lib/profileCompleteness";
 import { REMINDER_DAYS, remindersEnabled, setRemindersEnabled } from "@/lib/deadlineReminders";
 import { CATEGORY_LABEL, DOC_STATUS_LABEL, EMPLOYMENT_LABEL, fmtDate, fmtDateTime } from "@/lib/format";
-import type { BonusTarget, FamilyMember, ProfileIn, UserProfile } from "@/lib/types";
+import type { BonusTarget, Citizenship, EducationLevel, FamilyMember, ProfileIn, UserProfile } from "@/lib/types";
 import { clearPendingKind, getPendingKind, kindFromTarget, setPendingKind, type UserKind } from "@/lib/userType";
 import { cn } from "@/lib/utils";
 import { trackProfileSaved } from "@/lib/analytics";
@@ -60,6 +64,9 @@ const EMPTY: ProfileIn = {
   email: "",
   iban: "",
   employment_status: "",
+  education: "",
+  citizenship: "",
+  business_ateco: "",
   type: "persona",
   annual_income: null,
   isee_value: null,
@@ -130,16 +137,64 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
     if (initial) return { ...EMPTY, ...initial };
     return { ...EMPTY, type: getPendingKind() ?? EMPTY.type };
   });
-  const [section, setSection] = useState(0);
+  // La sezione e il campo da mettere a fuoco possono arrivare dalla CTA di un
+  // check del matching (`/profile?section=2&focus=isee_value`).
+  const [params, setParams] = useSearchParams();
+  const focus = params.get("focus");
+  const [section, setSection] = useState(() => {
+    const s = Number(params.get("section"));
+    return Number.isInteger(s) && s >= 0 && s < SECTIONS.length ? s : 0;
+  });
   const { updateProfile } = useAuth();
   const [saving, setSaving] = useState(false);
+  const { data: bonuses } = useBonuses(false);
+
+  // Completamento live del profilo in modifica; impatto sui match calcolato
+  // sul profilo salvato, così i bandi in attesa restano stabili mentre si compila.
+  const completeness = useMemo(() => profileCompleteness(form), [form]);
+  const impact = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof calculateBonusMatch>>();
+    for (const b of bonuses ?? []) map.set(b.id, calculateBonusMatch(initial, b));
+    return missingFieldImpact(map, initial);
+  }, [bonuses, initial]);
+  const impactByField = useMemo(() => new Map(impact.map((i) => [i.field, i.bandi])), [impact]);
+
+  const focusField = (key: string | null) => {
+    if (!key) return;
+    window.setTimeout(() => {
+      const el = (document.querySelector(`[data-testid="input-${key}"]`) ??
+        document.getElementById(key)) as HTMLElement | null;
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus?.();
+    }, 120);
+  };
+
+  useEffect(() => {
+    if (focus) focusField(focus);
+  }, [focus, section]);
+
+  const goToField = (target: { section: number; focus?: string }) => {
+    setSection(target.section);
+    const next = new URLSearchParams(params);
+    next.set("section", String(target.section));
+    if (target.focus) next.set("focus", target.focus);
+    else next.delete("focus");
+    setParams(next, { replace: true });
+    focusField(target.focus ?? null);
+  };
 
   // Salvataggio nel Google Drive dell'utente: nessun dato personale sul server.
   const saveNow = async () => {
     if (!form.full_name.trim()) return;
     setSaving(true);
     try {
-      await updateProfile({ ...form, updated_at: new Date().toISOString() });
+      // La casella disabilità è un sì/no: al salvataggio diventa un valore
+      // esplicito, così il matching non la tratta più come dato mancante.
+      await updateProfile({
+        ...form,
+        requester_disabled: Boolean(form.requester_disabled),
+        updated_at: new Date().toISOString(),
+      });
       // La scelta di ingresso ha fatto il suo lavoro una volta salvato il profilo.
       clearPendingKind();
       trackProfileSaved();
@@ -224,6 +279,68 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
         </Button>
       </div>
 
+      {/* Il profilo per il match: cosa è compilato, cosa manca, quanti bandi aspettano */}
+      <section
+        className="mb-6 rounded-2xl border border-line bg-white/[0.03] p-4 sm:p-5"
+        data-testid="profile-match-card"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Il profilo per il match</p>
+            <h2 className="mt-1 font-display text-lg font-bold text-ink">
+              Profilo completo al {completeness.percent}%
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Questi dati decidono i badge del catalogo. Tocca un campo per aprirlo: quelli mancanti mostrano
+              quanti bandi lo aspettano.
+            </p>
+          </div>
+          <div className="w-full sm:w-56">
+            <div
+              className="h-2 rounded-full bg-white/[0.08]"
+              role="progressbar"
+              aria-valuenow={completeness.percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Completamento del profilo per il match"
+            >
+              <div className="h-2 rounded-full bg-accent" style={{ width: `${completeness.percent}%` }} />
+            </div>
+            <p className="mt-1.5 text-right font-mono text-xs text-dim" data-testid="profile-match-progress">
+              {completeness.done}/{completeness.total} dati
+            </p>
+          </div>
+        </div>
+        <ul className="mt-4 flex flex-wrap gap-2" data-testid="profile-match-fields">
+          {completeness.fields.map((f) => {
+            const bandi = impactByField.get(f.field) ?? 0;
+            return (
+              <li key={f.field}>
+                <button
+                  type="button"
+                  onClick={() => goToField({ section: f.section, focus: f.focus })}
+                  className={cn(
+                    "flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-150",
+                    f.done
+                      ? "border-positive/30 bg-positive/10 text-positive hover:border-positive/50"
+                      : "border-signal/40 bg-signal/10 text-signal hover:border-accent/50 hover:text-accent",
+                  )}
+                  data-testid={`profile-match-field-${f.field}`}
+                  data-done={f.done}
+                >
+                  {f.done ? <Check className="size-3.5" aria-hidden="true" /> : <Plus className="size-3.5" aria-hidden="true" />}
+                  {f.label}
+                  {f.done && <span className="sr-only"> compilato</span>}
+                  {!f.done && bandi > 0 && (
+                    <span className="font-mono text-[11px] font-normal">· {bandi} {bandi === 1 ? "bando" : "bandi"}</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
       <NotificationsCard />
 
       {/* Navigazione sezioni */}
@@ -256,6 +373,46 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
             {field("fiscal_code", "Codice fiscale", { placeholder: "RSSMRA80A01H501U", className: " h-11 font-mono uppercase" })}
             {field("birth_date", "Data di nascita", { type: "date" })}
             {field("birth_place", "Luogo di nascita")}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="education" className="text-xs font-semibold uppercase tracking-wider text-muted">
+                Titolo di studio
+              </Label>
+              <Select
+                value={form.education || ""}
+                onValueChange={(v: string) => set("education", v as EducationLevel)}
+              >
+                <SelectTrigger id="education" className="h-11 w-full" data-testid="input-education">
+                  <SelectValue placeholder="Seleziona…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(EDUCATION_LABEL).map(([k, l]) => (
+                    <SelectItem key={k} value={k} data-testid={`education-option-${k}`}>{l}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted">Serve ai bandi che chiedono laurea, diploma o ITS Academy.</p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="citizenship" className="text-xs font-semibold uppercase tracking-wider text-muted">
+                Cittadinanza
+              </Label>
+              <Select
+                value={form.citizenship || ""}
+                onValueChange={(v: string) => set("citizenship", v as Citizenship)}
+              >
+                <SelectTrigger id="citizenship" className="h-11 w-full" data-testid="input-citizenship">
+                  <SelectValue placeholder="Seleziona…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(CITIZENSHIP_LABEL).map(([k, l]) => (
+                    <SelectItem key={k} value={k} data-testid={`citizenship-option-${k}`}>{l}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted">
+                Serve ai bandi che chiedono il permesso di soggiorno ai cittadini non UE.
+              </p>
+            </div>
             {field("address", isBusiness ? "Sede legale (indirizzo)" : "Indirizzo di residenza", { placeholder: "Via Roma 1" })}
             <ComuneAutocomplete
               label={isBusiness ? "Comune sede" : "Comune"}
@@ -279,6 +436,23 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
             {field("postal_code", "CAP")}
             {field("phone", "Telefono", { type: "tel" })}
             {field("email", "Email", { type: "email" })}
+          </div>
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-line bg-white/[0.03] p-3">
+            <Checkbox
+              id="requester_disabled"
+              checked={Boolean(form.requester_disabled)}
+              onCheckedChange={(v) => set("requester_disabled", Boolean(v))}
+              data-testid="checkbox-requester-disabled"
+            />
+            <div>
+              <Label htmlFor="requester_disabled" className="cursor-pointer text-sm font-medium text-ink">
+                Persona con disabilità o invalidità riconosciuta
+              </Label>
+              <p className="text-xs text-muted">
+                Serve ai bandi riservati a persone con disabilità o invalidità. Se non è il tuo caso, lascia la
+                casella vuota.
+              </p>
+            </div>
           </div>
           <p className="mt-4 rounded-lg border border-line bg-white/[0.03] p-3 text-sm text-muted">
             📍 Scegli il comune dall'elenco: provincia e regione si compilano da sole e il matching confronta il codice
@@ -449,7 +623,7 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted">Abitazione</Label>
               <Select value={form.housing} onValueChange={(v: string) => set("housing", v)}>
-                <SelectTrigger className="h-11 w-full" data-testid="select-housing">
+                <SelectTrigger id="housing" className="h-11 w-full" data-testid="select-housing">
                   <SelectValue placeholder="Seleziona…" />
                 </SelectTrigger>
                 <SelectContent>
@@ -462,6 +636,46 @@ function ProfileForm({ initial }: { initial: UserProfile | null }) {
             <div className="sm:col-span-2">
               {field("iban", "IBAN per l'accredito", { placeholder: "IT60X0542811101000000123456", className: " h-11 font-mono uppercase" })}
             </div>
+            {isBusiness && (
+              <div className="sm:col-span-2 rounded-xl border border-line bg-white/[0.03] p-4" data-testid="business-fields">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">Dati impresa</p>
+                <div className="mt-3 flex flex-col gap-4">
+                  <div className="flex items-start gap-2.5">
+                    <Checkbox
+                      id="business_registered"
+                      checked={form.business_registered === true}
+                      onCheckedChange={(v) => set("business_registered", Boolean(v))}
+                      data-testid="checkbox-business-registered"
+                    />
+                    <div>
+                      <Label htmlFor="business_registered" className="cursor-pointer text-sm font-medium text-ink">
+                        Iscritta al Registro delle Imprese
+                      </Label>
+                      <p className="text-xs text-muted">
+                        Serve ai bandi riservati alle imprese iscritte al Registro delle Imprese.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="business" className="text-xs font-semibold uppercase tracking-wider text-muted">
+                      Codice ATECO dell'attività
+                    </Label>
+                    <Input
+                      id="business"
+                      value={form.business_ateco ?? ""}
+                      onChange={(e) => set("business_ateco", e.target.value)}
+                      placeholder="es. 79.11.00"
+                      className="h-11 font-mono"
+                      data-testid="input-business"
+                    />
+                    <p className="text-xs text-muted">
+                      È il codice a 4-6 cifre della tua attività (es. 79.11.00 agenzia di viaggio). Serve ai bandi che
+                      chiedono un settore specifico.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}
