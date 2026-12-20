@@ -228,16 +228,16 @@ export default function Dashboard() {
 
       {/* 2 · Blocco unico: profilo e scansione affiancati */}
       <section className="panel mt-5 overflow-hidden">
-        <div className="grid lg:grid-cols-[1.15fr_1fr]">
+        <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_1fr]">
           {isLoading ? (
-            <div className="p-6 sm:p-7 lg:border-r lg:border-line">
+            <div className="min-w-0 p-6 sm:p-7 xl:border-r xl:border-line">
               <div className="h-4 w-28 animate-pulse rounded bg-white/[0.06]" aria-hidden />
               <div className="mt-3 h-7 w-64 max-w-full animate-pulse rounded bg-white/[0.06]" aria-hidden />
               <div className="mt-5 h-10 w-44 animate-pulse rounded-xl bg-white/[0.06]" aria-hidden />
             </div>
           ) : profile ? (
             <div
-              className="border-b border-line p-6 sm:p-7 lg:border-b-0 lg:border-r"
+              className="min-w-0 border-b border-line p-6 sm:p-7 xl:border-b-0 xl:border-r"
               data-testid="dashboard-match-summary"
             >
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dim">Il tuo profilo</p>
@@ -302,7 +302,7 @@ export default function Dashboard() {
               </p>
             </div>
           ) : (
-            <div className="border-b border-line p-6 sm:p-7 lg:border-b-0 lg:border-r" data-testid="dashboard-no-profile-banner">
+            <div className="min-w-0 border-b border-line p-6 sm:p-7 xl:border-b-0 xl:border-r" data-testid="dashboard-no-profile-banner">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dim">Il tuo profilo</p>
               <h2 className="mt-2 font-display text-xl font-bold leading-tight text-ink sm:text-2xl">
                 {isBusiness ? "Completa il profilo della tua attività." : "Completa il tuo profilo."}
@@ -327,7 +327,7 @@ export default function Dashboard() {
             </div>
           )}
 
-          <div className="flex flex-col justify-center gap-4 p-6 sm:p-7">
+          <div className="flex min-w-0 flex-col justify-center gap-4 p-6 sm:p-7">
             {!isLoading && profile && (
               <div className="flex items-center gap-3">
                 <button
@@ -544,7 +544,7 @@ export default function Dashboard() {
       </section>
 
       {/* 4 · Tre schede in fondo: scadenza, documenti, preferiti */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="panel flex flex-col rounded-2xl p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Prossima scadenza</p>
