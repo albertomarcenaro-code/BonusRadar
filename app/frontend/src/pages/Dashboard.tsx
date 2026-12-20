@@ -31,6 +31,24 @@ import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { Bonus, UserProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** Viste della lista «I tuoi bandi»: una sola lista con schede. */
+type BonusesTab = "top" | "favorites" | "deadlines";
+
+const TAB_TARGET: Record<BonusesTab, string> = {
+  top: "in-evidenza",
+  favorites: "preferiti",
+  deadlines: "scadenze",
+};
+
+const QUICK_LINK_CLS =
+  "inline-flex h-9 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] px-3 text-[0.8125rem] font-semibold text-ink transition-colors duration-150 hover:border-white/25 hover:bg-white/[0.08]";
+
+/** Data leggibile: ISO → gg/mm/aaaa, altrimenti il testo del bando (es. "31/12/2026"). */
+function deadlineLabel(raw: string | null | undefined): string {
+  const formatted = fmtDate(raw);
+  return formatted !== "—" ? formatted : raw || "—";
+}
+
 export default function Dashboard() {
   const { data: d } = useDashboard();
   const { data: scan } = useScanStatus();
@@ -127,6 +145,15 @@ export default function Dashboard() {
     [],
   );
 
+  // Scheda attiva della lista e scorrimento alla sezione scelta.
+  const [tab, setTab] = useState<BonusesTab>("top");
+  const goToTab = (next: BonusesTab) => {
+    setTab(next);
+    requestAnimationFrame(() =>
+      document.getElementById(TAB_TARGET[next])?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+
   const runMatch = () => {
     if (matching) return;
     setMatching(true);
@@ -134,51 +161,175 @@ export default function Dashboard() {
     matchTimer.current = window.setTimeout(() => {
       setMatching(false);
       setMatched(true);
-      document.getElementById("in-evidenza")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      goToTab("top");
     }, 1200);
   };
+
+  const firstName = (profile?.full_name || user?.name || "").trim().split(" ")[0];
+  const favoritesTotal = d?.favorites_total ?? (d?.favorite_bonuses ?? []).length;
+  const deadlines = d?.upcoming_deadlines ?? [];
+  const nextDeadline = deadlines[0];
 
   return (
     <div>
       {/* Promemoria delle scadenze: usa i dati già caricati da questa pagina. */}
-      <DeadlineReminders deadlines={d?.upcoming_deadlines ?? []} />
-      <section className="panel relative overflow-hidden p-6 pb-5 sm:p-10 sm:pb-6 animate-rise">
-        <div className="bg-grid-paper absolute inset-0" />
-        <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full border border-accent/15">
-          <div className="absolute inset-8 rounded-full border border-accent/15" />
-          <div className="absolute inset-16 rounded-full border border-accent/20" />
-          <div
-            className={cn("absolute inset-0 rounded-full", running && "animate-radar")}
-            style={{ background: "conic-gradient(from 0deg, rgba(28,96,215,0.18), transparent 25%)" }}
-          />
-        </div>
-        <div className="relative max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-            {profile?.full_name || user?.name
-              ? `Buongiorno, ${(profile?.full_name || user?.name || "").split(" ")[0]}`
-              : "Benvenuto in BonusRadar"}
-          </p>
-          <h1 className="mt-3 font-display text-4xl font-bold leading-[1.05] text-ink sm:text-5xl" data-testid="dashboard-title">
+      <DeadlineReminders deadlines={deadlines} />
+
+      {/* 1 · Testata corta: saluto + stato in una riga */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Panoramica</p>
+          <h1
+            className="mt-2 font-display text-3xl font-bold leading-[1.08] text-ink sm:text-4xl"
+            data-testid="dashboard-title"
+          >
+            {firstName ? `Ciao ${firstName}. ` : "Benvenuto in BonusRadar. "}
             <span className="text-gradient">
-              {isBusiness ? "Incentivi, contributi, scadenze." : "Pratiche, preferiti, scadenze."}
+              {profile
+                ? eligibleCount > 0
+                  ? `${eligibleCount} ${isBusiness ? (eligibleCount === 1 ? "incentivo è" : "incentivi sono") : eligibleCount === 1 ? "bando è" : "bandi sono"} per te.`
+                  : isBusiness
+                    ? "Scopri gli incentivi per te."
+                    : "Scopri i bonus per te."
+                : isBusiness
+                  ? "Trova gli incentivi per la tua attività."
+                  : "Trova i bonus per te."}
             </span>
           </h1>
-          <p className="mt-4 text-muted">
-            {isBusiness
-              ? "Confrontiamo ogni settimana i bandi per imprese con i dati della tua attività: qui trovi gli incentivi più compatibili, i preferiti e le scadenze imminenti."
-              : "Confrontiamo ogni settimana i requisiti dei bandi con il tuo profilo: qui trovi i bonus più compatibili, i preferiti e le scadenze imminenti."}
-          </p>
-          <div className="mt-7 flex flex-wrap items-center gap-4">
-            {isLoading ? (
-              // Profilo in lettura dal Drive: niente CTA "completa il profilo",
-              // che sparirebbe un istante dopo.
-              <div className="h-11 w-52 animate-pulse rounded-md bg-white/[0.06]" aria-hidden />
-            ) : !profile ? (
-              <Link to="/profile" className={buttonVariants({ size: "lg" })} data-testid="cta-start-questionnaire">
-                <UserCheck className="size-4" /> Completa il tuo profilo
-              </Link>
-            ) : (
-              <>
+        </div>
+        {!isLoading && profile && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={exportCsv}
+              disabled={exportRows.length === 0}
+              title="Scarica il riepilogo esiti in CSV per il commercialista"
+              data-testid="btn-export-results-csv"
+            >
+              <Download className="size-4" /> Esporta CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={exportPdf}
+              disabled={exportRows.length === 0}
+              title="Stampa o salva in PDF il riepilogo esiti"
+              data-testid="btn-export-results-pdf"
+            >
+              <FileText className="size-4" /> PDF
+            </Button>
+            <Link to="/profile" className={buttonVariants({ size: "sm" })}>
+              {impact.length > 0 ? `Completa profilo · ${completeness.percent}%` : `Profilo · ${completeness.percent}%`}
+            </Link>
+          </div>
+        )}
+      </div>
+
+      {/* 2 · Blocco unico: profilo e scansione affiancati */}
+      <section className="panel mt-5 overflow-hidden">
+        <div className="grid lg:grid-cols-[1.15fr_1fr]">
+          {isLoading ? (
+            <div className="p-6 sm:p-7 lg:border-r lg:border-line">
+              <div className="h-4 w-28 animate-pulse rounded bg-white/[0.06]" aria-hidden />
+              <div className="mt-3 h-7 w-64 max-w-full animate-pulse rounded bg-white/[0.06]" aria-hidden />
+              <div className="mt-5 h-10 w-44 animate-pulse rounded-xl bg-white/[0.06]" aria-hidden />
+            </div>
+          ) : profile ? (
+            <div
+              className="border-b border-line p-6 sm:p-7 lg:border-b-0 lg:border-r"
+              data-testid="dashboard-match-summary"
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dim">Il tuo profilo</p>
+              <h2 className="mt-2 font-display text-xl font-bold leading-tight text-ink sm:text-2xl">
+                {impact.length > 0 ? (
+                  <>
+                    Ti {impact.length === 1 ? "manca 1 dato" : `mancano ${impact.length} dati`} per un match completo.
+                  </>
+                ) : (
+                  "Profilo completo per il match."
+                )}
+              </h2>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <div
+                  className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-white/[0.08]"
+                  role="progressbar"
+                  aria-valuenow={completeness.percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Completamento del profilo per il match"
+                >
+                  <div className="h-full rounded-full bg-accent" style={{ width: `${completeness.percent}%` }} />
+                </div>
+                <span className="text-xs text-dim">Profilo completo al {completeness.percent}%</span>
+              </div>
+              {impact.length > 0 ? (
+                <ul className="mt-4 flex flex-wrap gap-2" data-testid="dashboard-missing-fields">
+                  {impact.slice(0, 4).map((i) => (
+                    <li key={i.field}>
+                      <Link
+                        to={i.to}
+                        className="flex min-h-8 items-center gap-1.5 rounded-full border border-signal/40 bg-signal/10 px-3 py-1 text-xs font-semibold text-signal transition-colors duration-150 hover:border-accent/50 hover:text-accent"
+                        data-testid={`dashboard-missing-${i.field}`}
+                      >
+                        {i.label}
+                        <span className="font-mono text-[11px] font-normal">
+                          · {i.bandi} {i.bandi === 1 ? "bando" : "bandi"}
+                        </span>
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 text-sm text-muted">
+                  Nessun dato mancante: il profilo copre tutti i requisiti riconosciuti nei bandi.
+                </p>
+              )}
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <Link to="/profile" className={buttonVariants({ size: "sm" })} data-testid="dashboard-quick-profile">
+                  {impact.length > 0 ? "Completa il profilo" : "Modifica profilo"}
+                </Link>
+                <Link to="/bonus?filtro=eligible" className={QUICK_LINK_CLS} data-testid="dashboard-quick-eligible">
+                  Idonei per me ({eligibleCount})
+                </Link>
+                <Link to="/bonus?filtro=probable" className={QUICK_LINK_CLS} data-testid="dashboard-quick-probable">
+                  Probabili ({probableCount})
+                </Link>
+              </div>
+              <p className="mt-3 text-xs text-dim" data-testid="dashboard-export-hint">
+                Riepilogo esiti per il commercialista: CSV o PDF con tutti i bandi del catalogo, esclusi gli scartati.
+              </p>
+            </div>
+          ) : (
+            <div className="border-b border-line p-6 sm:p-7 lg:border-b-0 lg:border-r" data-testid="dashboard-no-profile-banner">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dim">Il tuo profilo</p>
+              <h2 className="mt-2 font-display text-xl font-bold leading-tight text-ink sm:text-2xl">
+                {isBusiness ? "Completa il profilo della tua attività." : "Completa il tuo profilo."}
+              </h2>
+              <p className="mt-2 text-sm text-signal">
+                {isBusiness
+                  ? "Completa il profilo dell'attività per verificare quali incentivi ti spettano: sede, settore e fatturato."
+                  : "Completa il tuo profilo per verificare se hai diritto ai bonus del catalogo: ISEE, residenza e nucleo familiare."}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Link to="/profile" className={buttonVariants({ size: "lg" })} data-testid="cta-start-questionnaire">
+                  <UserCheck className="size-4" /> Completa il tuo profilo
+                </Link>
+                <Link
+                  to="/profile"
+                  className="text-sm font-semibold text-accent hover:underline"
+                  data-testid="dashboard-link-profile"
+                >
+                  Completa il profilo →
+                </Link>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col justify-center gap-4 p-6 sm:p-7">
+            {!isLoading && profile && (
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={runMatch}
@@ -186,7 +337,7 @@ export default function Dashboard() {
                   aria-label="Scansiona il catalogo e confrontalo con il tuo profilo"
                   data-testid="cta-radar-match"
                   className={cn(
-                    "group relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-full text-white transition duration-200",
+                    "group relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-full text-white transition duration-200",
                     "bg-[linear-gradient(180deg,#2a6fe0_0%,#1c60d7_45%,#123f92_100%)] shadow-[0_10px_30px_-12px_rgba(28,96,215,0.85)]",
                     "hover:brightness-105 hover:shadow-[0_14px_34px_-10px_rgba(28,96,215,0.9)] active:brightness-95",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
@@ -202,14 +353,14 @@ export default function Dashboard() {
                   <Radar className={cn("relative size-6", matching && "animate-pulse")} />
                 </button>
                 <div className="min-w-0" aria-live="polite" data-testid="dashboard-match-caption">
-                  <p className="font-display text-base font-bold text-ink">
+                  <p className="font-display text-sm font-bold text-ink">
                     {matching
                       ? "Scansione in corso…"
                       : matched
                         ? `${eligibleCount} idonei e ${probableCount} probabili per te`
                         : "Scansiona e trova i tuoi bonus"}
                   </p>
-                  <p className="mt-0.5 text-sm text-muted">
+                  <p className="mt-0.5 text-xs text-muted">
                     {matching
                       ? "Confronto tra catalogo e profilo…"
                       : matched
@@ -217,175 +368,106 @@ export default function Dashboard() {
                         : "Confrontiamo ogni bando con i tuoi dati."}
                   </p>
                 </div>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Registro scansione, inglobato nell'hero: una riga compatta */}
-        <div
-          className="relative mt-10 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:gap-6"
-          data-testid="dashboard-scan-log"
-        >
-        <div className="shrink-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-dim">Registro scansione</p>
-          <p className="text-[13px] text-muted" data-testid="dashboard-last-scan">
-            Ultima: {fmtDateTime(d?.last_scan_at ?? scan?.last_run_at)}
-          </p>
-        </div>
-        <div className="min-w-0 flex-1 border-line sm:border-l sm:pl-6">
-          {running ? (
-            <p className="truncate font-mono text-[11px] text-accent" data-testid="dashboard-scan-phase-log">
-              {scan?.phase || "Scansione in corso…"}
-            </p>
-          ) : (scan?.log ?? []).length > 0 ? (
-            <p className="truncate font-mono text-[11px] text-muted" data-testid="dashboard-scan-last-line">
-              {(scan?.log ?? [])[(scan?.log ?? []).length - 1]}
-            </p>
-          ) : (
-            <p className="truncate font-mono text-[11px] text-dim" data-testid="dashboard-scan-idle">
-              Scansione automatica settimanale dello scraper · nessuna esecuzione manuale
-            </p>
-          )}
-        </div>
-        <span
-          className={cn(
-            "shrink-0 self-start rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:self-center",
-            running ? "border-accent/40 bg-accent/10 text-accent" : "border-positive/30 bg-positive/10 text-positive",
-          )}
-          data-testid="dashboard-scan-status"
-        >
-          {running ? "Aggiornamento in corso" : "Aggiornamento settimanale"}
-        </span>
-        </div>
-      </section>
-
-      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat testId="stat-eligible" label="Idonei per te" value={eligibleCount || d?.bonus_eligible} accent="text-positive" icon={CheckCircle2} to="/bonus?filtro=eligible" />
-        <Stat testId="stat-favorites" label="Preferiti salvati" value={d?.favorites_total} accent="text-signal" icon={Heart} scrollTo="preferiti" />
-        <Stat testId="stat-docs-to-sign" label="Documenti da firmare" value={d?.documents_to_sign} accent="text-accent" icon={FileSignature} to="/profile" />
-        <Stat testId="stat-bonus-total" label="Bonus nel catalogo" value={d?.bonus_total} accent="text-ink" icon={Sparkles} to="/bonus" />
-      </section>
-
-      {!isLoading && profile && (
-        <section
-          className="mt-6 rounded-2xl border border-line bg-white/[0.03] p-4 sm:p-5"
-          data-testid="dashboard-match-summary"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Match col profilo</p>
-              <h2 className="mt-1 font-display text-lg font-bold text-ink">
-                Profilo completo al {completeness.percent}% · {eligibleCount} idonei, {probableCount} probabili
-              </h2>
-              <div
-                className="mt-3 h-2 max-w-md rounded-full bg-white/[0.08]"
-                role="progressbar"
-                aria-valuenow={completeness.percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="Completamento del profilo per il match"
-              >
-                <div className="h-2 rounded-full bg-accent" style={{ width: `${completeness.percent}%` }} />
               </div>
-              {impact.length > 0 ? (
-                <ul className="mt-3 flex flex-wrap gap-2" data-testid="dashboard-missing-fields">
-                  {impact.slice(0, 4).map((i) => (
-                    <li key={i.field}>
-                      <Link
-                        to={i.to}
-                        className="flex min-h-8 items-center gap-1.5 rounded-full border border-signal/40 bg-signal/10 px-3 py-1 text-xs font-semibold text-signal transition-colors duration-150 hover:border-accent/50 hover:text-accent"
-                        data-testid={`dashboard-missing-${i.field}`}
-                      >
-                        {i.label}
-                        <span className="font-mono text-[11px] font-normal">· {i.bandi} {i.bandi === 1 ? "bando" : "bandi"}</span>
-                        <ArrowRight className="size-3.5" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+            )}
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <Stat
+                testId="stat-eligible"
+                label="Idonei"
+                value={eligibleCount || d?.bonus_eligible}
+                accent="text-positive"
+                icon={CheckCircle2}
+                to="/bonus?filtro=eligible"
+              />
+              <Stat
+                testId="stat-probable"
+                label="Probabili"
+                value={probableCount}
+                accent="text-accent"
+                icon={Sparkles}
+                to="/bonus?filtro=probable"
+              />
+              <Stat
+                testId="stat-bonus-total"
+                label="Catalogo"
+                value={d?.bonus_total}
+                accent="text-ink"
+                icon={FileText}
+                to="/bonus"
+              />
+            </div>
+
+            {/* Registro scansione, compatto sotto i numeri */}
+            <div className="flex flex-col gap-2 border-t border-line pt-4" data-testid="dashboard-scan-log">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-dim">Registro scansione</p>
+                <span
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                    running ? "border-accent/40 bg-accent/10 text-accent" : "border-positive/30 bg-positive/10 text-positive",
+                  )}
+                  data-testid="dashboard-scan-status"
+                >
+                  {running ? "Aggiornamento in corso" : "Aggiornamento settimanale"}
+                </span>
+              </div>
+              <p className="text-[13px] text-muted" data-testid="dashboard-last-scan">
+                Ultima: {fmtDateTime(d?.last_scan_at ?? scan?.last_run_at)}
+              </p>
+              {running ? (
+                <p className="truncate font-mono text-[11px] text-accent" data-testid="dashboard-scan-phase-log">
+                  {scan?.phase || "Scansione in corso…"}
+                </p>
+              ) : (scan?.log ?? []).length > 0 ? (
+                <p className="truncate font-mono text-[11px] text-muted" data-testid="dashboard-scan-last-line">
+                  {(scan?.log ?? [])[(scan?.log ?? []).length - 1]}
+                </p>
               ) : (
-                <p className="mt-3 text-sm text-muted">
-                  Nessun dato mancante: il profilo copre tutti i requisiti riconosciuti nei bandi.
+                <p className="truncate font-mono text-[11px] text-dim" data-testid="dashboard-scan-idle">
+                  Scansione automatica settimanale dello scraper · nessuna esecuzione manuale
                 </p>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to="/bonus?filtro=eligible"
-                className={buttonVariants({ size: "sm" })}
-                data-testid="dashboard-quick-eligible"
-              >
-                Idonei per me ({eligibleCount})
-              </Link>
-              <Link
-                to="/bonus?filtro=probable"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-                data-testid="dashboard-quick-probable"
-              >
-                Probabili ({probableCount})
-              </Link>
-              <Link
-                to="/profile"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-                data-testid="dashboard-quick-profile"
-              >
-                Modifica profilo
-              </Link>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={exportCsv}
-                disabled={exportRows.length === 0}
-                title="Scarica il riepilogo esiti in CSV per il commercialista"
-                data-testid="btn-export-results-csv"
-              >
-                <Download className="size-4" /> Esporta CSV
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={exportPdf}
-                disabled={exportRows.length === 0}
-                title="Stampa o salva in PDF il riepilogo esiti"
-                data-testid="btn-export-results-pdf"
-              >
-                <FileText className="size-4" /> Esporta PDF
-              </Button>
-            </div>
           </div>
-          <p className="mt-3 text-xs text-dim" data-testid="dashboard-export-hint">
-            Riepilogo esiti per il commercialista: CSV o PDF con tutti i bandi del catalogo, esclusi gli scartati.
-          </p>
-        </section>
-      )}
-
-      {!isLoading && !profile && (
-        <section className="mt-6" data-testid="dashboard-no-profile-banner">
-          <div className="rounded-2xl border border-signal/30 bg-signal/10 p-4 sm:flex sm:items-center sm:justify-between">
-            <p className="text-sm text-signal">
-              {isBusiness
-                ? "Completa il profilo dell'attività per verificare quali incentivi ti spettano: sede, settore e fatturato."
-                : "Completa il tuo profilo per verificare se hai diritto ai bonus del catalogo: ISEE, residenza e nucleo familiare."}
-            </p>
-            <Link to="/profile" className="mt-3 block shrink-0 text-sm font-semibold text-accent hover:underline sm:mt-0" data-testid="dashboard-link-profile">
-              Completa il profilo →
-            </Link>
-          </div>
-        </section>
-      )}
-
-      <section id="in-evidenza" className="mt-8 scroll-mt-24">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold text-ink">In evidenza per te</h2>
-          <Link
-            to={isBusiness ? "/bonus?audience=impresa" : "/bonus"}
-            className="flex items-center gap-1 text-sm text-accent hover:underline"
-            data-testid="link-all-bonus"
-          >
-            {isBusiness ? "Catalogo imprese" : "Tutto il catalogo"} <ArrowRight className="size-4" />
-          </Link>
         </div>
+      </section>
+
+      {/* 3 · Una sola lista con schede: niente sezioni ripetute */}
+      <div className="mb-3.5 mt-6 flex flex-wrap items-center gap-2">
+        <h2 className="mr-2 font-display text-lg font-bold text-ink">I tuoi bandi</h2>
+        {(
+          [
+            { id: "top", label: "In evidenza" },
+            { id: "favorites", label: `Preferiti · ${favoritesTotal}` },
+            { id: "deadlines", label: `Scadenze · ${deadlines.length}` },
+          ] as { id: BonusesTab; label: string }[]
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            aria-pressed={tab === t.id}
+            className={cn(
+              "inline-flex h-8 items-center rounded-full border px-3 text-xs font-semibold transition-colors duration-150",
+              tab === t.id
+                ? "border-accent/45 bg-accent/10 text-[#8fc2ff]"
+                : "border-line bg-white/[0.04] text-muted hover:border-line-strong hover:text-ink",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+        <Link
+          to={isBusiness ? "/bonus?audience=impresa" : "/bonus"}
+          className="ml-auto flex items-center gap-1 text-sm font-semibold text-accent hover:underline"
+          data-testid="link-all-bonus"
+        >
+          {isBusiness ? "Catalogo imprese" : "Apri catalogo"} <ArrowRight className="size-4" />
+        </Link>
+      </div>
+
+      <section id="in-evidenza" className={cn("scroll-mt-24", tab !== "top" && "hidden")}>
         <div className="flex flex-col gap-2" data-testid="dashboard-top-bonus">
           {top.length === 0 && (
             <div className="rounded-xl border border-dashed border-line bg-white/[0.03] p-6 text-sm text-muted">
@@ -403,13 +485,7 @@ export default function Dashboard() {
       </section>
 
       {/* Preferiti con matching */}
-      <section className="mt-8">
-        <div id="preferiti" className="mb-3 flex scroll-mt-24 items-center justify-between">
-          <h2 className="font-display text-xl font-bold text-ink">I tuoi preferiti</h2>
-          <Link to="/bonus" className="flex items-center gap-1 text-sm text-accent hover:underline" data-testid="link-favorites-bonus">
-            Gestisci nel catalogo <ArrowRight className="size-4" />
-          </Link>
-        </div>
+      <section id="preferiti" className={cn("scroll-mt-24", tab !== "favorites" && "hidden")}>
         <div className="flex flex-col gap-2" data-testid="dashboard-favorites">
           {(d?.favorite_bonuses ?? []).length === 0 ? (
             <div className="rounded-xl border border-dashed border-line bg-white/[0.03] p-6 text-sm text-muted">
@@ -425,59 +501,129 @@ export default function Dashboard() {
             ))
           )}
         </div>
+        <div className="mt-3 flex justify-end">
+          <Link
+            to="/bonus"
+            className="flex items-center gap-1 text-sm font-semibold text-accent hover:underline"
+            data-testid="link-favorites-bonus"
+          >
+            Gestisci nel catalogo <ArrowRight className="size-4" />
+          </Link>
+        </div>
       </section>
 
       {/* Scadenze imminenti */}
-      <section id="scadenze" className="mt-8 scroll-mt-24">
-        <h2 className="font-display text-xl font-bold text-ink">Scadenze imminenti</h2>
-        <div className="mt-3 flex flex-col gap-2" data-testid="dashboard-deadlines">
-          {(d?.upcoming_deadlines ?? []).length === 0 ? (
+      <section id="scadenze" className={cn("scroll-mt-24", tab !== "deadlines" && "hidden")}>
+        <div className="flex flex-col gap-2" data-testid="dashboard-deadlines">
+          {deadlines.length === 0 ? (
             <div className="rounded-xl border border-dashed border-line bg-white/[0.03] p-6 text-sm text-muted">
               Nessuna scadenza entro 60 giorni con data dichiarata dai bandi.
             </div>
           ) : (
-            d?.upcoming_deadlines.map((b) => (
+            deadlines.map((b) => (
               <Link
                 key={b.id}
                 to={`/bonus?bonus=${b.id}`}
-                className="panel interactive flex items-center gap-4 rounded-xl p-4"
+                className="panel interactive flex items-center gap-3.5 rounded-2xl px-4 py-3.5"
                 data-testid={`dashboard-deadline-${b.id}`}
               >
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-signal/10">
-                  <CalendarClock className="size-5 text-signal" />
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-signal/30 bg-signal/10">
+                  <CalendarClock className="size-[18px] text-signal" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-ink">{b.title}</p>
-                  <p className="text-sm text-muted">{b.authority}</p>
+                  <p className="truncate text-[15px] font-semibold text-ink">{b.title}</p>
+                  <p className="mt-0.5 truncate text-[13px] text-muted">{b.authority}</p>
                 </div>
                 <span className="shrink-0 rounded-full border border-signal/30 bg-signal/10 px-2.5 py-0.5 text-xs font-semibold text-signal">
-                  entro {fmtDate(b.deadline)}
+                  entro {deadlineLabel(b.deadline)}
                 </span>
               </Link>
             ))
           )}
         </div>
       </section>
+
+      {/* 4 · Tre schede in fondo: scadenza, documenti, preferiti */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="panel flex flex-col rounded-2xl p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Prossima scadenza</p>
+            <CalendarClock className="size-4 text-dim" />
+          </div>
+          {nextDeadline ? (
+            <>
+              <Link
+                to={`/bonus?bonus=${nextDeadline.id}`}
+                className="mt-2 truncate text-[15px] font-semibold text-ink hover:text-accent"
+              >
+                {nextDeadline.title}
+              </Link>
+              <p className="mt-0.5 truncate text-xs text-dim">
+                {nextDeadline.authority} · entro {deadlineLabel(nextDeadline.deadline)}
+              </p>
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-muted">Nessuna scadenza entro 60 giorni.</p>
+          )}
+          <button
+            type="button"
+            onClick={() => goToTab("deadlines")}
+            className="mt-2 self-start text-xs font-semibold text-accent hover:underline"
+          >
+            Vedi scadenze →
+          </button>
+        </div>
+        <Stat
+          testId="stat-docs-to-sign"
+          label="Documenti da firmare"
+          value={d?.documents_to_sign}
+          accent="text-accent"
+          icon={FileSignature}
+          to="/profile"
+          hint="Apri profilo →"
+        />
+        <Stat
+          testId="stat-favorites"
+          label="Preferiti salvati"
+          value={d?.favorites_total}
+          accent="text-signal"
+          icon={Heart}
+          onSelect={() => goToTab("favorites")}
+          hint="Vedi preferiti →"
+        />
+      </div>
     </div>
   );
 }
 
 /** Riga bonus con badge di matching: porta al catalogo aprendo la scheda del bonus. */
 function BonusMatchRow({ bonus: b, match }: { bonus: Bonus; match: ReturnType<typeof calculateBonusMatch> }) {
+  const tone =
+    match.status === "eligible"
+      ? "border-positive/30 bg-positive/10 text-positive"
+      : match.status === "probable"
+        ? "border-accent/35 bg-accent/10 text-[#8fc2ff]"
+        : match.status === "maybe"
+          ? "border-signal/30 bg-signal/10 text-signal"
+          : "border-line bg-white/[0.04] text-muted";
+  const Icon = match.status === "eligible" ? CheckCircle2 : match.status === "unknown" ? FileText : Sparkles;
+
   return (
     <Link
       to={`/bonus?bonus=${b.id}`}
-      className="panel interactive group flex items-center justify-between gap-4 rounded-xl p-4"
+      className="panel interactive flex items-center gap-3.5 rounded-2xl px-4 py-3.5"
       data-testid={`dashboard-bonus-${b.id}`}
     >
-      <div className="min-w-0">
-        <p className="truncate font-medium text-ink">{b.title}</p>
-        <p className="truncate text-sm text-muted">
+      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl border", tone)}>
+        <Icon className="size-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-semibold text-ink">{b.title}</p>
+        <p className="mt-0.5 truncate text-[13px] text-muted">
           {b.authority}
+          {b.amount && <span> · {b.amount}</span>}
           {match.checks.length > 0 && (
-            <span className="ml-2 hidden text-xs text-dim sm:inline">
-              · {match.checks[0].label}
-            </span>
+            <span className="ml-2 hidden text-xs text-dim sm:inline">· {match.checks[0].label}</span>
           )}
         </p>
       </div>
@@ -487,8 +633,8 @@ function BonusMatchRow({ bonus: b, match }: { bonus: Bonus; match: ReturnType<ty
 }
 
 /**
- * Riquadro numerico cliccabile: `to` porta a un'altra pagina, `scrollTo`
- * scorre alla sezione della stessa dashboard (preferiti, in evidenza…).
+ * Riquadro numerico cliccabile: `to` porta a un'altra pagina, `onSelect`
+ * esegue un'azione nella stessa dashboard (apre una scheda e scorre).
  */
 function Stat({
   label,
@@ -497,7 +643,8 @@ function Stat({
   icon: Icon,
   testId,
   to,
-  scrollTo,
+  onSelect,
+  hint,
 }: {
   label: string;
   value: number | undefined;
@@ -505,20 +652,22 @@ function Stat({
   icon: typeof Radar;
   testId: string;
   to?: string;
-  scrollTo?: string;
+  onSelect?: () => void;
+  hint?: string;
 }) {
   const body = (
     <>
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</p>
         <Icon className="size-4 text-dim" />
       </div>
-      <p className={cn("mt-3 font-display text-3xl font-bold", accent)} data-testid={testId}>
+      <p className={cn("mt-2 font-display text-[28px] font-bold leading-none", accent)} data-testid={testId}>
         {value ?? "—"}
       </p>
+      {hint && <p className="mt-2 text-xs font-semibold text-accent">{hint}</p>}
     </>
   );
-  const cls = "panel interactive block w-full rounded-xl p-4 text-left transition-colors duration-150";
+  const cls = "panel interactive block w-full rounded-2xl p-4 text-left";
 
   if (to) {
     return (
@@ -530,7 +679,7 @@ function Stat({
   return (
     <button
       type="button"
-      onClick={() => document.getElementById(scrollTo ?? "")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      onClick={onSelect}
       className={cls}
       data-testid={`${testId}-card`}
       aria-label={`${label}: vai alla sezione`}
