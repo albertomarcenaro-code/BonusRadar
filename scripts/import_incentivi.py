@@ -92,13 +92,36 @@ TARGET_MAP = (
     ("artigian", "artigiano"),
 )
 
-# Correzioni puntuali per misure che MIMIT classifica solo come "Cittadino"
-# ma che si rivolgono anche a imprese (target/destinatari incoerenti).
-# Chiave: ID_Incentivo MIMIT.
-TARGET_OVERRIDES = {
-    "2365": ("persona", "impresa"),  # Contributi iniziative interesse provinciale (TN)
-    "8742": ("persona", "impresa"),  # Le Marche per i giovani: imprenditorialita giovanile
-}
+# Classi di dimensione che indicano beneficiari imprese nel campo
+# `Dimensione_beneficiari` (spesso compilato anche per misure per persone).
+ENTERPRISE_SIZE_RE = re.compile(
+    r"\b(?:micro\s?impresa|piccola impresa|media impresa|grande impresa|pmi)\b",
+    re.IGNORECASE,
+)
+# Parole che indicano destinatari imprese o attività economiche.
+ENTERPRISE_RECIPIENT_RE = re.compile(
+    r"(?:impres[ae]|micro\s?impres[ae]|pmi|start[-\s]?up|neo[-\s]?impres[ae]|"
+    r"imprenditor\w*|"
+    r"attivit[àa]\s+(?:economic\w*|commercial\w*|artigian\w*|agricol\w*|"
+    r"imprenditori\w*|produttiv\w*)|dator[ei]\s+di\s+lavoro|datrici|"
+    r"liber[oi]\s+professionist\w*|professionist[ai])",
+    re.IGNORECASE,
+)
+# Clausole di esclusione: "ad esclusione delle persone fisiche", "senza
+# organizzazione in forma d'impresa" non descrivono i beneficiari.
+EXCLUSION_CLAUSE_RE = re.compile(
+    r"\b(?:ad\s+esclusione|esclus[ae]|tranne|salvo|senza)\b[^.;)]{0,100}",
+    re.IGNORECASE,
+)
+# Guardia: se "A chi si rivolge" dice solo "persone fisiche" (senza
+# "giuridiche"), la misura resta per persona.
+PERSON_ONLY_RE = re.compile(
+    r"persone\s+fisiche(?!\s*(?:o|e|,)\s*(?:giuridiche|impres[ae]))",
+    re.IGNORECASE,
+)
+RECIPIENT_SECTION_RE = re.compile(
+    r"A chi si rivolge(.*?)(?:Cosa prevede|$)", re.IGNORECASE | re.DOTALL
+)
 
 # Categorie del catalogo (stesso vocabolario del frontend).
 CATEGORY_KEYWORDS = {
@@ -300,6 +323,30 @@ def guess_category(text: str) -> str:
     return best
 
 
+def has_enterprise_size(record: dict) -> bool:
+    """Vero se `Dimensione_beneficiari` elenca almeno una classe d'impresa."""
+    return any(
+        ENTERPRISE_SIZE_RE.search(size)
+        for size in as_list(record.get("Dimensione_beneficiari"))
+    )
+
+
+def recipient_section(record: dict) -> str:
+    """Testo del paragrafo "A chi si rivolge" della descrizione (se c'è)."""
+    description = clean_text(record.get("Descrizione"))
+    match = RECIPIENT_SECTION_RE.search(description)
+    return clean_text(match.group(1)) if match else ""
+
+
+def recipient_mentions_enterprise(record: dict) -> bool:
+    """Vero se titolo o "A chi si rivolge" indicano destinatari imprese."""
+    recipient = EXCLUSION_CLAUSE_RE.sub(" ", recipient_section(record))
+    if PERSON_ONLY_RE.search(recipient) and "giuridiche" not in recipient.lower():
+        return False
+    text = f"{clean_text(record.get('Titolo'))} {recipient}"
+    return bool(ENTERPRISE_RECIPIENT_RE.search(text))
+
+
 def targets_for(record: dict) -> list[str]:
     """Pubblici del catalogo dichiarati dalla scheda (vuoto = non è per noi).
 
@@ -309,9 +356,6 @@ def targets_for(record: dict) -> list[str]:
     fuori dal catalogo (enti, associazioni, PA) la lista resta vuota e la
     scheda non entra.
     """
-    override = TARGET_OVERRIDES.get(clean_text(record.get("ID_Incentivo")))
-    if override:
-        return list(override)
     labels = as_list(record.get("Tipologia_Soggetto"))
     targets: list[str] = []
     for label in labels:
@@ -320,6 +364,16 @@ def targets_for(record: dict) -> list[str]:
             if needle in lowered and target not in targets:
                 targets.append(target)
     if targets:
+        # MIMIT a volte segna solo "Cittadino" misure rivolte a imprese: se la
+        # scheda elenca classi dimensionali d'impresa e titolo/"A chi si
+        # rivolge" parlano di imprese o attività economiche, aggiungi impresa.
+        if (
+            [label.lower() for label in labels] == [CITIZEN]
+            and "impresa" not in targets
+            and has_enterprise_size(record)
+            and recipient_mentions_enterprise(record)
+        ):
+            targets.append("impresa")
         return targets
     return [] if labels else ["persona", "impresa"]
 
