@@ -92,6 +92,14 @@ TARGET_MAP = (
     ("artigian", "artigiano"),
 )
 
+# Correzioni puntuali per misure che MIMIT classifica solo come "Cittadino"
+# ma che si rivolgono anche a imprese (target/destinatari incoerenti).
+# Chiave: ID_Incentivo MIMIT.
+TARGET_OVERRIDES = {
+    "2365": ("persona", "impresa"),  # Contributi iniziative interesse provinciale (TN)
+    "8742": ("persona", "impresa"),  # Le Marche per i giovani: imprenditorialita giovanile
+}
+
 # Categorie del catalogo (stesso vocabolario del frontend).
 CATEGORY_KEYWORDS = {
     "casa": ("casa", "abitazion", "affitt", "locazion", "mutuo", "edili", "ristrutturaz",
@@ -247,17 +255,23 @@ def clean_text(value) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Il dataset MIMIT usa il 31/12/2099 come segnaposto per "senza scadenza".
+# Una data cosi lontana non e una scadenza vera: va trattata come assente.
+PLACEHOLDER_DEADLINE_YEAR = 2090
+
+
 def close_date(record: dict) -> date | None:
-    """`Data_chiusura` in forma di data, se leggibile."""
+    """`Data_chiusura` in forma di data, se leggibile e non segnaposto."""
     raw = clean_text(record.get("Data_chiusura"))
     if not raw:
         return None
     for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d",
                 "%d/%m/%Y", "%d-%m-%Y"):
         try:
-            return datetime.strptime(raw[: len(datetime.now().strftime(fmt))], fmt).date()
+            parsed = datetime.strptime(raw[: len(datetime.now().strftime(fmt))], fmt).date()
         except ValueError:
             continue
+        return None if parsed.year >= PLACEHOLDER_DEADLINE_YEAR else parsed
     return None
 
 
@@ -295,6 +309,9 @@ def targets_for(record: dict) -> list[str]:
     fuori dal catalogo (enti, associazioni, PA) la lista resta vuota e la
     scheda non entra.
     """
+    override = TARGET_OVERRIDES.get(clean_text(record.get("ID_Incentivo")))
+    if override:
+        return list(override)
     labels = as_list(record.get("Tipologia_Soggetto"))
     targets: list[str] = []
     for label in labels:
@@ -337,7 +354,9 @@ def format_amount(record: dict) -> str:
             value = float(cleaned)
         except ValueError:
             value = None
-    if value and value > 0:
+    # Sotto 1 euro è un segnaposto del dataset (0,01 / 0,1), non una dotazione:
+    # arrotondato diventerebbe "Dotazione: € 0".
+    if value and value >= 1:
         return f"Dotazione: € {value:,.0f}".replace(",", ".")
     return ""
 
