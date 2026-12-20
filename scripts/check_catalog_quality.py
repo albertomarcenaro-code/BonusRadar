@@ -58,6 +58,7 @@ import datetime
 import json
 import re
 import sys
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -218,21 +219,48 @@ def check_isee_cited(data: dict) -> list[str]:
     return problems
 
 
-def load_detail_page(url: str) -> str:
-    """Scarica la pagina di dettaglio e ne restituisce il testo del corpo."""
+DETAIL_TIMEOUT = 30.0       # secondi per ogni tentativo
+DETAIL_ATTEMPTS = 3         # tentativi totali su errori di rete o 5xx
+DETAIL_RETRY_DELAY = 1.5    # attesa crescente tra i tentativi
+
+
+def load_detail_page(
+    url: str,
+    *,
+    attempts: int = DETAIL_ATTEMPTS,
+    timeout: float = DETAIL_TIMEOUT,
+) -> str:
+    """Scarica la pagina di dettaglio e ne restituisce il testo del corpo.
+
+    Riprova su timeout ed errori di rete (i runner CI possono essere lenti).
+    Un 4xx (tranne 408/429) non viene ritentato: la pagina non è leggibile.
+    """
     scripts_dir = str(Path(__file__).resolve().parent)
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
     import scraper
 
-    last_error = "errore sconosciuto"
-    for agent in (scraper.BROWSER_UA, scraper.USER_AGENT):
-        try:
-            html = scraper.fetch(url, user_agent=agent)
-            return scraper.main_content(html)
-        except scraper.FetchError as exc:
-            last_error = str(exc)
-    raise RuntimeError(last_error)
+    errors: list[str] = []
+    for attempt in range(attempts):
+        permanent = False
+        for agent in (scraper.BROWSER_UA, scraper.USER_AGENT):
+            try:
+                html = scraper.fetch(url, user_agent=agent, timeout=timeout)
+                return scraper.main_content(html)
+            except scraper.FetchError as exc:
+                errors.append(str(exc))
+                if (
+                    exc.status
+                    and 400 <= exc.status < 500
+                    and exc.status not in (408, 429)
+                ):
+                    permanent = True
+                    break
+        if permanent:
+            break
+        if attempt + 1 < attempts:
+            time.sleep(DETAIL_RETRY_DELAY * (attempt + 1))
+    raise RuntimeError(errors[-1] if errors else "errore sconosciuto")
 
 
 def check_quote_consistency(data: dict, *, fetch_details: bool = True) -> list[str]:

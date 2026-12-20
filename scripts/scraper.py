@@ -1140,7 +1140,7 @@ def binary_body(body: bytes, content_type: str) -> bool:
     return body.startswith(BINARY_MAGIC) or b"\x00" in body[:1024]
 
 
-def fetch(url: str, user_agent: str = USER_AGENT) -> str:
+def fetch(url: str, user_agent: str = USER_AGENT, timeout: float = REQUEST_TIMEOUT) -> str:
     """Scarica una pagina HTTP(S) restituendo l'HTML come testo.
 
     I contenuti binari (PDF e affini) non vengono decodificati: un PDF letto
@@ -1151,7 +1151,7 @@ def fetch(url: str, user_agent: str = USER_AGENT) -> str:
         url, headers={"User-Agent": user_agent, "Accept": "text/html,application/xhtml+xml"}
     )
     try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             charset = resp.headers.get_content_charset() or "utf-8"
             try:
                 body = resp.read()
