@@ -1,29 +1,29 @@
 {
-  "generated_at": "2026-12-19T16:55:15Z",
+  "generated_at": "2026-12-21T17:41:57Z",
   "run": {
     "ok": true,
     "exit_code": 0,
-    "llm_chiamate": 63,
+    "llm_chiamate": 70,
     "llm_budget": 200
   },
   "catalog": {
-    "estratti": 113,
-    "in_catalogo": 516,
-    "quarantena": 73,
+    "estratti": 126,
+    "in_catalogo": 626,
+    "quarantena": 74,
     "notizie": 3,
-    "scaduti": 18,
-    "righe_in_bonuses": 806,
+    "scaduti": 24,
+    "righe_in_bonuses": 809,
     "pubblicati": 708
   },
   "sources": {
-    "totali": 31,
-    "scansionate": 31,
+    "totali": 34,
+    "scansionate": 34,
     "mute": [],
     "senza_candidati": [
+      "Agenzia delle Entrate",
       "Comune di Genova",
       "Invitalia",
-      "Ministero della Cultura (MiC)",
-      "SIMEST (Gruppo CDP)"
+      "Ministero della Cultura (MiC)"
     ]
   },
   "supabase": {
